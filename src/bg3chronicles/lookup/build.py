@@ -128,9 +128,7 @@ def build_lookup(
 
         # ---- flags (one LSF per flag) ----
         flags = {}
-        flag_files = (
-            entries(r"^Public/[^/]+/Flags/[0-9a-f-]+\.lsf$") if want("flags") else iter(())
-        )
+        flag_files = entries(r"^Public/[^/]+/Flags/[0-9a-f-]+\.lsf$") if want("flags") else iter(())
         for _p, pkg, e in flag_files:
             try:
                 a = read_lsf(pkg.read(e))[0]["attrs"]
