@@ -21,6 +21,7 @@ Prima dei comandi, in ogni shell: `. .\scripts\dev.ps1` (PowerShell) o `source s
 ## Percorsi locali
 - Sorgenti di partenza: `legacy/` (vedi `legacy/README.md`). Solo riferimento: il codice nuovo vive in `src/bg3chronicles/`.
 - Fixture private: `BG3C_PRIVATE_FIXTURES=C:\Users\fedba\Hobbies\projects\bg3-chronicles\fixtures` (salvataggio dopo la Sessione 03 con `state.json`, `state_text.json`, `dialogs_text.json` di riferimento).
+- Test sui dati reali (marcati `private`, saltati senza variabili): `BG3C_PRIVATE_FIXTURES` come sopra; `BG3C_PRIVATE_GAMEDATA=C:\Users\fedba\Hobbies\projects\bg3-chronicles\dati-gioco` (`Localization\English.pak` e `lookup\`); `BG3C_GAME_DATA` = cartella `Data` del gioco per il confronto delle tabelle di lookup (`BG3C_LOOKUP_PHASES=all` per tutte le fasi). `tests/legacy_oracle.py` esegue il codice legacy come oracolo.
 - Materiale della campagna: `C:\Users\fedba\Hobbies\projects\bg3-chronicles` (registrazioni Craig, trascrizioni, salvataggi, `dati-gioco\lookup` con le tabelle già costruite, `dati-gioco\Localization\English.pak`). Solo lettura.
 - Container di trascrizione: `C:\Users\fedba\Hobbies\projects\bg3-whisper` (riferimento per M2-04).
 - Gioco: `C:\Program Files (x86)\Steam\steamapps\common\Baldurs Gate 3`; salvataggi in `%LOCALAPPDATA%\Larian Studios\Baldur's Gate 3\PlayerProfiles\Public\Savegames\Story`.
