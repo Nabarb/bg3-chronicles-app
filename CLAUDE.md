@@ -10,7 +10,7 @@ Mockup della GUI: https://claude.ai/artifact/TdfNWAdqW4Z31cFEGSyWAm
 
 ## Strumenti locali
 Nulla è installato nel sistema: `uv`, Python 3.12 gestito e la cache di uv stanno in `.tools/` (ignorata da git), Node.js e npm arrivano dalla dipendenza dev `nodejs-wheel` nel `.venv` (`uv run node`, `uv run npm`).
-Prima dei comandi, in ogni shell: `. .\scripts\dev.ps1` (PowerShell) o `source scripts/dev.sh` (Git Bash). Lo script crea `.tools/` se manca, mette `uv` nel PATH e imposta `UV_PYTHON_INSTALL_DIR` e `UV_PYTHON_BIN_DIR` dentro il repo. Senza lo script uv scrive in `%LOCALAPPDATA%\uv` e `~\.local\bin`: da evitare.
+Prima dei comandi, in ogni shell: `. .\scripts\dev.ps1` (PowerShell) o `source scripts/dev.sh` (Git Bash). Lo script crea `.tools/` se manca, mette `uv` nel PATH e imposta `UV_PYTHON_INSTALL_DIR`, `UV_PYTHON_BIN_DIR` e la cache di npm dentro il repo. Senza lo script uv e npm scrivono in `%LOCALAPPDATA%\uv`, `%LOCALAPPDATA%\npm-cache` e `~\.local\bin`: da evitare.
 
 ## Comandi (dopo M1-01)
 - Setup: `uv sync` · Test: `uv run pytest` · Lint: `uv run ruff check . && uv run ruff format --check .`

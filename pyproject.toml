@@ -6,7 +6,13 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "fastapi>=0.165.1",
+    "lz4>=4.4.5",
+    "pywebview>=6.2.1",
+    "uvicorn>=0.32",
+    "zstandard>=0.25.0",
+]
 
 [dependency-groups]
 dev = [
@@ -17,6 +23,9 @@ dev = [
     "pre-commit>=4.0",
     # Node.js and npm for the frontend, installed inside the project venv (no system install).
     "nodejs-wheel>=22",
+]
+packaging = [
+    "pyinstaller>=6.22.3",
 ]
 
 [build-system]

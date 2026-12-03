@@ -12,4 +12,6 @@ $env:PATH = (Join-Path $tools "Scripts") + ";" + $env:PATH
 # uv cannot set these two in pyproject.toml: keep managed Python and its shims in the repo.
 $env:UV_PYTHON_INSTALL_DIR = Join-Path $tools "python"
 $env:UV_PYTHON_BIN_DIR = Join-Path $tools "bin"
+$env:npm_config_cache = Join-Path $tools "npm-cache"
+$env:npm_config_update_notifier = "false"
 Write-Host "uv: $(& $uv --version)"

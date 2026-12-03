@@ -7,4 +7,6 @@ fi
 export PATH="$tools/Scripts:$PATH"
 export UV_PYTHON_INSTALL_DIR="$tools/python"
 export UV_PYTHON_BIN_DIR="$tools/bin"
+export npm_config_cache="$tools/npm-cache"
+export npm_config_update_notifier=false
 uv --version
