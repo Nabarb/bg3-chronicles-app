@@ -1,7 +1,8 @@
 """Build compact lookup tables from ``Gustav.pak`` + ``Shared.pak`` + a localization ``.pak``.
 
 Port of the legacy ``build_lookup.py``: same phases, same tables. The tables contain game text:
-they stay in the local cache and are never published. M1-08 turns this into a cancellable job.
+they stay in the local cache and are never published. ``progress`` and ``cancel`` let a job
+(``bg3chronicles.jobs``) follow the build phase by phase and stop it between two files.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import os
 import re
 import time
 import xml.etree.ElementTree as ET
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ from typing import Any
 from bg3chronicles.formats import loca
 from bg3chronicles.formats.lsf import Node, read_lsf
 from bg3chronicles.formats.lspk import Entry, Package
+from bg3chronicles.jobs import CancelToken, ProgressFn, no_progress
 from bg3chronicles.schemas import LOOKUP_SCHEMA_VERSION
 
 log = logging.getLogger(__name__)
@@ -53,13 +55,34 @@ def build_lookup(
     localization_pak: str | os.PathLike[str],
     out: str | os.PathLike[str],
     phases: tuple[str, ...] | list[str] = ALL_PHASES,
+    progress: ProgressFn = no_progress,
+    cancel: CancelToken | None = None,
 ) -> None:
-    """Write the JSON tables to ``out``. ``gamedir`` holds ``Gustav.pak`` and ``Shared.pak``."""
+    """Write the JSON tables to ``out``. ``gamedir`` holds ``Gustav.pak`` and ``Shared.pak``.
+
+    ``progress(phase, done, total)`` is called for ``"loca"``, ``"open"`` and every selected
+    phase, per source file; ``cancel`` is checked before each file (raises ``Cancelled``).
+    """
     want = set(phases).__contains__
+    token = cancel or CancelToken()
     outdir = Path(out)
     outdir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
+
+    def each(
+        phase: str, items: Iterable[tuple[str, Package, Entry]]
+    ) -> Iterator[tuple[str, Package, Entry]]:
+        todo = list(items)
+        progress(phase, 0, len(todo))
+        for i, item in enumerate(todo, 1):
+            token.check()
+            yield item
+            progress(phase, i, len(todo))
+
+    token.check()
+    progress("loca", 0, 1)
     lang = loca.load(localization_pak)
+    progress("loca", 1, 1)
     log.info("loca %d", len(lang))
 
     def tx(h: str | None) -> str | None:
@@ -67,10 +90,13 @@ def build_lookup(
 
     with ExitStack() as stack:
         paks: list[tuple[str, Package]] = []
-        for pak_name in SOURCE_PAKS:
+        for i, pak_name in enumerate(SOURCE_PAKS):
+            token.check()
+            progress("open", i, len(SOURCE_PAKS))
             pkg = stack.enter_context(Package(Path(gamedir) / pak_name))
             paks.append((pak_name, pkg))
             log.info("%s %d", pak_name, len(pkg.entries))
+        progress("open", len(SOURCE_PAKS), len(SOURCE_PAKS))
 
         def entries(pat: str) -> Iterator[tuple[str, Package, Entry]]:
             rx = re.compile(pat)
@@ -93,7 +119,7 @@ def build_lookup(
             if want("quests")
             else iter(())
         )
-        for _p, pkg, e in quest_files:
+        for _p, pkg, e in each("quests", quest_files) if want("quests") else ():
             root = ET.fromstring(pkg.read(e))
             kind = e.name.rsplit("/", 1)[1].split("_")[0]
             for node in root.iter("node"):
@@ -129,7 +155,7 @@ def build_lookup(
         # ---- flags (one LSF per flag) ----
         flags = {}
         flag_files = entries(r"^Public/[^/]+/Flags/[0-9a-f-]+\.lsf$") if want("flags") else iter(())
-        for _p, pkg, e in flag_files:
+        for _p, pkg, e in each("flags", flag_files) if want("flags") else ():
             try:
                 a = read_lsf(pkg.read(e))[0]["attrs"]
                 flags[a["UUID"]] = {
@@ -147,7 +173,7 @@ def build_lookup(
         template_files = (
             entries(r"^Public/[^/]+/RootTemplates/_merged\.lsf$") if want("templates") else iter(())
         )
-        for _p, pkg, e in template_files:
+        for _p, pkg, e in each("templates", template_files) if want("templates") else ():
             t: list[Node] | None = read_lsf(pkg.read(e))
             assert t is not None
             for go in t[0].get("children", []):
@@ -206,7 +232,7 @@ def build_lookup(
             if want("chars")
             else iter(())
         )
-        for _p, pkg, e in char_files:
+        for _p, pkg, e in each("chars", char_files) if want("chars") else ():
             lvl = e.name.split("/")[3]
             try:
                 tree: list[Node] | None = read_lsf(pkg.read(e))
@@ -240,7 +266,7 @@ def build_lookup(
             if want("stats")
             else iter(())
         )
-        for _p, pkg, e in stat_files:
+        for _p, pkg, e in each("stats", stat_files) if want("stats") else ():
             _parse_stats(pkg.read(e), stats, lambda f, _v: f in _ITEM_STAT_FIELDS)
         for k, v in stats.items():
             rt = v.get("RootTemplate")
@@ -255,7 +281,8 @@ def build_lookup(
             dump("stats_names.json", stats_names)
         if want("allstats"):
             allst: dict[str, dict[str, str]] = {}
-            for _p, pkg, e in entries(r"^Public/[^/]+/Stats/Generated/Data/[^/]+\.txt$"):
+            all_files = entries(r"^Public/[^/]+/Stats/Generated/Data/[^/]+\.txt$")
+            for _p, pkg, e in each("allstats", all_files):
                 _parse_stats(pkg.read(e), allst, None, lang)
             for v in allst.values():  # inherit display names
                 u, d = v.get("using"), 0
@@ -276,6 +303,25 @@ def build_lookup(
             return
 
         # ---- waypoints, origins, classes, approval reactions ----
+        misc_files = [
+            *entries(r"Localization/Waypointshrines2?\.lsf$"),
+            *entries(r"^Public/[^/]+/Origins/Origins\.lsx$"),
+            *entries(r"^Public/[^/]+/ClassDescriptions/ClassDescriptions\.lsx$"),
+            *entries(r"ApprovalRatings/Reactions/[0-9a-f-]+\.lsx$"),
+        ]
+        misc_done = 0
+        progress("misc", 0, len(misc_files))
+
+        def misc(pat: str) -> Iterator[tuple[str, Package, Entry]]:
+            nonlocal misc_done
+            rx = re.compile(pat)
+            for item in misc_files:
+                if rx.search(item[2].name):
+                    token.check()
+                    yield item
+                    misc_done += 1
+                    progress("misc", misc_done, len(misc_files))
+
         wp: dict[str, str] = {}
 
         def walk(n: Node) -> None:
@@ -286,13 +332,13 @@ def build_lookup(
             for c in n.get("children", []):
                 walk(c)
 
-        for _p, pkg, e in entries(r"Localization/Waypointshrines2?\.lsf$"):
+        for _p, pkg, e in misc(r"Localization/Waypointshrines2?\.lsf$"):
             for r in read_lsf(pkg.read(e)):
                 walk(r)
         dump("waypoints.json", wp)
 
         origins = {}
-        for _p, pkg, e in entries(r"^Public/[^/]+/Origins/Origins\.lsx$"):
+        for _p, pkg, e in misc(r"^Public/[^/]+/Origins/Origins\.lsx$"):
             for node in ET.fromstring(pkg.read(e)).iter("node"):
                 if node.get("id") != "Origin":
                     continue
@@ -309,7 +355,7 @@ def build_lookup(
         dump("origins.json", origins)
 
         classes = {}
-        for _p, pkg, e in entries(r"^Public/[^/]+/ClassDescriptions/ClassDescriptions\.lsx$"):
+        for _p, pkg, e in misc(r"^Public/[^/]+/ClassDescriptions/ClassDescriptions\.lsx$"):
             for node in ET.fromstring(pkg.read(e)).iter("node"):
                 if node.get("id") != "ClassDescription":
                     continue
@@ -325,7 +371,7 @@ def build_lookup(
         dump("classes.json", classes)
 
         react = {}
-        for _p, pkg, e in entries(r"ApprovalRatings/Reactions/[0-9a-f-]+\.lsx$"):
+        for _p, pkg, e in misc(r"ApprovalRatings/Reactions/[0-9a-f-]+\.lsx$"):
             rid: str | None = None
             rname: str | None = None
             deltas: dict[str, int] = {}

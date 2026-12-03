@@ -23,3 +23,41 @@ only structural change (ADR-011).
 One JSON per table, compact separators, same content as the legacy `build_lookup.py`.
 `schema_version` lives in `_meta.json` (with build time and source sizes), not in the tables,
 which are plain id → record maps.
+
+### Cache (`bg3chronicles.lookup.cache`, ADR-005)
+
+`%LOCALAPPDATA%\BG3Chronicles\lookup\<game version>\<language>\` holds the tables and
+`_cache.json`, written last:
+
+```json
+{"schema_version": 1, "game_version": "4.1.1.7631656", "language": "English", "built_at": "..."}
+```
+
+A folder without `_cache.json` is never used. Builds run in `.building-*` next to it and are
+renamed when complete; `status()` says `ready`, `outdated` (tables only for another game version)
+or `missing`. Languages are the `Data\Localization\*.pak` files that contain a `.loca`.
+
+## Snapshots (`bg3chronicles.snapshots`, ADR-006)
+
+```
+<campaign>/snapshots/<snapshot id>/meta.json
+<campaign>/snapshots/<snapshot id>/save/<save>.lsv      # copy, hashed while copying
+<campaign>/snapshots/<snapshot id>/thumbnail.webp
+<campaign>/snapshots/<snapshot id>/state.json (+ state_text.json, dialogs_text.json)
+<campaign>/index.json
+```
+
+Snapshot id: save time in UTC, `YYYY-MM-DDTHH-MM`, then `_<label slug>` and `-2`, `-3`... if taken.
+
+`meta.json` (schema 1): `schema_version`, `snapshot_id`, `created_at`, `save_time` (ISO 8601 UTC,
+from `meta.lsf` `SaveTime`), `game_version`, `lsv_sha256`, `session_label`, `campaign_id` (the
+contract in the architecture note), plus `save_name`, `lsv_file`, `honour`, `party_level` and
+`extraction` (`{"status": "done" | "failed" | "skipped", "texts": bool, "lookup": bool,
+"error"?: str}`).
+
+`index.json` (schema 1): `{"schema_version": 1, "snapshots": [...]}`, one entry per snapshot with
+`snapshot_id`, `save_time`, `session_label`, `save_name`, `game_version`, `lsv_sha256`, `honour`,
+`party_level`, sorted by save time. It is derived from the `meta.json` files alone, so deleting
+it and reopening the campaign rebuilds the same bytes. A save whose hash is already in the store
+is not imported again (`ImportResult.status == "duplicate"`).
+
