@@ -38,6 +38,8 @@ frontend/dist/
 *.zip
 fixtures-private/
 lookup/
+# ...but not the package that builds them
+!src/bg3chronicles/lookup/
 state.json
 state_text.json
 dialogs_text.json
