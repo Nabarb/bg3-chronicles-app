@@ -1,0 +1,62 @@
+name: Release build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"
+  npm_config_update_notifier: "false"
+
+jobs:
+  package:
+    name: PyInstaller (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # Until M1-13 the packaged app is the M1-03 spike.
+      - name: Build the web page (dev env, Node.js from nodejs-wheel)
+        working-directory: spikes/m1_03_packaging/web-src
+        run: |
+          uv sync
+          uv run npm ci
+          uv run npm run build
+
+      - name: PyInstaller from an env without dev dependencies
+        run: |
+          uv sync --no-dev --group packaging
+          uv run --no-sync python spikes/m1_03_packaging/build.py --skip-web
+
+      # The hosted runner is a fresh VM: this is the clean-machine check of M1-03.
+      - name: Self-test of the packaged app
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP "selftest.json"
+          $p = Start-Process -FilePath build\spike\dist\bg3c-spike\bg3c-spike.exe `
+            -ArgumentList "--selftest", $report -PassThru -Wait
+          if (-not (Test-Path $report)) { throw "no report (exit $($p.ExitCode))" }
+          Get-Content $report
+          $r = Get-Content $report -Raw | ConvertFrom-Json
+          if ($r.timed_out) { throw "page did not report back" }
+          if ($r.page.health.status -ne "ok" -or -not $r.page.health.frozen) { throw "health" }
+          if ($r.page.unauth -ne 401) { throw "token check" }
+          if (-not ($r.page.decompress.zstd -and $r.page.decompress.lz4)) { throw "decompress" }
+
+      - name: Zip
+        run: |
+          $name = "bg3c-${{ github.ref_name }}-win64"
+          Compress-Archive -Path build\spike\dist\bg3c-spike -DestinationPath "$name.zip"
+          "ZIP_NAME=$name" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}
+          path: ${{ env.ZIP_NAME }}.zip
+          if-no-files-found: error

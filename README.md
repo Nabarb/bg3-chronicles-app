@@ -11,7 +11,7 @@ Wizards of the Coast.
 See `CLAUDE.md` for commands. In short (PowerShell, from the repository root):
 
 ```powershell
-.\scripts\dev.ps1            # puts the local uv on PATH for this shell
+. .\scripts\dev.ps1          # dot-source: puts the repo-local uv on PATH for this shell
 uv sync
 uv run pytest
 ```
