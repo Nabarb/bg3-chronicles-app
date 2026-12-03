@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "quests": {
+  "SYN_Grove_Defend": {
+   "title": "Difendi il boschetto",
+   "steps": [
+    {
+     "id": "Step_Arrived",
+     "text": "Siete arrivati."
+    },
+    {
+     "id": "Step_MetLeader"
+    }
+   ]
+  },
+  "SYN_Crypt_Explore": {
+   "title": "La cripta",
+   "steps": [
+    {
+     "id": "Step_FoundDoor"
+    }
+   ]
+  },
+  "SYN_Lost_Item": {
+   "title": null,
+   "steps": []
+  }
+ }
+}

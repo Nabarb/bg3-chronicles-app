@@ -1,0 +1,85 @@
+{
+ "schema_version": 1,
+ "dialogs": [
+  {
+   "file": "SYN_NoTime",
+   "day": null,
+   "t": null,
+   "rolls": [],
+   "speaker": "Capo del Boschetto",
+   "place": "Boschetto",
+   "lines": []
+  },
+  {
+   "file": "SYN_Ambient",
+   "day": null,
+   "t": 1000,
+   "rolls": [],
+   "speaker": "Capo del Boschetto",
+   "place": "Boschetto",
+   "lines": []
+  },
+  {
+   "file": "SYN_Grove_Leader",
+   "day": 2,
+   "t": 5000,
+   "rolls": [
+    {
+     "who": "Capo del Boschetto",
+     "skill": "Persuasion",
+     "ability": "CHA",
+     "success": true,
+     "passive": false,
+     "after_line": "Una voce dal nulla."
+    },
+    {
+     "who": "Druida Sintetica",
+     "skill": 40,
+     "ability": 9,
+     "success": false,
+     "passive": true,
+     "after_line": "Una voce dal nulla."
+    }
+   ],
+   "speaker": "Capo del Boschetto",
+   "place": "Boschetto",
+   "lines": [
+    {
+     "who": "Capo del Boschetto",
+     "text": "Benvenuti, viandanti."
+    },
+    {
+     "who": "Nab",
+     "text": "Chi siete?"
+    },
+    {
+     "who": "hSpkXXX",
+     "text": "Una voce dal nulla."
+    }
+   ]
+  },
+  {
+   "file": "SYN_Crypt_Door",
+   "day": 3,
+   "t": 9000,
+   "rolls": [
+    {
+     "who": "Druida Sintetica",
+     "skill": "check",
+     "ability": "DEX",
+     "success": true,
+     "passive": false,
+     "after_line": "La porta è chiusa."
+    }
+   ],
+   "speaker": "Druida Sintetica",
+   "place": "",
+   "lines": [
+    {
+     "who": "Druida Sintetica",
+     "text": "La porta è chiusa."
+    }
+   ]
+  }
+ ]
+}
