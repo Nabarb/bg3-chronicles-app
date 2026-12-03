@@ -1,0 +1,36 @@
+# BG3 Chronicles
+
+App desktop Windows (Python + FastAPI + Svelte + pywebview) che estrae lo stato dei salvataggi di Baldur's Gate 3, li confronta tra snapshot e, nelle milestone successive, genera il diario di sessione dalle registrazioni Discord.
+
+## Piano e stato
+Vault Obsidian: `C:\Users\fedba\Documents\obsidian\Gaming and Handhelds\BG3\BG3 Chronicles App\`.
+Leggi prima: `01 Visione e scope.md`, `02 Architettura.md`, `03 Piano delle milestone.md`, `05 Decisioni (ADR).md`, `08 Definition of Ready e of Done.md`, `Kanban.md`.
+Aggiorna Kanban, diario e ADR seguendo `07 Handoff per Claude Code.md`. La Kanban è l'unica fonte di verità sullo stato delle task.
+Mockup della GUI: https://claude.ai/artifact/TdfNWAdqW4Z31cFEGSyWAm
+
+## Strumenti locali
+Nulla è installato nel sistema: `uv`, Python 3.12 gestito e la cache di uv stanno in `.tools/` (ignorata da git), Node.js e npm arrivano dalla dipendenza dev `nodejs-wheel` nel `.venv` (`uv run node`, `uv run npm`).
+Prima dei comandi, in ogni shell: `. .\scripts\dev.ps1` (PowerShell) o `source scripts/dev.sh` (Git Bash). Lo script crea `.tools/` se manca, mette `uv` nel PATH e imposta `UV_PYTHON_INSTALL_DIR` e `UV_PYTHON_BIN_DIR` dentro il repo. Senza lo script uv scrive in `%LOCALAPPDATA%\uv` e `~\.local\bin`: da evitare.
+
+## Comandi (dopo M1-01)
+- Setup: `uv sync` · Test: `uv run pytest` · Lint: `uv run ruff check . && uv run ruff format --check .`
+- Tipi: `uv run mypy src/bg3chronicles`
+- Frontend: `cd frontend && uv run npm ci && uv run npm run dev` (proxy verso l'API su 127.0.0.1)
+- App in sviluppo: `uv run bg3c gui --dev` · Build: `uv run python packaging/build.py`
+
+## Percorsi locali
+- Sorgenti di partenza: `legacy/` (vedi `legacy/README.md`). Solo riferimento: il codice nuovo vive in `src/bg3chronicles/`.
+- Fixture private: `BG3C_PRIVATE_FIXTURES=C:\Users\fedba\Hobbies\projects\bg3-chronicles\fixtures` (salvataggio dopo la Sessione 03 con `state.json`, `state_text.json`, `dialogs_text.json` di riferimento).
+- Materiale della campagna: `C:\Users\fedba\Hobbies\projects\bg3-chronicles` (registrazioni Craig, trascrizioni, salvataggi, `dati-gioco\lookup` con le tabelle già costruite, `dati-gioco\Localization\English.pak`). Solo lettura.
+- Container di trascrizione: `C:\Users\fedba\Hobbies\projects\bg3-whisper` (riferimento per M2-04).
+- Gioco: `C:\Program Files (x86)\Steam\steamapps\common\Baldurs Gate 3`; salvataggi in `%LOCALAPPDATA%\Larian Studios\Baldur's Gate 3\PlayerProfiles\Public\Savegames\Story`.
+
+## Regole
+- Il core (`src/bg3chronicles`) non importa nulla da `api/` né dal frontend.
+- Ogni artefatto JSON ha `schema_version`; cambiare uno schema richiede una migrazione e un test.
+- Sola lettura su salvataggi, installazione del gioco e cartella `bg3-chronicles`. Copia prima, lavora sulla copia.
+- Mai committare `.lsv`, `.pak`, tabelle di lookup, trascrizioni, audio, testi del gioco. Fixture reali solo via `BG3C_PRIVATE_FIXTURES`.
+- I test golden non si aggiornano senza spiegare nel commit perché l'output è cambiato.
+- Ogni testo visibile (GUI, CLI, errori, esportazioni) passa dai cataloghi `en` e `it`: mai stringhe nel codice. Aggiungi la chiave in entrambi i file nello stesso commit; l'inglese è la lingua di riferimento delle chiavi (ADR-009).
+- Commit e PR citano l'ID della task: `M1-05: porta il parser nel pacchetto`.
+- Chiedi prima di decisioni che contraddicono un ADR accettato; quando uno spike chiude un ADR, aggiorna l'ADR prima di procedere.

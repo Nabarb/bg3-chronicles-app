@@ -1,0 +1,51 @@
+# Local tools (uv, managed Python, uv cache): see CLAUDE.md
+/.tools/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+
+# Build and packaging output
+/build/
+/dist/
+*.spec.bak
+
+# Frontend
+node_modules/
+frontend/dist/
+.vite/
+
+# Game and user data: never commit (CLAUDE.md, "Regole")
+*.lsv
+*.pak
+*.lsf
+*.lsx
+*.loca
+*.WebP
+*.webp
+*.ogg
+*.flac
+*.wav
+*.m4a
+*.zip
+fixtures-private/
+lookup/
+state.json
+state_text.json
+dialogs_text.json
+diff.json
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/settings.local.json
