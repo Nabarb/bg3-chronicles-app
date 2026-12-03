@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"
+  npm_config_update_notifier: "false"
+
+jobs:
+  core:
+    name: core (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Sync
+        run: uv sync
+      - name: Ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Mypy
+        run: uv run mypy src/bg3chronicles
+      - name: Pytest
+        run: uv run pytest --cov=bg3chronicles --cov-report=term
+
+  frontend:
+    # Until M1-13 creates frontend/, the only web page is the M1-03 spike.
+    name: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Sync (Node.js from nodejs-wheel)
+        run: uv sync
+      - name: Build
+        shell: bash
+        run: |
+          dir=frontend
+          [ -f "$dir/package.json" ] || dir=spikes/m1_03_packaging/web-src
+          cd "$dir"
+          uv run npm ci
+          uv run npm run build

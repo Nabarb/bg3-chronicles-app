@@ -36,8 +36,8 @@ build-backend = "hatchling.build"
 packages = ["src/bg3chronicles"]
 
 [tool.uv]
-# Keep uv artefacts inside the repository: scripts/dev.ps1 also sets UV_PYTHON_INSTALL_DIR.
-cache-dir = ".tools/uv-cache"
+# uv artefacts stay inside the repository: scripts/dev.ps1 sets UV_CACHE_DIR, UV_PYTHON_INSTALL_DIR
+# and UV_PYTHON_BIN_DIR as absolute paths (a relative cache-dir here resolves from the cwd).
 python-preference = "only-managed"
 
 [tool.ruff]

@@ -2,6 +2,8 @@
 
 Usage (repo root, after scripts/dev.ps1):
     uv run --group packaging python spikes/m1_03_packaging/build.py
+``--skip-web`` reuses an existing ``web/`` (CI builds it first, then runs PyInstaller from an
+environment without dev dependencies).
 Output: build/spike/dist/bg3c-spike/bg3c-spike.exe
 """
 
@@ -19,10 +21,14 @@ OUT = ROOT / "build" / "spike"
 
 
 def main() -> None:
-    npm = shutil.which("npm") or "npm"
-    subprocess.run(
-        [npm, "run", "build"], cwd=HERE / "web-src", check=True, shell=sys.platform == "win32"
-    )
+    if "--skip-web" in sys.argv[1:]:
+        if not (HERE / "web" / "index.html").is_file():
+            sys.exit("--skip-web: web/index.html is missing, run npm run build first")
+    else:
+        npm = shutil.which("npm") or "npm"
+        subprocess.run(
+            [npm, "run", "build"], cwd=HERE / "web-src", check=True, shell=sys.platform == "win32"
+        )
     t0 = time.perf_counter()
     subprocess.run(
         [

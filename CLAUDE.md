@@ -16,6 +16,7 @@ Prima dei comandi, in ogni shell: `. .\scripts\dev.ps1` (PowerShell) o `source s
 - Setup: `uv sync` · Test: `uv run pytest` · Lint: `uv run ruff check . && uv run ruff format --check .`
 - Tipi: `uv run mypy src/bg3chronicles`
 - Frontend: `cd frontend && uv run npm ci && uv run npm run dev` (proxy verso l'API su 127.0.0.1)
+- CI: `.github/workflows/ci.yml` (Windows e Linux: ruff, mypy, pytest, build frontend); `release.yml` su tag `v*` crea lo zip PyInstaller da un ambiente `--no-dev` e lo prova con `--selftest`.
 - App in sviluppo: `uv run bg3c gui --dev` · Build: `uv run python packaging/build.py`
 
 ## Percorsi locali
