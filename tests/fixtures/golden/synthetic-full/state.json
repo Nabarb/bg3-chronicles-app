@@ -1,0 +1,316 @@
+{
+ "schema_version": 1,
+ "save_time": "2025-11-27 11:40",
+ "level": "SYN_Level_A",
+ "game_version": "v4.1.1.0000000",
+ "difficulty": "Honour",
+ "leader": "Tav il Grigio",
+ "mods": [
+  "SynthMod",
+  "OtherMod"
+ ],
+ "game_time_s": 86400,
+ "party": [
+  {
+   "name": "Nab",
+   "cls": "Barbarian",
+   "sub": "Berserker",
+   "race": "Half-Orc",
+   "origin": "Generic",
+   "level": 4,
+   "xp": 2700,
+   "player": "nabarb",
+   "pos": [
+    101.25,
+    7.5,
+    -32.12
+   ]
+  },
+  {
+   "name": null,
+   "cls": "Wizard",
+   "sub": null,
+   "race": "Gnome",
+   "origin": "Generic",
+   "level": 3,
+   "xp": 1500,
+   "player": "?",
+   "pos": [
+    12.0,
+    0.5,
+    4.75
+   ]
+  },
+  {
+   "name": "Lae'zel",
+   "cls": "Fighter",
+   "sub": "BattleMaster",
+   "race": "Githyanki",
+   "origin": "Laezel",
+   "level": 4,
+   "xp": 2700,
+   "player": "Calcalaida (compagno)",
+   "pos": [
+    -3.25,
+    1.0,
+    9.5
+   ]
+  }
+ ],
+ "quests": {
+  "SYN_Grove_Defend": {
+   "category": "Act1",
+   "objective": "Obj_Defend",
+   "steps": [
+    "Step_Arrived",
+    "Step_MetLeader"
+   ],
+   "disabled": false
+  },
+  "SYN_Crypt_Explore": {
+   "category": "Act1_Side",
+   "objective": null,
+   "steps": [
+    "Step_FoundDoor"
+   ],
+   "disabled": true
+  },
+  "SYN_Lost_Item": {
+   "category": "",
+   "objective": "Obj_Find",
+   "steps": [],
+   "disabled": null
+  }
+ },
+ "dialogs": [
+  {
+   "file": "SYN_NoTime",
+   "day": null,
+   "t": null,
+   "rolls": [],
+   "speaker": "Capo del Boschetto",
+   "place": "Boschetto"
+  },
+  {
+   "file": "SYN_Ambient",
+   "day": null,
+   "t": 1000,
+   "rolls": [],
+   "speaker": "Capo del Boschetto",
+   "place": "Boschetto"
+  },
+  {
+   "file": "SYN_Grove_Leader",
+   "day": 2,
+   "t": 5000,
+   "rolls": [
+    {
+     "who": "Capo del Boschetto",
+     "skill": "Persuasion",
+     "ability": "CHA",
+     "success": true,
+     "passive": false
+    },
+    {
+     "who": "Druida Sintetica",
+     "skill": 40,
+     "ability": 9,
+     "success": false,
+     "passive": true
+    }
+   ],
+   "speaker": "Capo del Boschetto",
+   "place": "Boschetto"
+  },
+  {
+   "file": "SYN_Crypt_Door",
+   "day": 3,
+   "t": 9000,
+   "rolls": [
+    {
+     "who": "Druida Sintetica",
+     "skill": "check",
+     "ability": "DEX",
+     "success": true,
+     "passive": false
+    }
+   ],
+   "speaker": "Druida Sintetica",
+   "place": ""
+  }
+ ],
+ "game_day": 3,
+ "waypoints": [
+  "WAYP_Beach",
+  "WAYP_Crypt",
+  "WAYP_Grove"
+ ],
+ "flags_true": [
+  "44444444-0000-4000-8000-000000000003",
+  "SYN_Visited_Grove"
+ ],
+ "flags_false": [
+  "SYN_Lookup_Flag"
+ ],
+ "flags_unresolved": 1,
+ "inventory": {
+  "Barbarian": [
+   "ARM_Hide",
+   "WPN_Greataxe"
+  ],
+  "Wizard": [
+   "OBJ_Scroll_MagicMissile"
+  ]
+ },
+ "ecs": {
+  "players": [
+   {
+    "entity": 0,
+    "template": "22222222-0000-4000-8000-000000000001",
+    "name": "Tav il Grigio",
+    "internal": "S_Player_Tav",
+    "level": 4,
+    "xp": 2700,
+    "hp": [
+     31,
+     38
+    ],
+    "abilities": {
+     "STR": 17,
+     "DEX": 14,
+     "CON": 16,
+     "INT": 8,
+     "WIS": 12,
+     "CHA": 10
+    },
+    "classes": [
+     {
+      "cls": "Mago",
+      "sub": "Invocatore",
+      "level": 3
+     },
+     {
+      "cls": "Chierico",
+      "sub": null,
+      "level": 1
+     }
+    ]
+   },
+   {
+    "entity": 1,
+    "template": "22222222-0000-4000-8000-000000000002",
+    "name": "Durge",
+    "internal": "S_Player_Durge",
+    "level": 3,
+    "xp": 1500,
+    "hp": null,
+    "abilities": null,
+    "classes": [
+     {
+      "cls": "33333333-0000-4000-8000-0000000000aa",
+      "sub": "33333333-0000-4000-8000-0000000000aa",
+      "level": 3
+     }
+    ]
+   }
+  ],
+  "party": [
+   {
+    "entity": 0,
+    "template": "22222222-0000-4000-8000-000000000001",
+    "name": "Tav il Grigio",
+    "internal": "S_Player_Tav",
+    "level": 4,
+    "xp": 2700,
+    "hp": [
+     31,
+     38
+    ],
+    "abilities": {
+     "STR": 17,
+     "DEX": 14,
+     "CON": 16,
+     "INT": 8,
+     "WIS": 12,
+     "CHA": 10
+    },
+    "classes": [
+     {
+      "cls": "Mago",
+      "sub": "Invocatore",
+      "level": 3
+     },
+     {
+      "cls": "Chierico",
+      "sub": null,
+      "level": 1
+     }
+    ]
+   },
+   {
+    "entity": 1,
+    "template": "22222222-0000-4000-8000-000000000002",
+    "name": "Durge",
+    "internal": "S_Player_Durge",
+    "level": 3,
+    "xp": 1500,
+    "hp": null,
+    "abilities": null,
+    "classes": [
+     {
+      "cls": "33333333-0000-4000-8000-0000000000aa",
+      "sub": "33333333-0000-4000-8000-0000000000aa",
+      "level": 3
+     }
+    ]
+   },
+   {
+    "entity": 2,
+    "template": "22222222-0000-4000-8000-000000000003",
+    "name": "Karen",
+    "internal": "S_Companion_Karen",
+    "level": null,
+    "xp": null,
+    "hp": [
+     0,
+     22
+    ],
+    "abilities": null,
+    "classes": null
+   }
+  ],
+  "approval": [
+   {
+    "companion": "Karen",
+    "internal": "S_Companion_Karen",
+    "towards": {
+     "Tav il Grigio": 25,
+     "11111111-0000-4000-8000-000000000002": -5,
+     "11111111-0000-4000-8000-0000000000ff": 3
+    }
+   }
+  ],
+  "dead_globals": [
+   {
+    "name": "Orco",
+    "internal": "S_Global_Ogre"
+   }
+  ],
+  "days_passed": 3,
+  "camp_supplies": 120
+ },
+ "inventory_names": {
+  "Barbarian": [
+   "ARM_Hide",
+   "Ascia bipenne"
+  ],
+  "Wizard": [
+   "Pergamena"
+  ]
+ },
+ "quest_titles": {
+  "SYN_Grove_Defend": "Difendi il boschetto",
+  "SYN_Crypt_Explore": "La cripta",
+  "SYN_Lost_Item": null
+ }
+}

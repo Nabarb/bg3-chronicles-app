@@ -66,3 +66,13 @@ addopts = "-ra"
 markers = [
     "private: needs real fixtures from BG3C_PRIVATE_FIXTURES (skipped otherwise)",
 ]
+
+[tool.coverage.run]
+branch = true
+source = ["bg3chronicles"]
+
+[tool.coverage.report]
+# Readers, ECS and extraction are at 100 %; lookup/build.py (game data only) keeps the total
+# lower until M1-08 adds synthetic game data. Raise the floor, never lower it.
+fail_under = 70
+show_missing = true

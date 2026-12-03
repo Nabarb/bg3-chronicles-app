@@ -54,3 +54,7 @@ Thumbs.db
 
 # Spike build output
 spikes/*/web/
+
+# Exceptions, kept last so they win over the patterns above.
+# golden outputs of the synthetic save (invented data, see tests/synth)
+!tests/fixtures/golden/synthetic-*/*.json

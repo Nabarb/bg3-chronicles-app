@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import struct
 import uuid
@@ -15,6 +16,8 @@ import zstandard
 
 from bg3chronicles.formats import compression, loca, lspk
 from bg3chronicles.formats.lsf import larian_guid, parse_value
+from bg3chronicles.save import load_lookup
+from tests.synth.writers import loca_bytes, lspk_bytes
 
 PAYLOAD = b"".join(f"line {i}: the party rests at camp\n".encode() for i in range(20000))
 
@@ -55,26 +58,7 @@ def test_lz4_frame_rejects_other_data() -> None:
 
 
 def _write_lspk(path: Path, files: dict[str, tuple[bytes, int]]) -> None:
-    """Minimal LSPK v18 writer: name -> (data, method)."""
-    body = bytearray()
-    table = bytearray()
-    offset = 40
-    for name, (data, method) in files.items():
-        packed = {
-            0: lambda d: d,
-            1: zlib.compress,
-            2: lambda d: lz4.block.compress(d, store_size=False),
-            3: lambda d: zstandard.ZstdCompressor().compress(d),
-        }[method](data)
-        entry = name.encode().ljust(256, b"\0")
-        entry += struct.pack("<IHBBII", offset & 0xFFFFFFFF, offset >> 32, 0, method, len(packed),
-                             len(data) if method else 0)  # fmt: skip
-        table += entry
-        body += packed
-        offset += len(packed)
-    ctable = lz4.block.compress(bytes(table), store_size=False)
-    header = b"LSPK" + struct.pack("<IQI", 18, offset, 0) + bytes(20)
-    path.write_bytes(header + body + struct.pack("<II", len(files), len(ctable)) + ctable)
+    path.write_bytes(lspk_bytes(files))
 
 
 def test_lspk_roundtrip(tmp_path: Path) -> None:
@@ -104,18 +88,9 @@ def test_lspk_rejects_other_files(tmp_path: Path) -> None:
         lspk.Package(p)
 
 
-def _loca_bytes(entries: dict[str, str]) -> bytes:
-    texts = [t.encode() + b"\0" for t in entries.values()]
-    header = bytearray()
-    for (key, _), text in zip(entries.items(), texts, strict=True):
-        header += key.encode().ljust(64, b"\0") + struct.pack("<HI", 1, len(text))
-    toff = 12 + len(header)
-    return b"LOCA" + struct.pack("<II", len(entries), toff) + bytes(header) + b"".join(texts)
-
-
 def test_loca(tmp_path: Path) -> None:
     entries = {"h0001": "Grove", "h0002": "Città bassa"}
-    raw = _loca_bytes(entries)
+    raw = loca_bytes(entries)
     assert loca.parse_loca(raw) == entries
     p = tmp_path / "English.loca"
     p.write_bytes(raw)
@@ -148,3 +123,46 @@ def test_larian_guid_swaps_last_pairs() -> None:
 )
 def test_parse_value(t: int, raw: bytes, expected: object) -> None:
     assert parse_value(t, raw) == expected
+
+
+def test_lz4_frame_header_variants() -> None:
+    plain = lz4.frame.compress(PAYLOAD[:100000], store_size=False, block_linked=True)
+    assert compression.lz4_frame_decompress(plain) == PAYLOAD[:100000]
+    # dictionary id flag: 4 more header bytes (the reader skips the header checksum)
+    patched = bytearray(plain)
+    patched[4] |= 0x01
+    patched[6:6] = b"\x00\x00\x00\x00"
+    assert compression.lz4_frame_decompress(bytes(patched)) == PAYLOAD[:100000]
+
+
+def test_lz4_frame_uncompressed_blocks() -> None:
+    noise = os.urandom(200000)
+    data = lz4.frame.compress(noise, block_size=lz4.frame.BLOCKSIZE_MAX64KB, block_linked=True)
+    assert compression.lz4_frame_decompress(data) == noise
+
+
+def test_loca_rejects_other_files() -> None:
+    with pytest.raises(ValueError):
+        loca.parse_loca(b"NOPE" + bytes(20))
+
+
+def test_lspk_read_all_and_errors(tmp_path: Path) -> None:
+    files = {"a.txt": (b"alpha", 0), "b.bin": (PAYLOAD[:999], 3)}
+    p = tmp_path / "x.pak"
+    _write_lspk(p, files)
+    with lspk.Package(p) as pkg:
+        assert pkg.read_all() == {k: v for k, (v, _) in files.items()}
+        multipart = dataclasses.replace(pkg.entries[0], part=1)
+        with pytest.raises(ValueError, match="multi-part"):
+            pkg.read(multipart)
+    raw = bytearray(p.read_bytes())
+    raw[4:8] = struct.pack("<I", 16)
+    p.write_bytes(bytes(raw))
+    with pytest.raises(ValueError, match="version 16"):
+        lspk.Package(p)
+
+
+def test_load_lookup_skips_missing_tables(tmp_path: Path) -> None:
+    (tmp_path / "quests.json").write_text('{"Q": {"title": "T"}}', encoding="utf-8")
+    assert load_lookup(tmp_path) == {"quests": {"Q": {"title": "T"}}}
+    assert load_lookup(None) == {}
