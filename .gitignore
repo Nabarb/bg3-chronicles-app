@@ -49,3 +49,6 @@ Thumbs.db
 .vscode/
 .idea/
 .claude/settings.local.json
+
+# Spike build output
+spikes/*/web/
