@@ -1,0 +1,334 @@
+"""Local API (M1-13): token, uniform errors, routers and job progress over SSE, on synthetic
+data (``tests/synth``)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from bg3chronicles.api import AppContext, JobRegistry, create_app
+from bg3chronicles.api.routers import jobs as jobs_router
+from bg3chronicles.gamepaths import GameInstall
+from bg3chronicles.jobs import Job
+from tests.synth.gamedata import write_game
+from tests.synth.save import build_save
+
+TOKEN = "test-token"
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 thumb"
+
+
+@pytest.fixture(autouse=True)
+def fast_sse(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(jobs_router, "MIN_INTERVAL_S", 0.0)
+
+
+@pytest.fixture
+def savegames(tmp_path: Path) -> Path:
+    root = tmp_path / "Savegames" / "Story"
+    folder = root / "Player__Synthetic"
+    folder.mkdir(parents=True)
+    build_save(folder / "Synthetic.lsv").with_suffix(".WebP").write_bytes(WEBP)
+    return root
+
+
+@pytest.fixture(scope="module")
+def game(tmp_path_factory: pytest.TempPathFactory) -> GameInstall:
+    root = write_game(tmp_path_factory.mktemp("game") / "Baldurs Gate 3")
+    return GameInstall(root, "steam", root / "bin" / "bg3.exe", "4.1.1.0")
+
+
+def make(tmp_path: Path, **kw: Any) -> tuple[TestClient, AppContext]:
+    defaults: dict[str, Any] = {
+        "token": TOKEN,
+        "find_game": lambda: None,
+        "savegames": lambda: None,
+        "lookup_root": tmp_path / "lookup",
+    }
+    ctx = AppContext(**{**defaults, **kw})
+    return TestClient(create_app(ctx)), ctx
+
+
+@pytest.fixture
+def client(tmp_path: Path, savegames: Path, game: GameInstall) -> Iterator[TestClient]:
+    c, _ = make(tmp_path, savegames=lambda: savegames, find_game=lambda: game)
+    with c:
+        yield c
+
+
+def events(c: TestClient, job_id: str) -> list[dict[str, Any]]:
+    out = []
+    with c.stream("GET", f"/api/jobs/{job_id}/events", headers=AUTH) as r:
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/event-stream")
+        for line in r.iter_lines():
+            if line.startswith("data: "):
+                out.append(json.loads(line[6:]))
+    return out
+
+
+def wait(ctx_or_client: TestClient, job_id: str) -> dict[str, Any]:
+    ctx: AppContext = ctx_or_client.app.state.ctx  # type: ignore[attr-defined]
+    job = ctx.jobs.get(job_id)
+    assert job is not None and job.wait(60)
+    r = ctx_or_client.get(f"/api/jobs/{job_id}", headers=AUTH)
+    assert r.status_code == 200
+    data: dict[str, Any] = r.json()
+    return data
+
+
+# ----------------------------------------------------------------------------- token, errors
+
+
+@pytest.mark.parametrize(
+    "headers", [{}, {"Authorization": "Bearer nope"}, {"Authorization": TOKEN}]
+)
+def test_request_without_token_gets_401(tmp_path: Path, headers: dict[str, str]) -> None:
+    c, _ = make(tmp_path)
+    for method, url in [("GET", "/api/health"), ("GET", "/api/jobs"), ("POST", "/api/jobs/demo"),
+                        ("GET", "/api/setup/status"), ("GET", "/api/saves")]:  # fmt: skip
+        r = c.request(method, url, headers=headers)
+        assert r.status_code == 401, url
+        assert r.json() == {"error": {"code": "unauthorized", "params": {}}}
+
+
+def test_health_with_token(tmp_path: Path) -> None:
+    c, _ = make(tmp_path)
+    r = c.get("/api/health", headers=AUTH)
+    assert r.status_code == 200 and r.json()["status"] == "ok" and r.json()["frozen"] is False
+
+
+def test_errors_are_codes(tmp_path: Path) -> None:
+    c, _ = make(tmp_path)
+    r = c.get("/api/nothing-here", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
+    r = c.post("/api/jobs/demo", headers=AUTH, json={"steps": 0})
+    assert r.status_code == 422
+    assert r.json()["error"] == {"code": "invalid_request", "params": {"fields": ["body.steps"]}}
+    r = c.get("/api/diff", headers=AUTH, params={"before": "a", "after": "b"})
+    assert r.status_code == 501
+    assert r.json()["error"]["params"] == {"feature": "diff", "task": "M1-11"}
+    assert c.post("/api/export", headers=AUTH).json()["error"]["code"] == "not_implemented"
+    assert c.get("/api/openapi.json").status_code == 404  # no schema outside dev mode
+
+
+# ----------------------------------------------------------------------------- jobs
+
+
+def test_demo_job_streams_progress(client: TestClient) -> None:
+    r = client.post("/api/jobs/demo", headers=AUTH, json={"steps": 5, "delay_ms": 20})
+    assert r.status_code == 202
+    job = r.json()
+    assert job["kind"] == "demo" and job["state"] in ("pending", "running")
+    seen = events(client, job["id"])
+    done = [e["progress"]["done"] for e in seen if e["progress"]]
+    assert done == sorted(done) and done[-1] == 5 and len(seen) >= 2
+    assert seen[-1]["state"] == "done" and seen[-1]["result"] == {"steps": 5}
+    # a finished job still answers with a single final event
+    assert [e["state"] for e in events(client, job["id"])] == ["done"]
+    assert [j["id"] for j in client.get("/api/jobs", headers=AUTH).json()] == [job["id"]]
+
+
+def test_cancel_and_failure(client: TestClient) -> None:
+    long = client.post("/api/jobs/demo", headers=AUTH, json={"steps": 1000, "delay_ms": 20}).json()
+    assert client.post(f"/api/jobs/{long['id']}/cancel", headers=AUTH).status_code == 200
+    assert wait(client, long["id"])["state"] == "cancelled"
+    bad = client.post(
+        "/api/jobs/demo", headers=AUTH, json={"steps": 3, "delay_ms": 0, "fail_at": 2}
+    )
+    failed = events(client, bad.json()["id"])[-1]
+    assert failed["state"] == "failed" and failed["error"] == "RuntimeError('demo failure')"
+    assert failed["result"] is None
+    r = client.get("/api/jobs/missing", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["params"] == {"id": "missing"}
+    assert client.post("/api/jobs/missing/cancel", headers=AUTH).status_code == 404
+    assert client.get("/api/jobs/missing/events", headers=AUTH).status_code == 404
+
+
+def test_heartbeat_resends_view(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(jobs_router, "HEARTBEAT_S", 0.01)
+    job = client.post("/api/jobs/demo", headers=AUTH, json={"steps": 1, "delay_ms": 300}).json()
+    seen = events(client, job["id"])
+    assert len(seen) > 3 and seen[-1]["state"] == "done"
+
+
+def test_registry_drops_old_finished_jobs() -> None:
+    reg = JobRegistry(keep=2)
+    first = reg.add(Job("x", lambda r, t: 1))
+    assert first.wait(5)
+    for _ in range(3):
+        assert reg.add(Job("x", lambda r, t: 1)).wait(5)
+    assert len(reg.all()) == 2 and reg.get(first.id) is None
+    assert reg.view(first)["result"] is None
+
+
+# ----------------------------------------------------------------------------- setup
+
+
+def test_setup_status_without_game(tmp_path: Path) -> None:
+    c, _ = make(tmp_path)
+    assert c.get("/api/setup/status", headers=AUTH).json() == {
+        "game": None, "savegames_dir": None, "lookup": None,
+    }  # fmt: skip
+    r = c.post("/api/setup/lookup", headers=AUTH)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "game_not_found"
+
+
+def test_setup_status_and_lookup_build(client: TestClient, savegames: Path) -> None:
+    s = client.get("/api/setup/status", headers=AUTH).json()
+    assert s["game"]["source"] == "steam" and s["game"]["languages"] == ["English"]
+    assert s["savegames_dir"] == str(savegames)
+    assert s["lookup"]["status"] == "missing" and s["lookup"]["language"] == "English"
+    r = client.post("/api/setup/lookup", headers=AUTH, json={"language": "Klingon"})
+    assert r.status_code == 422 and r.json()["error"]["params"] == {"language": "Klingon"}
+    job = client.post("/api/setup/lookup", headers=AUTH).json()
+    end = events(client, job["id"])[-1]
+    assert end["state"] == "done" and end["result"]["path"].endswith("English")
+    s = client.get("/api/setup/status", headers=AUTH).json()
+    assert s["lookup"]["status"] == "ready"
+
+
+def test_setup_status_game_without_version(tmp_path: Path, game: GameInstall) -> None:
+    unversioned = GameInstall(game.root, "gog", game.exe, None)
+    c, _ = make(tmp_path, find_game=lambda: unversioned)
+    s = c.get("/api/setup/status", headers=AUTH).json()
+    assert s["game"]["version"] is None and s["lookup"] is None
+
+
+# ----------------------------------------------------------------------------- saves
+
+
+def test_saves_and_thumbnail(client: TestClient, savegames: Path) -> None:
+    saves = client.get("/api/saves", headers=AUTH).json()
+    assert [s["folder"] for s in saves] == ["Player__Synthetic"]
+    assert saves[0]["has_thumbnail"] and saves[0]["error"] is None
+    r = client.get("/api/saves/Player__Synthetic/thumbnail", headers=AUTH)
+    assert r.status_code == 200 and r.content == WEBP and r.headers["content-type"] == "image/webp"
+    (savegames / "Player__Synthetic" / "Synthetic.WebP").unlink()
+    r = client.get("/api/saves/Player__Synthetic/thumbnail", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "thumbnail_not_found"
+
+
+@pytest.mark.parametrize("name", ["..", "nope", "..%5CStory", "%2E%2E"])
+def test_save_names_cannot_escape(client: TestClient, name: str) -> None:
+    r = client.get(f"/api/saves/{name}/thumbnail", headers=AUTH)
+    assert r.status_code == 404
+
+
+def test_no_save_folder(tmp_path: Path) -> None:
+    c, _ = make(tmp_path)
+    r = c.get("/api/saves", headers=AUTH)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "savegames_not_found"
+
+
+# ----------------------------------------------------------------------------- campaign
+
+
+def test_campaign_import_and_snapshots(client: TestClient, tmp_path: Path) -> None:
+    assert client.get("/api/campaign", headers=AUTH).json() is None
+    r = client.get("/api/snapshots", headers=AUTH)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_campaign"
+    r = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    assert r.status_code == 409
+
+    r = client.post("/api/campaign/open", headers=AUTH, json={"root": "relative"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "path_not_absolute"
+    (tmp_path / "file").write_text("x")
+    r = client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "file")})
+    assert r.json()["error"]["code"] == "not_a_folder"
+    root = tmp_path / "campaign"
+    info = client.post("/api/campaign/open", headers=AUTH,
+                       json={"root": str(root), "campaign_id": "c1"}).json()  # fmt: skip
+    assert info == {"root": str(root), "campaign_id": "c1", "snapshots": 0}
+
+    body = {"save": "Player__Synthetic", "session_label": "Sessione 04"}
+    job = client.post("/api/snapshots/import", headers=AUTH, json=body).json()
+    end = events(client, job["id"])[-1]
+    assert end["state"] == "done" and end["result"]["status"] == "imported"
+    sid = end["result"]["snapshot_id"]
+    again = client.post("/api/snapshots/import", headers=AUTH, json=body).json()
+    assert wait(client, again["id"])["result"] == {"status": "duplicate", "snapshot_id": sid}
+
+    listed = client.get("/api/snapshots", headers=AUTH).json()
+    assert [s["snapshot_id"] for s in listed] == [sid]
+    meta = client.get(f"/api/snapshots/{sid}", headers=AUTH).json()
+    # the synthetic game has English.pak; no lookup cache was built in this test
+    assert meta["extraction"] == {"status": "done", "texts": True, "lookup": False}
+    assert client.get("/api/snapshots/nope", headers=AUTH).status_code == 404
+    assert client.get("/api/campaign", headers=AUTH).json()["snapshots"] == 1
+    r = client.post("/api/snapshots/import", headers=AUTH, json={"save": "missing"})
+    assert r.status_code == 404 and r.json()["error"]["code"] == "save_not_found"
+
+
+def test_import_uses_lookup_cache(client: TestClient, tmp_path: Path) -> None:
+    built = client.post("/api/setup/lookup", headers=AUTH).json()
+    assert wait(client, built["id"])["state"] == "done"
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
+    meta = client.get(f"/api/snapshots/{sid}", headers=AUTH).json()
+    assert meta["extraction"]["lookup"] is True
+
+
+def test_import_without_game(tmp_path: Path, savegames: Path) -> None:
+    c, _ = make(tmp_path, savegames=lambda: savegames)
+    c.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    job = c.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    sid = wait(c, job.json()["id"])["result"]["snapshot_id"]
+    meta = c.get(f"/api/snapshots/{sid}", headers=AUTH).json()
+    assert meta["extraction"] == {"status": "done", "texts": False, "lookup": False}
+
+
+def test_campaign_folder_not_writable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bg3chronicles.api.routers import campaign
+
+    def refuse(*a: Any, **k: Any) -> None:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(campaign.SnapshotStore, "open", refuse)
+    c, _ = make(tmp_path)
+    r = c.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "x")})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "folder_not_writable"
+
+
+# ----------------------------------------------------------------------------- page
+
+
+def test_page_is_served_without_token_and_reports_back(tmp_path: Path) -> None:
+    web = tmp_path / "web"
+    web.mkdir()
+    (web / "index.html").write_text("<!doctype html><title>x</title>", encoding="utf-8")
+    got: list[dict[str, Any]] = []
+    c, _ = make(tmp_path, web_dir=web, on_page_ready=got.append)
+    assert c.get("/").status_code == 200 and "<title>x" in c.get("/").text
+    r = c.post("/api/page-ready", headers=AUTH, json={"checks": {"sse": True}})
+    assert r.status_code == 204 and got == [{"sse": True}]
+    c2, _ = make(tmp_path)
+    assert c2.post("/api/page-ready", headers=AUTH, json={}).status_code == 204
+    assert c2.get("/").status_code == 404  # no page built
+
+
+def test_dev_mode_exposes_schema(tmp_path: Path) -> None:
+    c, _ = make(tmp_path, dev=True)
+    schema = c.get("/api/openapi.json").json()
+    assert "/api/jobs/{job_id}/events" in schema["paths"]
+    assert schema["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
+
+
+def test_cli_dispatches_gui(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bg3chronicles import cli
+    from bg3chronicles.api import gui
+
+    calls: list[tuple[bool, str | None]] = []
+    monkeypatch.setattr(
+        gui, "run", lambda dev=False, selftest=None: calls.append((dev, selftest)) or 0
+    )
+    assert cli.main([]) == 0
+    assert cli.main(["gui", "--dev"]) == 0
+    assert cli.main(["gui", "--selftest", "r.json"]) == 0
+    assert calls == [(False, None), (True, None), (False, "r.json")]

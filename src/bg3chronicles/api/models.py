@@ -1,0 +1,133 @@
+"""Request and response models: they make the OpenAPI schema the typed client is generated from
+(``frontend/src/lib/api/schema.d.ts``, ``scripts/gen_api.py``)."""
+
+from __future__ import annotations
+
+import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    params: dict[str, Any] = {}
+
+
+class ErrorBody(BaseModel):
+    error: ErrorDetail
+
+
+class Health(BaseModel):
+    status: Literal["ok"]
+    version: str
+    frozen: bool
+
+
+class PageReport(BaseModel):
+    """Sent once by the page after its first successful call (used by ``--selftest``)."""
+
+    checks: dict[str, Any] = {}
+
+
+# ----------------------------------------------------------------------------- jobs
+
+
+class JobProgress(BaseModel):
+    phase: str
+    done: int
+    total: int
+
+
+class JobView(BaseModel):
+    id: str
+    kind: str
+    state: Literal["pending", "running", "done", "failed", "cancelled"]
+    progress: JobProgress | None
+    error: str | None
+    result: dict[str, Any] | None = None
+
+
+class DemoRequest(BaseModel):
+    steps: int = Field(default=20, ge=1, le=1000)
+    delay_ms: int = Field(default=100, ge=0, le=5000)
+    fail_at: int | None = Field(default=None, ge=1)
+
+
+# ----------------------------------------------------------------------------- setup
+
+
+class GameInfo(BaseModel):
+    root: str
+    source: Literal["manual", "steam", "gog"]
+    version: str | None
+    languages: list[str]
+
+
+class LookupInfo(BaseModel):
+    root: str
+    language: str
+    status: Literal["ready", "missing", "outdated"]
+
+
+class SetupStatus(BaseModel):
+    game: GameInfo | None
+    savegames_dir: str | None
+    lookup: LookupInfo | None
+
+
+class LookupRequest(BaseModel):
+    language: str | None = None
+
+
+# ----------------------------------------------------------------------------- campaign
+
+
+class CampaignOpen(BaseModel):
+    root: str = Field(min_length=1)
+    campaign_id: str | None = None
+
+
+class CampaignInfo(BaseModel):
+    root: str
+    campaign_id: str | None
+    snapshots: int
+
+
+# ----------------------------------------------------------------------------- saves
+
+
+class SaveItem(BaseModel):
+    folder: str
+    name: str
+    size: int
+    modified: datetime.datetime
+    saved_at: datetime.datetime | None
+    honour: bool | None
+    party_level: int | None
+    party_size: int | None
+    game_version: str | None
+    level: str | None
+    leader: str | None
+    difficulty: list[str]
+    has_thumbnail: bool
+    error: str | None
+
+
+# ----------------------------------------------------------------------------- snapshots
+
+
+class SnapshotEntry(BaseModel):
+    snapshot_id: str
+    save_time: str | None
+    session_label: str | None
+    save_name: str | None
+    game_version: str | None
+    lsv_sha256: str
+    honour: bool | None
+    party_level: int | None
+
+
+class ImportRequest(BaseModel):
+    save: str = Field(min_length=1, description="Save folder name, as listed by /api/saves")
+    session_label: str | None = None

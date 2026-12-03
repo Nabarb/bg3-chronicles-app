@@ -1,0 +1,73 @@
+"""Saves in the game's save folder. A save is named by its folder, never by a client path, so
+the API cannot be made to read files outside that folder."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter
+from fastapi.responses import Response
+
+from bg3chronicles.api.context import AppContext
+from bg3chronicles.api.deps import Ctx
+from bg3chronicles.api.errors import ApiError
+from bg3chronicles.api.models import SaveItem
+from bg3chronicles.save import SaveSummary, list_saves, read_thumbnail
+
+router = APIRouter(prefix="/saves", tags=["saves"])
+
+
+def save_folder(ctx: AppContext) -> Path:
+    folder = ctx.savegames()
+    if folder is None:
+        raise ApiError(409, "savegames_not_found")
+    return folder
+
+
+def find_save(ctx: AppContext, name: str) -> Path:
+    """The ``.lsv`` of save folder ``name`` (a single path component)."""
+    root = save_folder(ctx)
+    if not name or name in {".", ".."} or Path(name).name != name or "\\" in name:
+        raise ApiError(404, "save_not_found", save=name)
+    lsvs = sorted((root / name).glob("*.lsv"))
+    if not lsvs:
+        raise ApiError(404, "save_not_found", save=name)
+    return lsvs[0]
+
+
+def _item(s: SaveSummary) -> dict[str, Any]:
+    return {
+        "folder": s.folder,
+        "name": s.name,
+        "size": s.size,
+        "modified": s.modified,
+        "saved_at": s.saved_at,
+        "honour": s.honour,
+        "party_level": s.party_level,
+        "party_size": s.party_size,
+        "game_version": s.game_version,
+        "level": s.level,
+        "leader": s.leader,
+        "difficulty": s.difficulty,
+        "has_thumbnail": s.thumbnail is not None,
+        "error": s.error,
+    }
+
+
+@router.get("", response_model=list[SaveItem])
+def saves(ctx: Ctx) -> list[dict[str, Any]]:
+    """Saves newest first, read from their metadata only (fast, see M1-09)."""
+    return [_item(s) for s in list_saves(save_folder(ctx))]
+
+
+@router.get(
+    "/{name}/thumbnail",
+    response_class=Response,
+    responses={200: {"content": {"image/webp": {}}}},
+)
+def thumbnail(name: str, ctx: Ctx) -> Response:
+    data = read_thumbnail(find_save(ctx, name))
+    if data is None:
+        raise ApiError(404, "thumbnail_not_found", save=name)
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "max-age=300"})
