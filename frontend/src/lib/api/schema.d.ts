@@ -212,7 +212,8 @@ export interface paths {
         };
         /**
          * Saves
-         * @description Saves newest first, read from their metadata only (fast, see M1-09).
+         * @description Saves newest first, read from their metadata only (fast, see M1-09). ``snapshot_id``
+         *     names the snapshot of the open campaign that holds the save, if any.
          */
         get: operations["saves_api_saves_get"];
         put?: never;
@@ -352,6 +353,28 @@ export interface paths {
          *     ``{"status": "imported" | "duplicate", "snapshot_id": ...}``.
          */
         post: operations["import_save_api_snapshots_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/snapshots/import-zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Zip
+         * @description Import the save inside a zip (the save folder, zipped). The zip is checked at once (422
+         *     with ``not_a_zip``, ``zip_without_save``, ``zip_many_saves``...); unpacking and import run
+         *     in the job, whose result is the same as ``/import``'s.
+         */
+        post: operations["import_zip_api_snapshots_import_zip_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -565,6 +588,11 @@ export interface components {
             saved_at: string | null;
             /** Size */
             size: number;
+            /**
+             * Snapshot Id
+             * @description Snapshot of the open campaign holding it
+             */
+            snapshot_id: string | null;
         };
         /** SetupStatus */
         SetupStatus: {
@@ -1354,6 +1382,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    import_zip_api_snapshots_import_zip_post: {
+        parameters: {
+            query?: {
+                session_label?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
             };
         };
         responses: {

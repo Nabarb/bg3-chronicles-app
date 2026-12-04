@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { ApiError } from './lib/api/client'
   import ErrorBanner from './lib/components/ErrorBanner.svelte'
   import { loadStatus } from './lib/config.svelte'
+  import { report } from './lib/errors.svelte'
   import { t } from './lib/i18n.svelte'
+  import { importZip, zipsIn } from './lib/imports.svelte'
   import { go, href, router, type Route } from './lib/router.svelte'
   import Campaign from './routes/Campaign.svelte'
   import Compare from './routes/Compare.svelte'
@@ -18,7 +21,48 @@
   loadStatus().then((status) => {
     if (status && !status.setup_done) go('setup')
   })
+
+  // A zip dropped anywhere is imported into the open campaign (M1-16). Without these handlers
+  // the window would navigate to the dropped file.
+  let dragDepth = $state(0)
+  const hasFiles = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes('Files')
+
+  function onDragEnter(e: DragEvent): void {
+    if (!hasFiles(e)) return
+    e.preventDefault()
+    dragDepth += 1
+  }
+  function onDragOver(e: DragEvent): void {
+    if (!hasFiles(e)) return
+    e.preventDefault()
+    if (e.dataTransfer) e.dataTransfer.dropEffect = router.route === 'setup' ? 'none' : 'copy'
+  }
+  function onDragLeave(e: DragEvent): void {
+    if (hasFiles(e)) dragDepth = Math.max(0, dragDepth - 1)
+  }
+  function onDrop(e: DragEvent): void {
+    if (!hasFiles(e)) return
+    e.preventDefault()
+    dragDepth = 0
+    if (router.route === 'setup') return
+    const zips = zipsIn(e.dataTransfer?.files)
+    if (zips.length === 0) {
+      report(new ApiError('drop_not_zip'))
+      return
+    }
+    go('saves')
+    for (const zip of zips) void importZip(zip)
+  }
 </script>
+
+<svelte:window ondragenter={onDragEnter} ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop} />
+
+{#if dragDepth > 0 && router.route !== 'setup'}
+  <div class="drop" aria-hidden="true">
+    <div>{t('drop_zip_title')}</div>
+    <div class="muted">{t('drop_zip_hint')}</div>
+  </div>
+{/if}
 
 {#if router.route === 'setup'}
   <main class="alone">
@@ -112,6 +156,27 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
+  }
+  .drop {
+    position: fixed;
+    inset: 12px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 2px dashed var(--gold);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    font-family: var(--font-title);
+    font-size: 24px;
+    color: var(--gold-strong);
+    pointer-events: none;
+  }
+  .drop .muted {
+    font-family: var(--font-body);
+    font-size: 14px;
   }
   main.alone {
     min-height: 100vh;

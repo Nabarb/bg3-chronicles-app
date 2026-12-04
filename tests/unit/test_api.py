@@ -3,7 +3,10 @@ data (``tests/synth``)."""
 
 from __future__ import annotations
 
+import io
 import json
+import tempfile
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -438,3 +441,87 @@ def test_window_api_without_window() -> None:
     from bg3chronicles.api.gui import WindowApi
 
     assert WindowApi().pick_folder("C:/") is None
+
+
+# ----------------------------------------------------------------------------- save browser
+
+
+def _zip_of(folder: Path, out: Path, prefix: str = "Player__Synthetic/") -> Path:
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in sorted(folder.iterdir()):
+            zf.write(f, prefix + f.name)
+    return out
+
+
+def test_saves_show_what_is_imported(client: TestClient, tmp_path: Path) -> None:
+    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] is None
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] is None
+    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
+    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] == sid
+
+
+def test_import_from_zip(client: TestClient, savegames: Path, tmp_path: Path) -> None:
+    data = _zip_of(savegames / "Player__Synthetic", tmp_path / "save.zip").read_bytes()
+    zip_headers = {**AUTH, "Content-Type": "application/zip"}
+    r = client.post("/api/snapshots/import-zip", headers=zip_headers, content=data)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_campaign"
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    r = client.post(
+        "/api/snapshots/import-zip",
+        headers=zip_headers,
+        params={"session_label": "Sessione 05"},
+        content=data,
+    )
+    assert r.status_code == 202 and r.json()["kind"] == "import"
+    end = events(client, r.json()["id"])
+    assert end[-1]["result"]["status"] == "imported"
+    sid = end[-1]["result"]["snapshot_id"]
+    assert sid.endswith("sessione-05")
+    assert (tmp_path / "c" / "snapshots" / sid / "thumbnail.webp").read_bytes() == WEBP
+    # the same save from the save folder is a duplicate, and the browser shows it imported
+    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    assert wait(client, job.json()["id"])["result"]["status"] == "duplicate"
+    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] == sid
+    # no upload is left behind
+    assert not list(Path(tempfile.gettempdir()).glob("bg3c-upload-*"))
+
+
+@pytest.mark.parametrize(
+    ("make_body", "code"),
+    [
+        (lambda d: b"not a zip at all", "not_a_zip"),
+        (lambda d: _zip_bytes({"readme.txt": b"hi"}), "zip_without_save"),
+        (lambda d: _zip_bytes({"a/A.lsv": b"x", "b/B.lsv": b"y"}), "zip_many_saves"),
+    ],
+)
+def test_import_zip_errors(client: TestClient, tmp_path: Path, make_body: Any, code: str) -> None:
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    r = client.post(
+        "/api/snapshots/import-zip",
+        headers={**AUTH, "Content-Type": "application/zip"},
+        content=make_body(tmp_path),
+    )
+    assert r.status_code == 422 and r.json()["error"]["code"] == code
+    assert not list(Path(tempfile.gettempdir()).glob("bg3c-upload-*"))
+
+
+def test_import_zip_too_large(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bg3chronicles.api.routers import snapshots
+
+    monkeypatch.setattr(snapshots, "MAX_UPLOAD_BYTES", 10)
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    r = client.post("/api/snapshots/import-zip", headers=AUTH, content=b"x" * 100)
+    assert r.status_code == 413 and r.json()["error"]["code"] == "zip_too_large"
+    assert not list(Path(tempfile.gettempdir()).glob("bg3c-upload-*"))
+
+
+def _zip_bytes(members: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, data in members.items():
+            zf.writestr(name, data)
+    return buf.getvalue()

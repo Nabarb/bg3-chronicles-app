@@ -1,17 +1,35 @@
 <script lang="ts">
+  // Save browser (M1-16): the game's saves as a grid, Honour Mode filter, which ones the open
+  // campaign already holds, one-click import with a session label. Zips dropped on the window
+  // are handled by App (see imports.svelte.ts) and show up in the list of imports here.
   import { api, call, type Schemas } from '../lib/api/client'
+  import JobCard from '../lib/components/JobCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import Thumbnail from '../lib/components/Thumbnail.svelte'
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
+  import { importSave, imports } from '../lib/imports.svelte'
+  import { jobs, TERMINAL } from '../lib/jobs.svelte'
+  import { href } from '../lib/router.svelte'
+
+  type Filter = 'all' | 'honour' | 'normal'
+  const filters: Filter[] = ['all', 'honour', 'normal']
 
   let saves = $state<Schemas['SaveItem'][] | null>(null)
+  let campaign = $state<Schemas['CampaignInfo'] | null>(null)
+  let filter = $state<Filter>('all')
+
+  const shown = $derived(
+    (saves ?? []).filter((s) => filter === 'all' || (filter === 'honour' ? s.honour === true : s.honour !== true)),
+  )
+  const recentImports = $derived(imports.items.filter((i) => i.zip).slice(0, 3))
 
   async function load(): Promise<void> {
     try {
+      campaign = (await call(api.GET('/api/campaign'))) ?? null
       saves = await call(api.GET('/api/saves'))
     } catch (err) {
-      saves = []
+      saves = saves ?? []
       report(err)
     }
   }
@@ -20,41 +38,208 @@
     return iso ? new Date(iso).toLocaleString(i18n.locale, { dateStyle: 'medium', timeStyle: 'short' }) : ''
   }
 
-  load()
+  function running(folder: string): boolean {
+    const job = jobs.get(imports.jobFor(folder))
+    return !!job && !TERMINAL.has(job.state)
+  }
+
+  // first load, then again after every import (from here or from a dropped zip)
+  $effect(() => {
+    void imports.finished
+    void load()
+  })
 </script>
 
 <PageHeader eyebrow={t('nav_saves')} title={t('saves_title')}>
   <button onclick={load}>{t('common_refresh')}</button>
 </PageHeader>
 
-<section class="card">
-  {#if saves === null}
-    <p class="muted">{t('common_loading')}</p>
-  {:else if saves.length === 0}
-    <p class="muted">{t('saves_empty')}</p>
-  {:else}
-    <p class="muted">{t('saves_count', { count: saves.length })}</p>
-    {#each saves as s (s.folder)}
-      <div class="row">
-        <Thumbnail save={s.folder} alt={s.name} />
-        <div class="main">
-          <div>{s.name}</div>
-          <div class="muted small">{when(s.saved_at ?? s.modified)}{#if s.level} · {s.level}{/if}</div>
-        </div>
-        {#if s.error}<span class="pill bad">{t(`save_error_${s.error}`)}</span>{/if}
-        {#if s.honour}<span class="pill">{t('saves_honour')}</span>{/if}
-        {#if s.party_level}<span class="muted">{t('saves_level', { level: s.party_level })}</span>{/if}
-      </div>
-    {/each}
-  {/if}
+<section class="card tools">
+  <div class="field">
+    <label for="session-label">{t('saves_session_label')}</label>
+    <input id="session-label" bind:value={imports.label} placeholder={t('saves_session_placeholder')} />
+  </div>
+  <div class="field">
+    <span class="caption" id="filter-label">{t('saves_filter')}</span>
+    <div class="segmented" role="radiogroup" aria-labelledby="filter-label">
+      {#each filters as f (f)}
+        <button role="radio" aria-checked={filter === f} class:on={filter === f} onclick={() => (filter = f)}>
+          {t(`saves_filter_${f}`)}
+        </button>
+      {/each}
+    </div>
+  </div>
+  <p class="muted hint">
+    {#if campaign}{t('saves_drop_hint')}{:else}{t('saves_no_campaign')} <a href={href('campaign')}>{t('saves_open_campaign')}</a>{/if}
+  </p>
 </section>
 
+{#if recentImports.length}
+  <section class="card imports">
+    <h2>{t('saves_zip_imports')}</h2>
+    {#each recentImports as item (item.job)}
+      {#if jobs.get(item.job)}
+        <div class="zip">
+          <span class="muted">{item.source}</span>
+          <JobCard job={jobs.get(item.job)!} />
+        </div>
+      {/if}
+    {/each}
+  </section>
+{/if}
+
+{#if saves === null}
+  <p class="muted">{t('common_loading')}</p>
+{:else if saves.length === 0}
+  <p class="muted">{t('saves_empty')}</p>
+{:else}
+  <p class="muted">{t('saves_count', { count: shown.length })}</p>
+  <div class="grid">
+    {#each shown as s (s.folder)}
+      {@const job = jobs.get(imports.jobFor(s.folder))}
+      <article class="save" class:imported={!!s.snapshot_id}>
+        <div class="thumb">
+          <Thumbnail save={s.folder} alt={s.name} wide />
+          <div class="badges">
+            {#if s.honour}<span class="pill honour">{t('saves_honour')}</span>{/if}
+            {#if s.snapshot_id}<span class="pill good">{t('saves_imported')}</span>{/if}
+          </div>
+        </div>
+        <div class="info">
+          <div class="name" title={s.name}>{s.name}</div>
+          <div class="muted small">{when(s.saved_at ?? s.modified)}</div>
+          <div class="muted small">
+            {#if s.party_level}{t('saves_level', { level: s.party_level })}{/if}
+            {#if s.level}<span class="place">{s.level}</span>{/if}
+          </div>
+          {#if s.error}<span class="pill bad">{t(`save_error_${s.error}`)}</span>{/if}
+        </div>
+        {#if job && !TERMINAL.has(job.state)}
+          <JobCard {job} />
+        {:else}
+          <button
+            class:primary={!s.snapshot_id}
+            disabled={!campaign || !!s.snapshot_id || !!s.error || running(s.folder)}
+            onclick={() => importSave(s.folder)}
+          >
+            {s.snapshot_id ? t('saves_imported') : t('saves_import')}
+          </button>
+        {/if}
+      </article>
+    {/each}
+  </div>
+{/if}
+
 <style>
-  .main {
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px 24px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field label,
+  .caption {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .field input {
+    width: 260px;
+  }
+  .segmented {
+    display: flex;
+  }
+  .segmented button {
+    border-radius: 0;
+    margin-left: -1px;
+  }
+  .segmented button:first-child {
+    border-radius: 4px 0 0 4px;
+    margin-left: 0;
+  }
+  .segmented button:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+  .segmented button.on {
+    background: var(--selected);
+    border-color: var(--gold);
+    color: var(--gold-strong);
+    font-weight: 600;
+    position: relative;
+  }
+  .hint {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 13px;
+  }
+  .hint a {
+    color: var(--gold);
+  }
+  .imports h2 {
+    font-size: 16px;
+    margin: 0 0 8px;
+  }
+  .zip {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line-soft);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 16px;
+  }
+  .save {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 10px 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .save.imported {
+    border-color: var(--line-soft);
+  }
+  .thumb {
+    position: relative;
+  }
+  .badges {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    display: flex;
+    gap: 4px;
+  }
+  .badges .pill {
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+  }
+  .pill.honour {
+    color: var(--bad);
+  }
+  .info {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     min-width: 0;
+  }
+  .name {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .small {
     font-size: 12px;
+  }
+  .place::before {
+    content: ' · ';
   }
 </style>

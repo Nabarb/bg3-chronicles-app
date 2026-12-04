@@ -520,6 +520,18 @@
           "size": {
             "title": "Size",
             "type": "integer"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Snapshot of the open campaign holding it",
+            "title": "Snapshot Id"
           }
         },
         "required": [
@@ -536,7 +548,8 @@
           "leader",
           "difficulty",
           "has_thumbnail",
-          "error"
+          "error",
+          "snapshot_id"
         ],
         "title": "SaveItem",
         "type": "object"
@@ -1373,7 +1386,7 @@
     },
     "/api/saves": {
       "get": {
-        "description": "Saves newest first, read from their metadata only (fast, see M1-09).",
+        "description": "Saves newest first, read from their metadata only (fast, see M1-09). ``snapshot_id``\nnames the snapshot of the open campaign that holds the save, if any.",
         "operationId": "saves_api_saves_get",
         "responses": {
           "200": {
@@ -1792,6 +1805,82 @@
           }
         ],
         "summary": "Import Save",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/snapshots/import-zip": {
+      "post": {
+        "description": "Import the save inside a zip (the save folder, zipped). The zip is checked at once (422\nwith ``not_a_zip``, ``zip_without_save``, ``zip_many_saves``...); unpacking and import run\nin the job, whose result is the same as ``/import``'s.",
+        "operationId": "import_zip_api_snapshots_import_zip_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_label",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Label"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Zip",
         "tags": [
           "snapshots"
         ]

@@ -128,6 +128,7 @@ class SaveItem(BaseModel):
     difficulty: list[str]
     has_thumbnail: bool
     error: str | None
+    snapshot_id: str | None = Field(description="Snapshot of the open campaign holding it")
 
 
 # ----------------------------------------------------------------------------- snapshots
