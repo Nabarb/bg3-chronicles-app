@@ -549,3 +549,97 @@ def test_snapshot_files(client: TestClient, tmp_path: Path) -> None:
     assert r.status_code == 404
     r = client.get("/api/snapshots/nope/files", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "snapshot_not_found"
+
+
+# ----------------------------------------------------------------------------- campaign config
+
+
+def test_campaign_config(client: TestClient, tmp_path: Path) -> None:
+    assert client.get("/api/campaign/config", headers=AUTH).status_code == 409
+    root = tmp_path / "Onore"
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(root)})
+    empty = client.get("/api/campaign/config", headers=AUTH, params={"lang": "it"}).json()
+    assert empty["exists"] is False and empty["settings"]["name"] == "Onore"
+    assert empty["candidates"] == [] and empty["snapshot_id"] is None
+    assert empty["export_preview"][0].startswith("Diario campagna/Salvataggi/")
+
+    body = {"save": "Player__Synthetic", "session_label": "Sessione 03"}
+    sid = wait(client, client.post("/api/snapshots/import", headers=AUTH, json=body).json()["id"])[
+        "result"
+    ]["snapshot_id"]
+    view = client.get("/api/campaign/config", headers=AUTH, params={"lang": "en"}).json()
+    assert view["snapshot_id"] == sid
+    # no lookup cache here: characters without a custom name show their template GUID
+    names = [c["name"] for c in view["candidates"]]
+    assert names[1:4:2] == ["Tav il Grigio", "Mercenaria"]
+    assert names[0].endswith("0002") and names[2].endswith("0003")
+    kinds = {c["template"][-1]: c["kind"] for c in view["candidates"]}
+    assert kinds == {"1": "player", "2": "player", "3": "companion", "6": "hireling"}
+    assert view["export_preview"] == [
+        "Campaign journal/Saves/Save state after Sessione 03.md",
+        f"Campaign journal/data/{sid}/state.json",
+    ]
+
+    merc = next(c for c in view["candidates"] if c["kind"] == "hireling")
+    settings = {
+        "name": "Onore",
+        "players": [{"nickname": "nabarb", "discord": "nabarb"}, {"nickname": "Calcalaida"}],
+        "characters": [
+            {"template": merc["template"], "name": merc["name"], "kind": "hireling",
+             "player": "Calcalaida"},
+        ],
+        "export_dir": str(tmp_path / "vault"),
+    }  # fmt: skip
+    saved = client.put("/api/campaign/config", headers=AUTH, json=settings).json()
+    assert saved["exists"] is True
+    assert saved["settings"]["players"][1] == {"nickname": "Calcalaida", "discord": ""}
+    first = saved["candidates"][0]
+    assert (first["name"], first["player"], first["configured"]) == (
+        "Mercenaria",
+        "Calcalaida",
+        True,
+    )
+    assert (root / "campaign.toml").is_file()
+    assert client.get("/api/campaign/config", headers=AUTH).json()["settings"] == saved["settings"]
+
+    settings["characters"][0]["player"] = "nessuno"
+    r = client.put("/api/campaign/config", headers=AUTH, json=settings)
+    assert r.status_code == 422
+    assert r.json()["error"] == {"code": "unknown_player", "params": {"nickname": "nessuno"}}
+
+    (root / "campaign.toml").write_text("schema_version = 7", encoding="utf-8")
+    r = client.get("/api/campaign/config", headers=AUTH)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "campaign_config_unreadable"
+
+
+def test_campaign_config_reads_old_snapshots(client: TestClient, tmp_path: Path) -> None:
+    """Snapshots made before characters.json: the roster is read from the save copy."""
+    root = tmp_path / "c"
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(root)})
+    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
+    folder = root / "snapshots" / sid
+    expected = client.get("/api/campaign/config", headers=AUTH).json()["candidates"]
+    (folder / "characters.json").unlink()
+    assert client.get("/api/campaign/config", headers=AUTH).json()["candidates"] == expected
+    for lsv in (folder / "save").glob("*.lsv"):
+        lsv.write_bytes(b"broken")
+    assert client.get("/api/campaign/config", headers=AUTH).json()["candidates"] == []
+    for lsv in (folder / "save").glob("*.lsv"):
+        lsv.unlink()
+    assert client.get("/api/campaign/config", headers=AUTH).json()["candidates"] == []
+
+
+def test_campaign_config_not_writable(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bg3chronicles.campaign import config as campaign_config
+
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+
+    def refuse(*a: Any, **k: Any) -> None:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(campaign_config.os, "replace", refuse)
+    r = client.put("/api/campaign/config", headers=AUTH, json={"name": "x"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "folder_not_writable"

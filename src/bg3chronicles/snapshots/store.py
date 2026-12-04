@@ -6,7 +6,7 @@ Layout under the campaign folder::
     snapshots/<snapshot id>/meta.json
     snapshots/<snapshot id>/save/<save>.lsv
     snapshots/<snapshot id>/thumbnail.webp
-    snapshots/<snapshot id>/state.json (+ state_text.json, dialogs_text.json)
+    snapshots/<snapshot id>/state.json (+ state_text.json, dialogs_text.json, characters.json)
     index.json        # derived from the meta.json files only: rebuildable byte for byte
 
 An import works in ``snapshots/.importing-*`` and renames the folder when complete, so a crash

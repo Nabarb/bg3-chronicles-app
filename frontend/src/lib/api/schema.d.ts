@@ -21,6 +21,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaign/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Config
+         * @description ``campaign.toml`` (or proposed defaults) and the characters of the latest snapshot.
+         *     ``lang`` picks the language of the export preview (default: the interface's).
+         */
+        get: operations["get_config_api_campaign_config_get"];
+        /**
+         * Put Config
+         * @description Validate and write ``campaign.toml``.
+         */
+        put: operations["put_config_api_campaign_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/campaign/open": {
         parameters: {
             query?: never;
@@ -423,6 +448,86 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CampaignCandidate */
+        CampaignCandidate: {
+            /** Classes */
+            classes: components["schemas"]["ClassLevel"][] | null;
+            /**
+             * Configured
+             * @description already in campaign.toml
+             */
+            configured: boolean;
+            /**
+             * In Snapshot
+             * @description found in the latest snapshot
+             */
+            in_snapshot: boolean;
+            /**
+             * Kind
+             * @default player
+             * @enum {string}
+             */
+            kind: "player" | "companion" | "hireling";
+            /** Level */
+            level: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Player
+             * @description a player's nickname
+             */
+            player?: string | null;
+            /**
+             * Template
+             * @description template GUID, as in characters.json
+             */
+            template: string;
+        };
+        /** CampaignCharacter */
+        CampaignCharacter: {
+            /**
+             * Kind
+             * @default player
+             * @enum {string}
+             */
+            kind: "player" | "companion" | "hireling";
+            /** Name */
+            name: string;
+            /**
+             * Player
+             * @description a player's nickname
+             */
+            player?: string | null;
+            /**
+             * Template
+             * @description template GUID, as in characters.json
+             */
+            template: string;
+        };
+        /** CampaignConfigView */
+        CampaignConfigView: {
+            /**
+             * Candidates
+             * @description configured characters, then the latest snapshot's new ones
+             */
+            candidates: components["schemas"]["CampaignCandidate"][];
+            /**
+             * Exists
+             * @description campaign.toml exists (else: proposed defaults)
+             */
+            exists: boolean;
+            /**
+             * Export Preview
+             * @description files the Markdown export writes, relative to export_dir
+             */
+            export_preview: string[];
+            settings: components["schemas"]["CampaignSettings"];
+            /**
+             * Snapshot Id
+             * @description snapshot the candidates come from
+             */
+            snapshot_id: string | null;
+        };
         /** CampaignInfo */
         CampaignInfo: {
             /** Campaign Id */
@@ -438,6 +543,48 @@ export interface components {
             campaign_id?: string | null;
             /** Root */
             root: string;
+        };
+        /** CampaignPlayer */
+        CampaignPlayer: {
+            /**
+             * Discord
+             * @default
+             */
+            discord: string;
+            /** Nickname */
+            nickname: string;
+        };
+        /**
+         * CampaignSettings
+         * @description The content of ``campaign.toml``.
+         */
+        CampaignSettings: {
+            /**
+             * Characters
+             * @default []
+             */
+            characters: components["schemas"]["CampaignCharacter"][];
+            /** Export Dir */
+            export_dir?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Players
+             * @default []
+             */
+            players: components["schemas"]["CampaignPlayer"][];
+        };
+        /** ClassLevel */
+        ClassLevel: {
+            /** Cls */
+            cls?: string | null;
+            /** Level */
+            level?: number | null;
+            /** Sub */
+            sub?: string | null;
         };
         /**
          * ConfigUpdate
@@ -719,6 +866,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignInfo"] | null;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_config_api_campaign_config_get: {
+        parameters: {
+            query?: {
+                lang?: ("en" | "it") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignConfigView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_config_api_campaign_config_put: {
+        parameters: {
+            query?: {
+                lang?: ("en" | "it") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignConfigView"];
                 };
             };
             /** @description Unauthorized */

@@ -63,11 +63,11 @@ def load(path: Path) -> Config:
     )
 
 
-def _toml_value(value: Any) -> str:
+def toml_value(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, list):
-        return "[" + ", ".join(_toml_value(v) for v in value) + "]"
+        return "[" + ", ".join(toml_value(v) for v in value) + "]"
     text = str(value)
     out = []
     for ch in text:
@@ -85,7 +85,7 @@ def dumps(config: Config) -> str:
              f"schema_version = {CONFIG_SCHEMA_VERSION}"]  # fmt: skip
     for key, value in asdict(config).items():
         if value is not None:
-            lines.append(f"{key} = {_toml_value(value)}")
+            lines.append(f"{key} = {toml_value(value)}")
     return "\n".join(lines) + "\n"
 
 

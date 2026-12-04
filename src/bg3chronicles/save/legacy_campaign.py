@@ -1,8 +1,9 @@
 """Campaign-specific constants carried over unchanged from the legacy ``bg3save.py``.
 
 They describe the first campaign that used the tool (three players, their characters and the
-companions) and are kept only so that the port produces the same ``state.json``. M1-15 replaces
-them with the players and characters configured in ``campaign.toml``.
+companions) and are kept only so that the port produces the same ``state.json``. The players
+and characters of a campaign live in ``campaign.toml`` (M1-15, ``bg3chronicles.campaign``): the
+exports and the diary read them from there, not from these constants.
 """
 
 from __future__ import annotations

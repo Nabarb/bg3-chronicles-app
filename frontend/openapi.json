@@ -1,6 +1,176 @@
 {
   "components": {
     "schemas": {
+      "CampaignCandidate": {
+        "properties": {
+          "classes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClassLevel"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classes"
+          },
+          "configured": {
+            "description": "already in campaign.toml",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "in_snapshot": {
+            "description": "found in the latest snapshot",
+            "title": "In Snapshot",
+            "type": "boolean"
+          },
+          "kind": {
+            "default": "player",
+            "enum": [
+              "player",
+              "companion",
+              "hireling"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a player's nickname",
+            "title": "Player"
+          },
+          "template": {
+            "description": "template GUID, as in characters.json",
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template",
+          "name",
+          "configured",
+          "in_snapshot",
+          "level",
+          "classes"
+        ],
+        "title": "CampaignCandidate",
+        "type": "object"
+      },
+      "CampaignCharacter": {
+        "properties": {
+          "kind": {
+            "default": "player",
+            "enum": [
+              "player",
+              "companion",
+              "hireling"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a player's nickname",
+            "title": "Player"
+          },
+          "template": {
+            "description": "template GUID, as in characters.json",
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template",
+          "name"
+        ],
+        "title": "CampaignCharacter",
+        "type": "object"
+      },
+      "CampaignConfigView": {
+        "properties": {
+          "candidates": {
+            "description": "configured characters, then the latest snapshot's new ones",
+            "items": {
+              "$ref": "#/components/schemas/CampaignCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "exists": {
+            "description": "campaign.toml exists (else: proposed defaults)",
+            "title": "Exists",
+            "type": "boolean"
+          },
+          "export_preview": {
+            "description": "files the Markdown export writes, relative to export_dir",
+            "items": {
+              "type": "string"
+            },
+            "title": "Export Preview",
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/CampaignSettings"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "snapshot the candidates come from",
+            "title": "Snapshot Id"
+          }
+        },
+        "required": [
+          "exists",
+          "settings",
+          "candidates",
+          "snapshot_id",
+          "export_preview"
+        ],
+        "title": "CampaignConfigView",
+        "type": "object"
+      },
       "CampaignInfo": {
         "properties": {
           "campaign_id": {
@@ -54,6 +224,102 @@
           "root"
         ],
         "title": "CampaignOpen",
+        "type": "object"
+      },
+      "CampaignPlayer": {
+        "properties": {
+          "discord": {
+            "default": "",
+            "title": "Discord",
+            "type": "string"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nickname"
+        ],
+        "title": "CampaignPlayer",
+        "type": "object"
+      },
+      "CampaignSettings": {
+        "description": "The content of ``campaign.toml``.",
+        "properties": {
+          "characters": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CampaignCharacter"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "export_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Dir"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "players": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CampaignPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          }
+        },
+        "title": "CampaignSettings",
+        "type": "object"
+      },
+      "ClassLevel": {
+        "properties": {
+          "cls": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cls"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "sub": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sub"
+          }
+        },
+        "title": "ClassLevel",
         "type": "object"
       },
       "ConfigUpdate": {
@@ -887,6 +1153,152 @@
           }
         ],
         "summary": "Current",
+        "tags": [
+          "campaign"
+        ]
+      }
+    },
+    "/api/campaign/config": {
+      "get": {
+        "description": "``campaign.toml`` (or proposed defaults) and the characters of the latest snapshot.\n``lang`` picks the language of the export preview (default: the interface's).",
+        "operationId": "get_config_api_campaign_config_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "it"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignConfigView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Config",
+        "tags": [
+          "campaign"
+        ]
+      },
+      "put": {
+        "description": "Validate and write ``campaign.toml``.",
+        "operationId": "put_config_api_campaign_config_put",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "it"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignConfigView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Config",
         "tags": [
           "campaign"
         ]

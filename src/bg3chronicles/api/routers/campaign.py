@@ -1,16 +1,33 @@
-"""Campaign: open a campaign folder (its snapshot store). Its configuration is M1-15."""
+"""Campaign: open a campaign folder (its snapshot store) and edit its ``campaign.toml``
+(players, characters, export folder; M1-15)."""
 
 from __future__ import annotations
 
+import dataclasses
+import json
+import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter
 
-from bg3chronicles.api.deps import Ctx
+from bg3chronicles import campaign as campaign_cfg
+from bg3chronicles.api.context import AppContext
+from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
-from bg3chronicles.api.models import CampaignInfo, CampaignOpen
+from bg3chronicles.api.models import (
+    CampaignConfigView,
+    CampaignInfo,
+    CampaignOpen,
+    CampaignSettings,
+)
+from bg3chronicles.api.routers.snapshots import extraction_inputs
+from bg3chronicles.i18n import normalize, system_language
+from bg3chronicles.save import read_characters
+from bg3chronicles.schemas import CHARACTERS_SCHEMA_VERSION
 from bg3chronicles.snapshots import SnapshotStore
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/campaign", tags=["campaign"])
 
@@ -43,3 +60,81 @@ def open_campaign(req: CampaignOpen, ctx: Ctx) -> dict[str, Any]:
     ctx.config.remember_campaign(str(ctx.campaign.root))
     ctx.save_config()
     return _info(ctx.campaign)
+
+
+def _roster(ctx: AppContext, store: SnapshotStore, sid: str) -> list[dict[str, Any]] | None:
+    """Characters of a snapshot: its ``characters.json``, or for snapshots made before that
+    file existed, read again from the snapshot's copy of the save."""
+    path = store.path(sid) / "characters.json"
+    if path.is_file():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("schema_version") == CHARACTERS_SCHEMA_VERSION:
+            return list(data["characters"])
+    saves = sorted((store.path(sid) / "save").glob("*.lsv"))
+    if not saves:
+        return None
+    try:
+        return read_characters(saves[0], extraction_inputs(ctx).get("lookup"))
+    except Exception:  # an unexpected layout: the user can still add characters by hand
+        log.exception("cannot read the characters of %s", saves[0])
+        return None
+
+
+def _load(store: SnapshotStore) -> campaign_cfg.CampaignConfig | None:
+    try:
+        return campaign_cfg.load(store.root)
+    except campaign_cfg.CampaignConfigError as err:
+        raise ApiError(422, err.code, **err.params) from err
+
+
+def _view(
+    ctx: AppContext,
+    store: SnapshotStore,
+    cfg: campaign_cfg.CampaignConfig | None,
+    lang: Literal["en", "it"] | None,
+) -> dict[str, Any]:
+    snaps = store.snapshots()
+    latest = snaps[-1] if snaps else None
+    sid = latest["snapshot_id"] if latest else None
+    roster = _roster(ctx, store, sid) if sid else None
+    locale = lang or normalize(ctx.config.ui_language) or system_language()
+    session = (latest or {}).get("session_label") or (latest or {}).get("save_name") or "…"
+    settings = cfg or campaign_cfg.CampaignConfig(name=store.root.name)
+    return {
+        "exists": cfg is not None,
+        "settings": dataclasses.asdict(settings),
+        "candidates": campaign_cfg.candidates(cfg, roster),
+        "snapshot_id": sid,
+        "export_preview": campaign_cfg.export_preview(session, sid or "…", locale),
+    }
+
+
+@router.get("/config", response_model=CampaignConfigView)
+def get_config(ctx: Ctx, lang: Literal["en", "it"] | None = None) -> dict[str, Any]:
+    """``campaign.toml`` (or proposed defaults) and the characters of the latest snapshot.
+    ``lang`` picks the language of the export preview (default: the interface's)."""
+    store = campaign_or_409(ctx)
+    return _view(ctx, store, _load(store), lang)
+
+
+@router.put("/config", response_model=CampaignConfigView)
+def put_config(
+    req: CampaignSettings, ctx: Ctx, lang: Literal["en", "it"] | None = None
+) -> dict[str, Any]:
+    """Validate and write ``campaign.toml``."""
+    store = campaign_or_409(ctx)
+    cfg = campaign_cfg.CampaignConfig(
+        name=req.name,
+        players=[campaign_cfg.Player(p.nickname, p.discord) for p in req.players],
+        characters=[
+            campaign_cfg.Character(c.template, c.name, c.kind, c.player) for c in req.characters
+        ],
+        export_dir=req.export_dir,
+    )
+    try:
+        written = campaign_cfg.save(cfg, store.root)
+    except campaign_cfg.CampaignConfigError as err:
+        raise ApiError(422, err.code, **err.params) from err
+    except OSError as err:
+        raise ApiError(422, "folder_not_writable", path=str(store.root), detail=repr(err)) from err
+    return _view(ctx, store, written, lang)

@@ -12,10 +12,12 @@ from tests.synth.save import (
     E_DURGE,
     E_GHOST,
     E_KAREN,
+    E_MERC,
     E_OGRE,
     E_STRANGER,
     E_TAV,
     LOOKUP,
+    T_MERC,
     T_TAV,
     ecs_blob,
 )
@@ -32,7 +34,7 @@ def test_lsmf_header_and_components() -> None:
     assert m.version == 1
     assert "core.v0.Level" in m.comps
     assert [c.index for c in m.order] == list(range(len(m.order)))
-    assert m.entities() == [E_TAV, E_DURGE, E_KAREN, E_OGRE, E_STRANGER]
+    assert m.entities() == [E_TAV, E_DURGE, E_KAREN, E_OGRE, E_STRANGER, E_MERC]
     days = m.comps["game.calendar.v0.DaysPassedComponent"]
     assert (days.size, days.count) == (4, 1)
 
@@ -63,7 +65,7 @@ def test_world_entities_and_owners(world: World) -> None:
     assert world.comp("game.missing.v0.Component") == {}
     assert world.templates()[0] == T_TAV
     assert world.templates()[4] is None
-    assert world.names() == {0: "Tav il Grigio"}
+    assert world.names() == {0: "Tav il Grigio", 4: "Senza modello", 5: "Mercenaria"}
 
 
 def test_world_string_view_limits(world: World) -> None:
@@ -116,3 +118,31 @@ def test_decode_minimal_world() -> None:
         "days_passed": None,
         "camp_supplies": None,
     }
+
+
+def test_roster_kinds(world: World) -> None:
+    """Avatars are players, rated entities companions, other named ones hirelings; entities
+    without a template (``E_STRANGER``) are left out."""
+    roster = world.roster(LOOKUP)
+    assert [(c["name"], c["kind"]) for c in roster] == [
+        ("Durge", "player"),
+        ("Tav il Grigio", "player"),
+        ("Karen", "companion"),
+        ("Mercenaria", "hireling"),
+    ]
+    merc = roster[-1]
+    assert merc == {
+        "template": T_MERC,
+        "name": "Mercenaria",
+        "internal": None,
+        "kind": "hireling",
+        "level": 2,
+        "classes": None,
+    }
+    assert roster[1]["classes"][0] == {"cls": "Mago", "sub": "Invocatore", "level": 3}
+
+
+def test_roster_minimal_world() -> None:
+    b = LsmfBuilder()
+    b.component("core.v0.Level", [struct.pack("<4Q", 8, 8, 8, 8)], 32)
+    assert World(b.build()).roster() == []

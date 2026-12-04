@@ -76,7 +76,7 @@ def snapshot_files(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
     }
 
 
-def _extraction_inputs(ctx: AppContext) -> dict[str, Any]:
+def extraction_inputs(ctx: AppContext) -> dict[str, Any]:
     """Game texts and lookup tables for the extraction, when the game and the cache exist."""
     game = ctx.find_game()
     if game is None:
@@ -101,7 +101,7 @@ def import_save(req: ImportRequest, ctx: Ctx) -> dict[str, Any]:
     ``{"status": "imported" | "duplicate", "snapshot_id": ...}``."""
     store = campaign_or_409(ctx)
     lsv = find_save(ctx, req.save)
-    job = store.import_job(lsv, req.session_label, **_extraction_inputs(ctx))
+    job = store.import_job(lsv, req.session_label, **extraction_inputs(ctx))
     ctx.jobs.add(job, describe=describe_import)
     return ctx.jobs.view(job)
 
@@ -138,7 +138,7 @@ async def import_zip(
     except ZipSaveError as err:
         path.unlink(missing_ok=True)
         raise ApiError(422, err.code, **err.params) from err
-    inputs = await run_in_threadpool(_extraction_inputs, ctx)
+    inputs = await run_in_threadpool(extraction_inputs, ctx)
     job = import_zip_job(store, path, found, session_label, delete_zip=True, **inputs)
     ctx.jobs.add(job, describe=describe_import)
     return ctx.jobs.view(job)
