@@ -150,27 +150,6 @@
   .field input {
     width: 260px;
   }
-  .segmented {
-    display: flex;
-  }
-  .segmented button {
-    border-radius: 0;
-    margin-left: -1px;
-  }
-  .segmented button:first-child {
-    border-radius: 4px 0 0 4px;
-    margin-left: 0;
-  }
-  .segmented button:last-child {
-    border-radius: 0 4px 4px 0;
-  }
-  .segmented button.on {
-    background: var(--selected);
-    border-color: var(--gold);
-    color: var(--gold-strong);
-    font-weight: 600;
-    position: relative;
-  }
   .hint {
     flex-basis: 100%;
     margin: 0;

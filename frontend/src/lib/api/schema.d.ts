@@ -398,6 +398,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/snapshots/{snapshot_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Snapshot Files
+         * @description Everything the snapshot view shows: ``meta.json`` and the extraction outputs
+         *     (``state.json``, ``state_text.json``, ``dialogs_text.json``; null when missing).
+         */
+        get: operations["snapshot_files_api_snapshots__snapshot_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -647,6 +668,31 @@ export interface components {
             session_label: string | null;
             /** Snapshot Id */
             snapshot_id: string;
+        };
+        /** SnapshotFiles */
+        SnapshotFiles: {
+            /**
+             * Dialogs
+             * @description dialogs_text.json (game text)
+             */
+            dialogs: {
+                [key: string]: unknown;
+            } | null;
+            /** Meta */
+            meta: {
+                [key: string]: unknown;
+            };
+            /** State */
+            state: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Texts
+             * @description state_text.json (game text, local only)
+             */
+            texts: {
+                [key: string]: unknown;
+            } | null;
         };
     };
     responses: never;
@@ -1478,6 +1524,46 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    snapshot_files_api_snapshots__snapshot_id__files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotFiles"];
                 };
             };
             /** @description Unauthorized */

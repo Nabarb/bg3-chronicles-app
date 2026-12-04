@@ -1,0 +1,158 @@
+<script lang="ts">
+  // One snapshot (M1-17): what the save holds, in tabs. Two clicks from the snapshot list reach
+  // any datum: open the snapshot, pick the tab. The tab stays when moving between snapshots.
+  import { api, call, type Schemas } from '../lib/api/client'
+  import JsonTree from '../lib/components/JsonTree.svelte'
+  import PageHeader from '../lib/components/PageHeader.svelte'
+  import Approval from '../lib/components/snapshot/Approval.svelte'
+  import Dialogs from '../lib/components/snapshot/Dialogs.svelte'
+  import Flags from '../lib/components/snapshot/Flags.svelte'
+  import Inventory from '../lib/components/snapshot/Inventory.svelte'
+  import Party from '../lib/components/snapshot/Party.svelte'
+  import Quests from '../lib/components/snapshot/Quests.svelte'
+  import World from '../lib/components/snapshot/World.svelte'
+  import { report } from '../lib/errors.svelte'
+  import { i18n, t } from '../lib/i18n.svelte'
+  import { href, router } from '../lib/router.svelte'
+  import { tab, tabs, type Tab } from '../lib/snapshot-tab.svelte'
+  import type { Dialog, State, Texts } from '../lib/snapshot'
+
+  let files = $state<Schemas['SnapshotFiles'] | null>(null)
+  let failed = $state(false)
+
+  const data = $derived((files?.state ?? null) as State | null)
+  const texts = $derived((files?.texts ?? null) as Texts | null)
+  const dialogs = $derived(((files?.dialogs as { dialogs?: Dialog[] } | null)?.dialogs ?? data?.dialogs ?? []) as Dialog[])
+  const meta = $derived(files?.meta as Record<string, unknown> | undefined)
+
+  $effect(() => {
+    const id = router.param
+    if (!id) return
+    files = null
+    failed = false
+    call(api.GET('/api/snapshots/{snapshot_id}/files', { params: { path: { snapshot_id: id } } }))
+      .then((f) => {
+        if (router.param === id) files = f
+      })
+      .catch((err) => {
+        failed = true
+        report(err)
+      })
+  })
+
+  function when(iso: unknown): string {
+    return typeof iso === 'string' ? new Date(iso).toLocaleString(i18n.locale, { dateStyle: 'long', timeStyle: 'short' }) : ''
+  }
+
+  const summary = $derived(
+    [meta?.save_name as string | undefined, when(meta?.save_time), data?.level].filter(Boolean).join(' · '),
+  )
+
+  function select(next: Tab): void {
+    tab.current = next
+  }
+</script>
+
+<PageHeader
+  eyebrow={t('nav_snapshots')}
+  title={(meta?.session_label as string | undefined) ?? (meta?.save_name as string | undefined) ?? router.param ?? ''}
+>
+  <a class="back" href={href('snapshots')}>{t('snapshot_back')}</a>
+</PageHeader>
+
+{#if failed}
+  <p class="muted">{t('snapshot_unavailable')}</p>
+{:else if !files}
+  <p class="muted">{t('common_loading')}</p>
+{:else}
+  <p class="summary muted">
+    {summary}
+    {#if meta?.honour}<span class="pill honour">{t('saves_honour')}</span>{/if}
+  </p>
+
+  {#if !data}
+    <section class="card"><p class="muted">{t('snapshot_not_extracted')}</p></section>
+  {:else}
+    <div class="tabs" role="tablist" aria-label={t('snapshot_tabs')}>
+      {#each tabs as name (name)}
+        <button
+          role="tab"
+          id="tab-{name}"
+          aria-selected={tab.current === name}
+          aria-controls="panel"
+          class:on={tab.current === name}
+          onclick={() => select(name)}>{t(`snapshot_tab_${name}`)}</button
+        >
+      {/each}
+    </div>
+
+    <div class="card panel" id="panel" role="tabpanel" aria-labelledby="tab-{tab.current}">
+      {#if tab.current === 'party'}
+        <Party save={data} />
+      {:else if tab.current === 'quests'}
+        <Quests save={data} {texts} />
+      {:else if tab.current === 'approval'}
+        <Approval save={data} />
+      {:else if tab.current === 'inventory'}
+        <Inventory save={data} {texts} />
+      {:else if tab.current === 'flags'}
+        <Flags save={data} />
+      {:else if tab.current === 'dialogs'}
+        <Dialogs {dialogs} />
+      {:else if tab.current === 'world'}
+        <World save={data} />
+      {:else}
+        <JsonTree value={data} name="state.json" open />
+      {/if}
+    </div>
+
+    {#if meta?.extraction && (meta.extraction as { lookup?: boolean }).lookup === false}
+      <p class="muted note">{t('snapshot_no_lookup')}</p>
+    {/if}
+  {/if}
+{/if}
+
+<style>
+  .back {
+    color: var(--gold);
+  }
+  .summary {
+    margin: -12px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .pill.honour {
+    color: var(--bad);
+    background: var(--bad-bg);
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: -24px;
+  }
+  .tabs button {
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 4px 4px 0 0;
+    color: var(--muted);
+    padding: 0 14px;
+  }
+  .tabs button.on {
+    color: var(--gold-strong);
+    border-bottom-color: var(--gold);
+    font-weight: 600;
+  }
+  .panel {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-top: none;
+  }
+  .note {
+    font-size: 13px;
+    margin: 0;
+  }
+</style>

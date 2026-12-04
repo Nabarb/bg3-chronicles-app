@@ -145,6 +145,13 @@ class SnapshotEntry(BaseModel):
     party_level: int | None
 
 
+class SnapshotFiles(BaseModel):
+    meta: dict[str, Any]
+    state: dict[str, Any] | None
+    texts: dict[str, Any] | None = Field(description="state_text.json (game text, local only)")
+    dialogs: dict[str, Any] | None = Field(description="dialogs_text.json (game text)")
+
+
 class ImportRequest(BaseModel):
     save: str = Field(min_length=1, description="Save folder name, as listed by /api/saves")
     session_label: str | None = None

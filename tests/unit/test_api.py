@@ -525,3 +525,27 @@ def _zip_bytes(members: dict[str, bytes]) -> bytes:
         for name, data in members.items():
             zf.writestr(name, data)
     return buf.getvalue()
+
+
+# ----------------------------------------------------------------------------- snapshot view
+
+
+def test_snapshot_files(client: TestClient, tmp_path: Path) -> None:
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
+    files = client.get(f"/api/snapshots/{sid}/files", headers=AUTH).json()
+    assert files["meta"]["snapshot_id"] == sid
+    assert files["state"]["schema_version"] == 1 and files["state"]["party"]
+    # state_text.json needs the lookup tables, not built here
+    assert files["texts"] is None and files["dialogs"]["dialogs"]
+    folder = tmp_path / "c" / "snapshots" / sid
+    (folder / "state_text.json").write_text('{"schema_version": 1, "quests": {}}', encoding="utf-8")
+    texts = client.get(f"/api/snapshots/{sid}/files", headers=AUTH).json()["texts"]
+    assert texts == {"schema_version": 2, "quests": {}, "items": {}}
+    (folder / "dialogs_text.json").unlink()
+    assert client.get(f"/api/snapshots/{sid}/files", headers=AUTH).json()["dialogs"] is None
+    r = client.get("/api/snapshots/../files", headers=AUTH)
+    assert r.status_code == 404
+    r = client.get("/api/snapshots/nope/files", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "snapshot_not_found"

@@ -767,6 +767,61 @@
         ],
         "title": "SnapshotEntry",
         "type": "object"
+      },
+      "SnapshotFiles": {
+        "properties": {
+          "dialogs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dialogs_text.json (game text)",
+            "title": "Dialogs"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "texts": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "state_text.json (game text, local only)",
+            "title": "Texts"
+          }
+        },
+        "required": [
+          "meta",
+          "state",
+          "texts",
+          "dialogs"
+        ],
+        "title": "SnapshotFiles",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1940,6 +1995,64 @@
           }
         ],
         "summary": "Snapshot Meta",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/snapshots/{snapshot_id}/files": {
+      "get": {
+        "description": "Everything the snapshot view shows: ``meta.json`` and the extraction outputs\n(``state.json``, ``state_text.json``, ``dialogs_text.json``; null when missing).",
+        "operationId": "snapshot_files_api_snapshots__snapshot_id__files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Snapshot Files",
         "tags": [
           "snapshots"
         ]
