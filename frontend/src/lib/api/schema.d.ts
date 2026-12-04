@@ -48,7 +48,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Compare */
+        /**
+         * Compare
+         * @description What changed from snapshot ``before`` to snapshot ``after`` (any two, in any order).
+         */
         get: operations["compare_api_diff_get"];
         put?: never;
         post?: never;
@@ -209,7 +212,8 @@ export interface paths {
         };
         /**
          * Saves
-         * @description Saves newest first, read from their metadata only (fast, see M1-09).
+         * @description Saves newest first, read from their metadata only (fast, see M1-09). ``snapshot_id``
+         *     names the snapshot of the open campaign that holds the save, if any.
          */
         get: operations["saves_api_saves_get"];
         put?: never;
@@ -230,6 +234,46 @@ export interface paths {
         /** Thumbnail */
         get: operations["thumbnail_api_saves__name__thumbnail_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete
+         * @description End the wizard: next start goes straight to the app.
+         */
+        post: operations["complete_api_setup_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Config
+         * @description Change the global configuration and save it; only the fields sent are touched.
+         */
+        put: operations["update_config_api_setup_config_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -315,6 +359,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/snapshots/import-zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Zip
+         * @description Import the save inside a zip (the save folder, zipped). The zip is checked at once (422
+         *     with ``not_a_zip``, ``zip_without_save``, ``zip_many_saves``...); unpacking and import run
+         *     in the job, whose result is the same as ``/import``'s.
+         */
+        post: operations["import_zip_api_snapshots_import_zip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/snapshots/{snapshot_id}": {
         parameters: {
             query?: never;
@@ -351,6 +417,18 @@ export interface components {
             campaign_id?: string | null;
             /** Root */
             root: string;
+        };
+        /**
+         * ConfigUpdate
+         * @description Only the fields sent change; ``null`` resets one to its default.
+         */
+        ConfigUpdate: {
+            /** Game Language */
+            game_language?: string | null;
+            /** Game Path */
+            game_path?: string | null;
+            /** Ui Language */
+            ui_language?: ("en" | "it") | null;
         };
         /** DemoRequest */
         DemoRequest: {
@@ -510,13 +588,46 @@ export interface components {
             saved_at: string | null;
             /** Size */
             size: number;
+            /**
+             * Snapshot Id
+             * @description Snapshot of the open campaign holding it
+             */
+            snapshot_id: string | null;
         };
         /** SetupStatus */
         SetupStatus: {
+            /** Campaign */
+            campaign: string | null;
+            /**
+             * Detected Game
+             * @description Game folder found by Steam or GOG
+             */
+            detected_game: string | null;
             game: components["schemas"]["GameInfo"] | null;
+            /** Game Language */
+            game_language: string;
+            /**
+             * Game Path
+             * @description Game folder chosen by hand, if any
+             */
+            game_path: string | null;
             lookup: components["schemas"]["LookupInfo"] | null;
+            /** Recent Campaigns */
+            recent_campaigns: string[];
             /** Savegames Dir */
             savegames_dir: string | null;
+            /** Setup Done */
+            setup_done: boolean;
+            /**
+             * System Language
+             * @enum {string}
+             */
+            system_language: "en" | "it";
+            /**
+             * Ui Language
+             * @description None: follow Windows
+             */
+            ui_language: ("en" | "it") | null;
         };
         /** SnapshotEntry */
         SnapshotEntry: {
@@ -638,6 +749,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -654,15 +776,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Successful Response */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
         };
@@ -1061,6 +1174,86 @@ export interface operations {
             };
         };
     };
+    complete_api_setup_complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_config_api_setup_config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     build_lookup_api_setup_lookup_post: {
         parameters: {
             query?: never;
@@ -1189,6 +1382,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    import_zip_api_snapshots_import_zip_post: {
+        parameters: {
+            query?: {
+                session_label?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
             };
         };
         responses: {

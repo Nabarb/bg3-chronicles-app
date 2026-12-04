@@ -61,3 +61,44 @@ contract in the architecture note), plus `save_name`, `lsv_file`, `honour`, `par
 it and reopening the campaign rebuilds the same bytes. A save whose hash is already in the store
 is not imported again (`ImportResult.status == "duplicate"`).
 
+
+## Semantic diff (M1-11)
+
+`bg3chronicles.diff.semantic_diff(before, after, after_text=None)` compares any two `state.json`
+(`GET /api/diff?before=<id>&after=<id>` for two snapshots). `schema_version` is 1.
+
+| Section | Content |
+| --- | --- |
+| `quests` | `new` (with their steps), `updated` (`steps_new`), `completed` (moved to `CompletedQuests`); `title` from `quest_titles`, step `text` from `state_text.json` of `after` |
+| `flags` | `added`, `removed`; `resolved` is false when the flag is still a GUID |
+| `party` | `changed` (per member, matched by template GUID: `level`, `xp`, `hp`, `classes` as `{before, after}`), `joined`, `left`; from `ecs.party`, else `party` |
+| `approval` | one entry per companion and target whose value changed: `before`, `after`, `delta` |
+| `inventory` | `added`, `removed` per owner with item id, resolved `name` and `count` |
+| `deaths` | new `ecs.dead_globals` |
+| `calendar` | `days_passed` and `game_day` as `{before, after, delta}` |
+| `camp_supplies` | `{before, after, delta}` |
+| `dialogs` | dialogs of `after` missing in `before` (same file and game time), with speaker, place and rolls |
+| `waypoints` | `new` |
+| `summary` | counts for the comparison header |
+
+Every entry has `path`, a JSON Pointer into the state it comes from, and `in` (`after`, or
+`before` for what disappeared). `legacy_view(diff, after)` rebuilds the legacy `diff.json`
+(`bg3save.py --prev`) and must equal it: on the Session 03 -> 04 saves it does, key by key.
+
+## Global configuration (M1-14)
+
+`%APPDATA%\BG3Chronicles\config.toml` (`BG3C_CONFIG` overrides the path), read by
+`bg3chronicles.config.load` and replaced atomically by `save`. `schema_version` is 1. A missing or
+unreadable file gives the defaults, so the first-run wizard starts; unknown keys are ignored.
+
+| Key | Meaning |
+| --- | --- |
+| `ui_language` | `en` or `it`; absent: follow Windows |
+| `game_path` | game folder chosen by hand; absent: Steam, then GOG |
+| `game_language` | name of a `Localization/<name>.pak` for the game texts; absent: `English` |
+| `campaign` | campaign folder opened last, reopened at start |
+| `recent_campaigns` | up to 8 folders, newest first |
+| `setup_done` | the wizard reached its end |
+
+The API exposes it through `GET /api/setup/status`, `PUT /api/setup/config` (only the fields
+sent change, `null` resets one) and `POST /api/setup/complete`.

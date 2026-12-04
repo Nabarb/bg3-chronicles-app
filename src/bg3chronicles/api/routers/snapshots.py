@@ -1,10 +1,15 @@
-"""Snapshots of the open campaign: list, metadata, import a save as a background job."""
+"""Snapshots of the open campaign: list, metadata, import a save (from the save folder or
+from a zip sent in the request body) as a background job."""
 
 from __future__ import annotations
 
+import os
+import tempfile
+from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from starlette.concurrency import run_in_threadpool
 
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.deps import Ctx, campaign_or_409
@@ -14,8 +19,17 @@ from bg3chronicles.api.routers.saves import find_save
 from bg3chronicles.lookup import cache_dir, cache_status
 from bg3chronicles.save import load_lookup
 from bg3chronicles.snapshots import ImportResult
+from bg3chronicles.snapshots.zipimport import ZipSaveError, import_zip_job, inspect_zip
 
 router = APIRouter(prefix="/snapshots", tags=["snapshots"])
+
+MAX_UPLOAD_BYTES = 2 << 30
+ZIP_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}},
+    }
+}
 
 
 @router.get("", response_model=list[SnapshotEntry])
@@ -58,5 +72,43 @@ def import_save(req: ImportRequest, ctx: Ctx) -> dict[str, Any]:
     store = campaign_or_409(ctx)
     lsv = find_save(ctx, req.save)
     job = store.import_job(lsv, req.session_label, **_extraction_inputs(ctx))
+    ctx.jobs.add(job, describe=describe_import)
+    return ctx.jobs.view(job)
+
+
+async def _receive(request: Request) -> Path:
+    """Stream the body into a private temporary file (removed on any error)."""
+    fd, name = tempfile.mkstemp(prefix="bg3c-upload-", suffix=".zip")
+    path = Path(name)
+    size = 0
+    try:
+        with os.fdopen(fd, "wb") as f:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    raise ApiError(413, "zip_too_large")
+                f.write(chunk)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    return path
+
+
+@router.post("/import-zip", response_model=JobView, status_code=202, openapi_extra=ZIP_BODY)
+async def import_zip(
+    request: Request, ctx: Ctx, session_label: str | None = None
+) -> dict[str, Any]:
+    """Import the save inside a zip (the save folder, zipped). The zip is checked at once (422
+    with ``not_a_zip``, ``zip_without_save``, ``zip_many_saves``...); unpacking and import run
+    in the job, whose result is the same as ``/import``'s."""
+    store = campaign_or_409(ctx)
+    path = await _receive(request)
+    try:
+        found = inspect_zip(path)
+    except ZipSaveError as err:
+        path.unlink(missing_ok=True)
+        raise ApiError(422, err.code, **err.params) from err
+    inputs = await run_in_threadpool(_extraction_inputs, ctx)
+    job = import_zip_job(store, path, found, session_label, delete_zip=True, **inputs)
     ctx.jobs.add(job, describe=describe_import)
     return ctx.jobs.view(job)

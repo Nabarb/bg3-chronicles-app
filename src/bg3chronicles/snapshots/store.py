@@ -48,7 +48,8 @@ class ImportResult:
     meta: dict[str, Any]
 
 
-def _iso(dt: datetime.datetime | None) -> str | None:
+def iso_utc(dt: datetime.datetime | None) -> str | None:
+    """How snapshots record times (``save_time``, ``created_at``): UTC, to the second."""
     return dt.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if dt else None
 
 
@@ -201,8 +202,8 @@ class SnapshotStore:
             meta = {
                 "schema_version": SNAPSHOT_META_SCHEMA_VERSION,
                 "snapshot_id": sid,
-                "created_at": _iso(datetime.datetime.now(datetime.UTC)),
-                "save_time": _iso(summary.saved_at),
+                "created_at": iso_utc(datetime.datetime.now(datetime.UTC)),
+                "save_time": iso_utc(summary.saved_at),
                 "game_version": summary.game_version,
                 "lsv_sha256": sha,
                 "session_label": session_label or None,

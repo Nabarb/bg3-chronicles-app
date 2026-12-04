@@ -3,7 +3,10 @@ data (``tests/synth``)."""
 
 from __future__ import annotations
 
+import io
 import json
+import tempfile
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -11,10 +14,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from bg3chronicles import config
 from bg3chronicles.api import AppContext, JobRegistry, create_app
 from bg3chronicles.api.routers import jobs as jobs_router
 from bg3chronicles.gamepaths import GameInstall
 from bg3chronicles.jobs import Job
+from bg3chronicles.snapshots import SnapshotStore
 from tests.synth.gamedata import write_game
 from tests.synth.save import build_save
 
@@ -46,7 +51,7 @@ def game(tmp_path_factory: pytest.TempPathFactory) -> GameInstall:
 def make(tmp_path: Path, **kw: Any) -> tuple[TestClient, AppContext]:
     defaults: dict[str, Any] = {
         "token": TOKEN,
-        "find_game": lambda: None,
+        "locate_game": lambda _m: None,
         "savegames": lambda: None,
         "lookup_root": tmp_path / "lookup",
     }
@@ -56,7 +61,7 @@ def make(tmp_path: Path, **kw: Any) -> tuple[TestClient, AppContext]:
 
 @pytest.fixture
 def client(tmp_path: Path, savegames: Path, game: GameInstall) -> Iterator[TestClient]:
-    c, _ = make(tmp_path, savegames=lambda: savegames, find_game=lambda: game)
+    c, _ = make(tmp_path, savegames=lambda: savegames, locate_game=lambda _m: game)
     with c:
         yield c
 
@@ -111,8 +116,7 @@ def test_errors_are_codes(tmp_path: Path) -> None:
     assert r.status_code == 422
     assert r.json()["error"] == {"code": "invalid_request", "params": {"fields": ["body.steps"]}}
     r = c.get("/api/diff", headers=AUTH, params={"before": "a", "after": "b"})
-    assert r.status_code == 501
-    assert r.json()["error"]["params"] == {"feature": "diff", "task": "M1-11"}
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_campaign"
     assert c.post("/api/export", headers=AUTH).json()["error"]["code"] == "not_implemented"
     assert c.get("/api/openapi.json").status_code == 404  # no schema outside dev mode
 
@@ -172,9 +176,12 @@ def test_registry_drops_old_finished_jobs() -> None:
 
 def test_setup_status_without_game(tmp_path: Path) -> None:
     c, _ = make(tmp_path)
-    assert c.get("/api/setup/status", headers=AUTH).json() == {
-        "game": None, "savegames_dir": None, "lookup": None,
-    }  # fmt: skip
+    s = c.get("/api/setup/status", headers=AUTH).json()
+    assert {k: s[k] for k in ("game", "detected_game", "savegames_dir", "lookup")} == dict.fromkeys(
+        ("game", "detected_game", "savegames_dir", "lookup")
+    )
+    assert s["setup_done"] is False and s["ui_language"] is None and s["game_language"] == "English"
+    assert s["system_language"] in ("en", "it") and s["recent_campaigns"] == []
     r = c.post("/api/setup/lookup", headers=AUTH)
     assert r.status_code == 409 and r.json()["error"]["code"] == "game_not_found"
 
@@ -195,7 +202,7 @@ def test_setup_status_and_lookup_build(client: TestClient, savegames: Path) -> N
 
 def test_setup_status_game_without_version(tmp_path: Path, game: GameInstall) -> None:
     unversioned = GameInstall(game.root, "gog", game.exe, None)
-    c, _ = make(tmp_path, find_game=lambda: unversioned)
+    c, _ = make(tmp_path, locate_game=lambda _m: unversioned)
     s = c.get("/api/setup/status", headers=AUTH).json()
     assert s["game"]["version"] is None and s["lookup"] is None
 
@@ -332,3 +339,189 @@ def test_cli_dispatches_gui(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cli.main(["gui", "--dev"]) == 0
     assert cli.main(["gui", "--selftest", "r.json"]) == 0
     assert calls == [(False, None), (True, None), (False, "r.json")]
+
+
+def test_diff_between_snapshots(client: TestClient, tmp_path: Path, savegames: Path) -> None:
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    ctx: AppContext = client.app.state.ctx  # type: ignore[attr-defined]
+    assert ctx.campaign is not None
+    lsv = savegames / "Player__Synthetic" / "Synthetic.lsv"
+    a = ctx.campaign.import_save(lsv, "A").meta["snapshot_id"]
+    copy = tmp_path / "Copy.lsv"
+    copy.write_bytes(lsv.read_bytes() + b"\0")
+    b = ctx.campaign.import_save(copy, "B").meta["snapshot_id"]
+    raw = ctx.campaign.import_save(_variant(lsv, tmp_path), "C", extract=False).meta["snapshot_id"]
+    r = client.get("/api/diff", headers=AUTH, params={"before": a, "after": b})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["schema_version"] == 1 and d["summary"]["flags_added"] == 0
+    r = client.get("/api/diff", headers=AUTH, params={"before": a, "after": "nope"})
+    assert r.status_code == 404 and r.json()["error"]["params"] == {"id": "nope"}
+    r = client.get("/api/diff", headers=AUTH, params={"before": raw, "after": b})
+    assert r.status_code == 409 and r.json()["error"] == {
+        "code": "snapshot_not_extracted", "params": {"id": raw}}  # fmt: skip
+
+
+def _variant(lsv: Path, tmp_path: Path) -> Path:
+    out = tmp_path / "Variant.lsv"
+    out.write_bytes(lsv.read_bytes() + b"\0\0")
+    return out
+
+
+# ----------------------------------------------------------------------------- configuration
+
+
+def test_config_update_and_complete(tmp_path: Path, game: GameInstall) -> None:
+    path = tmp_path / "cfg" / "config.toml"
+    c, ctx = make(tmp_path, locate_game=lambda m: game, config_path=path)
+    r = c.put("/api/setup/config", headers=AUTH, json={"ui_language": "it"})
+    assert r.status_code == 200 and r.json()["ui_language"] == "it"
+    assert config.load(path).ui_language == "it"
+    # a folder that is not the game
+    r = c.put("/api/setup/config", headers=AUTH, json={"game_path": str(tmp_path)})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "not_a_game_folder"
+    r = c.put("/api/setup/config", headers=AUTH, json={"game_path": str(game.root)})
+    assert r.json()["game_path"] == str(game.root) and r.json()["ui_language"] == "it"
+    r = c.put("/api/setup/config", headers=AUTH, json={"game_language": "Klingon"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "language_not_available"
+    r = c.put("/api/setup/config", headers=AUTH, json={"game_language": "English"})
+    assert r.json()["game_language"] == "English" and ctx.config.game_language == "English"
+    # null resets to the default, absent leaves untouched
+    r = c.put("/api/setup/config", headers=AUTH, json={"ui_language": None, "game_path": ""})
+    assert r.json()["ui_language"] is None and r.json()["game_path"] is None
+    assert r.json()["game_language"] == "English"
+    assert c.post("/api/setup/complete", headers=AUTH).json()["setup_done"] is True
+    assert config.load(path).setup_done is True
+
+
+def test_game_language_needs_a_game(tmp_path: Path) -> None:
+    c, _ = make(tmp_path)
+    r = c.put("/api/setup/config", headers=AUTH, json={"game_language": "English"})
+    assert r.status_code == 422
+    assert c.put("/api/setup/config", headers=AUTH, json={"game_language": None}).status_code == 200
+
+
+def test_opened_campaign_is_remembered(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    c, _ = make(tmp_path, config_path=path)
+    for name in ("a", "b", "a"):
+        r = c.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / name)})
+        assert r.status_code == 200
+    cfg = config.load(path)
+    assert cfg.campaign == str(tmp_path / "a")
+    assert cfg.recent_campaigns == [str(tmp_path / "a"), str(tmp_path / "b")]
+    s = c.get("/api/setup/status", headers=AUTH).json()
+    assert s["campaign"] == str(tmp_path / "a") and len(s["recent_campaigns"]) == 2
+
+
+def test_gui_context_reopens_last_campaign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bg3chronicles.api import gui
+
+    assert gui.config_path({"BG3C_CONFIG": str(tmp_path / "x.toml")}) == tmp_path / "x.toml"
+    assert gui.config_path({"APPDATA": str(tmp_path)}).parent.name == "BG3Chronicles"
+    path = tmp_path / "config.toml"
+    SnapshotStore.open(tmp_path / "camp")
+    config.save(config.Config(campaign=str(tmp_path / "camp"), setup_done=True), path)
+    ctx = gui.make_context(TOKEN, path)
+    assert ctx.campaign is not None and ctx.campaign.root == tmp_path / "camp"
+    assert ctx.config.setup_done and ctx.config_path == path
+    # a campaign folder that disappeared or is broken is just not opened
+    config.save(config.Config(campaign=str(tmp_path / "gone")), path)
+    assert gui.make_context(TOKEN, path).campaign is None
+    config.save(config.Config(campaign=str(tmp_path / "camp")), path)
+
+    def locked(*_a: Any) -> SnapshotStore:
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(gui.SnapshotStore, "open", locked)
+    assert gui.make_context(TOKEN, path).campaign is None
+
+
+def test_window_api_without_window() -> None:
+    from bg3chronicles.api.gui import WindowApi
+
+    assert WindowApi().pick_folder("C:/") is None
+
+
+# ----------------------------------------------------------------------------- save browser
+
+
+def _zip_of(folder: Path, out: Path, prefix: str = "Player__Synthetic/") -> Path:
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in sorted(folder.iterdir()):
+            zf.write(f, prefix + f.name)
+    return out
+
+
+def test_saves_show_what_is_imported(client: TestClient, tmp_path: Path) -> None:
+    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] is None
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] is None
+    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
+    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] == sid
+
+
+def test_import_from_zip(client: TestClient, savegames: Path, tmp_path: Path) -> None:
+    data = _zip_of(savegames / "Player__Synthetic", tmp_path / "save.zip").read_bytes()
+    zip_headers = {**AUTH, "Content-Type": "application/zip"}
+    r = client.post("/api/snapshots/import-zip", headers=zip_headers, content=data)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_campaign"
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    r = client.post(
+        "/api/snapshots/import-zip",
+        headers=zip_headers,
+        params={"session_label": "Sessione 05"},
+        content=data,
+    )
+    assert r.status_code == 202 and r.json()["kind"] == "import"
+    end = events(client, r.json()["id"])
+    assert end[-1]["result"]["status"] == "imported"
+    sid = end[-1]["result"]["snapshot_id"]
+    assert sid.endswith("sessione-05")
+    assert (tmp_path / "c" / "snapshots" / sid / "thumbnail.webp").read_bytes() == WEBP
+    # the same save from the save folder is a duplicate, and the browser shows it imported
+    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    assert wait(client, job.json()["id"])["result"]["status"] == "duplicate"
+    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] == sid
+    # no upload is left behind
+    assert not list(Path(tempfile.gettempdir()).glob("bg3c-upload-*"))
+
+
+@pytest.mark.parametrize(
+    ("make_body", "code"),
+    [
+        (lambda d: b"not a zip at all", "not_a_zip"),
+        (lambda d: _zip_bytes({"readme.txt": b"hi"}), "zip_without_save"),
+        (lambda d: _zip_bytes({"a/A.lsv": b"x", "b/B.lsv": b"y"}), "zip_many_saves"),
+    ],
+)
+def test_import_zip_errors(client: TestClient, tmp_path: Path, make_body: Any, code: str) -> None:
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    r = client.post(
+        "/api/snapshots/import-zip",
+        headers={**AUTH, "Content-Type": "application/zip"},
+        content=make_body(tmp_path),
+    )
+    assert r.status_code == 422 and r.json()["error"]["code"] == code
+    assert not list(Path(tempfile.gettempdir()).glob("bg3c-upload-*"))
+
+
+def test_import_zip_too_large(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bg3chronicles.api.routers import snapshots
+
+    monkeypatch.setattr(snapshots, "MAX_UPLOAD_BYTES", 10)
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    r = client.post("/api/snapshots/import-zip", headers=AUTH, content=b"x" * 100)
+    assert r.status_code == 413 and r.json()["error"]["code"] == "zip_too_large"
+    assert not list(Path(tempfile.gettempdir()).glob("bg3c-upload-*"))
+
+
+def _zip_bytes(members: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, data in members.items():
+            zf.writestr(name, data)
+    return buf.getvalue()

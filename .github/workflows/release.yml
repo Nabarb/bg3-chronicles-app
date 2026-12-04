@@ -53,6 +53,7 @@ jobs:
           if ($r.page.health -ne "ok" -or -not $r.page.frozen) { throw "health" }
           if ($r.page.job_state -ne "done" -or $r.page.sse_events -lt 1) { throw "job over SSE" }
           if ($r.unauthorized_status -ne 401) { throw "token check" }
+          if (-not $r.page.native_dialogs) { throw "native dialogs (js_api)" }
 
       - name: Inno Setup
         run: |

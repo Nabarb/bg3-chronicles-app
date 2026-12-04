@@ -40,4 +40,6 @@ def open_campaign(req: CampaignOpen, ctx: Ctx) -> dict[str, Any]:
         ctx.campaign = SnapshotStore.open(root, req.campaign_id)
     except OSError as err:
         raise ApiError(422, "folder_not_writable", path=req.root, detail=repr(err)) from err
+    ctx.config.remember_campaign(str(ctx.campaign.root))
+    ctx.save_config()
     return _info(ctx.campaign)

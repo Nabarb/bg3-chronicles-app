@@ -2,9 +2,11 @@
   import { api, ApiError, call, type JobView, type Schemas } from '../lib/api/client'
   import JobCard from '../lib/components/JobCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import { setLanguage } from '../lib/config.svelte'
   import { report } from '../lib/errors.svelte'
   import { i18n, t, type Locale } from '../lib/i18n.svelte'
   import { jobs, track } from '../lib/jobs.svelte'
+  import { href } from '../lib/router.svelte'
   import { theme, type ThemeMode } from '../lib/theme.svelte'
 
   let status = $state<Schemas['SetupStatus'] | null>(null)
@@ -58,7 +60,7 @@
   </div>
   <div class="row">
     <label class="label" for="lang">{t('settings_language')}</label>
-    <select id="lang" bind:value={i18n.locale}>
+    <select id="lang" value={i18n.locale} onchange={(e) => setLanguage(e.currentTarget.value as Locale)}>
       {#each locales as l (l)}<option value={l}>{t(`language_${l}`)}</option>{/each}
     </select>
   </div>
@@ -90,6 +92,10 @@
       </div>
     {/if}
     {#if jobs.get(lookupJob)}<JobCard job={jobs.get(lookupJob)!} />{/if}
+    <div class="row">
+      <span class="label muted">{t('settings_wizard_hint')}</span>
+      <a class="button" href={href('setup')}>{t('settings_reopen_wizard')}</a>
+    </div>
   {:else}
     <p class="muted">{t('common_loading')}</p>
   {/if}
@@ -115,5 +121,18 @@
   }
   p {
     margin: 0 0 12px;
+  }
+  a.button {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch);
+    padding: 0 18px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    color: inherit;
+    text-decoration: none;
+  }
+  a.button:hover {
+    background: var(--hover);
   }
 </style>

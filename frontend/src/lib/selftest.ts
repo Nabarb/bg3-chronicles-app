@@ -2,6 +2,7 @@
 // from inside the real window, then report to the API, which writes the report file.
 import { api, call } from './api/client'
 import { followJob } from './api/sse'
+import { whenNative } from './native.svelte'
 
 export async function runSelftest(): Promise<void> {
   const checks: Record<string, unknown> = { user_agent: navigator.userAgent }
@@ -17,6 +18,7 @@ export async function runSelftest(): Promise<void> {
     })
     checks.sse_events = events
     checks.job_state = end.state
+    checks.native_dialogs = await whenNative(10000)
   } catch (err) {
     checks.error = String(err)
   }

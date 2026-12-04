@@ -72,8 +72,24 @@ class LookupInfo(BaseModel):
 
 class SetupStatus(BaseModel):
     game: GameInfo | None
+    detected_game: str | None = Field(description="Game folder found by Steam or GOG")
     savegames_dir: str | None
     lookup: LookupInfo | None
+    setup_done: bool
+    ui_language: Literal["en", "it"] | None = Field(description="None: follow Windows")
+    system_language: Literal["en", "it"]
+    game_path: str | None = Field(description="Game folder chosen by hand, if any")
+    game_language: str
+    campaign: str | None
+    recent_campaigns: list[str]
+
+
+class ConfigUpdate(BaseModel):
+    """Only the fields sent change; ``null`` resets one to its default."""
+
+    ui_language: Literal["en", "it"] | None = None
+    game_path: str | None = None
+    game_language: str | None = None
 
 
 class LookupRequest(BaseModel):
@@ -112,6 +128,7 @@ class SaveItem(BaseModel):
     difficulty: list[str]
     has_thumbnail: bool
     error: str | None
+    snapshot_id: str | None = Field(description="Snapshot of the open campaign holding it")
 
 
 # ----------------------------------------------------------------------------- snapshots

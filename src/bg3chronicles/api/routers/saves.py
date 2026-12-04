@@ -14,6 +14,7 @@ from bg3chronicles.api.deps import Ctx
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import SaveItem
 from bg3chronicles.save import SaveSummary, list_saves, read_thumbnail
+from bg3chronicles.snapshots.store import iso_utc
 
 router = APIRouter(prefix="/saves", tags=["saves"])
 
@@ -36,7 +37,15 @@ def find_save(ctx: AppContext, name: str) -> Path:
     return lsvs[0]
 
 
-def _item(s: SaveSummary) -> dict[str, Any]:
+def imported(ctx: AppContext) -> dict[tuple[str | None, str | None], str]:
+    """Snapshots of the open campaign by (save name, save time): how the browser tells that a
+    save is already imported without hashing every file (the import still checks the hash)."""
+    if ctx.campaign is None:
+        return {}
+    return {(e["save_name"], e["save_time"]): e["snapshot_id"] for e in ctx.campaign.snapshots()}
+
+
+def _item(s: SaveSummary, known: dict[tuple[str | None, str | None], str]) -> dict[str, Any]:
     return {
         "folder": s.folder,
         "name": s.name,
@@ -52,13 +61,16 @@ def _item(s: SaveSummary) -> dict[str, Any]:
         "difficulty": s.difficulty,
         "has_thumbnail": s.thumbnail is not None,
         "error": s.error,
+        "snapshot_id": known.get((s.name, iso_utc(s.saved_at))) if s.saved_at else None,
     }
 
 
 @router.get("", response_model=list[SaveItem])
 def saves(ctx: Ctx) -> list[dict[str, Any]]:
-    """Saves newest first, read from their metadata only (fast, see M1-09)."""
-    return [_item(s) for s in list_saves(save_folder(ctx))]
+    """Saves newest first, read from their metadata only (fast, see M1-09). ``snapshot_id``
+    names the snapshot of the open campaign that holds the save, if any."""
+    known = imported(ctx)
+    return [_item(s, known) for s in list_saves(save_folder(ctx))]
 
 
 @router.get(

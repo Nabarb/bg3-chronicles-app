@@ -9,6 +9,7 @@ the packaged app and the installer are verified this way in CI.
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import socket
 import sys
@@ -16,13 +17,16 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import bg3chronicles
+from bg3chronicles import config
 from bg3chronicles.api.app import create_app
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.lookup import cache
+from bg3chronicles.snapshots import SnapshotStore
 
 DEV_PORT = 8765
 VITE_URL = "http://localhost:5173"
@@ -48,6 +52,44 @@ def status_without_token(base: str) -> int:
         return int(err.code)
 
 
+def config_path(env: Mapping[str, str] = os.environ) -> Path:
+    """``BG3C_CONFIG`` if set (tests, a second profile), else ``config.default_path``."""
+    override = env.get("BG3C_CONFIG")
+    return Path(override) if override else config.default_path(env)
+
+
+def make_context(token: str, path: Path, **kw: Any) -> AppContext:
+    """The context of a real run: configuration from ``path``, last campaign reopened."""
+    ctx = AppContext(token=token, config=config.load(path), config_path=path, **kw)
+    last = ctx.config.campaign
+    if last and Path(last).is_dir():
+        try:
+            ctx.campaign = SnapshotStore.open(Path(last))
+        except (OSError, ValueError):
+            ctx.campaign = None
+    return ctx
+
+
+class WindowApi:
+    """Functions the page calls through ``window.pywebview.api`` (native dialogs)."""
+
+    def __init__(self) -> None:
+        self._window: Any = None  # private: pywebview would expose and walk a public one
+
+    def attach(self, window: Any) -> None:
+        self._window = window
+
+    def pick_folder(self, start: str | None = None) -> str | None:
+        import webview
+
+        if self._window is None:
+            return None
+        chosen = self._window.create_file_dialog(
+            webview.FileDialog.FOLDER, directory=start if start and Path(start).is_dir() else ""
+        )
+        return str(chosen[0]) if chosen else None
+
+
 def run(dev: bool = False, selftest: str | None = None) -> int:
     import uvicorn
     import webview
@@ -62,8 +104,8 @@ def run(dev: bool = False, selftest: str | None = None) -> int:
         report["page_ready_s"] = round(time.perf_counter() - t0, 3)
         page_ready.set()
 
-    ctx = AppContext(token=token, web_dir=None if dev else web_dir(), dev=dev,
-                     on_page_ready=on_page_ready)  # fmt: skip
+    ctx = make_context(token, config_path(), web_dir=None if dev else web_dir(), dev=dev,
+                       on_page_ready=on_page_ready)  # fmt: skip
     cache.clean(ctx.lookup_root)
     port = DEV_PORT if dev else free_port()
     # log_config=None: a windowed build has no sys.stdout and uvicorn's logging would crash.
@@ -78,8 +120,10 @@ def run(dev: bool = False, selftest: str | None = None) -> int:
 
     page = VITE_URL if dev else base
     query = "?selftest=1" if selftest else ""
+    api = WindowApi()
     window = webview.create_window("BG3 Chronicles", f"{page}/{query}#{token}", width=1280,
-                                   height=860, min_size=(900, 600))  # fmt: skip
+                                   height=860, min_size=(900, 600), js_api=api)  # fmt: skip
+    api.attach(window)
 
     def watcher() -> None:
         ok = page_ready.wait(SELFTEST_TIMEOUT_S)

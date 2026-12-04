@@ -56,6 +56,50 @@
         "title": "CampaignOpen",
         "type": "object"
       },
+      "ConfigUpdate": {
+        "description": "Only the fields sent change; ``null`` resets one to its default.",
+        "properties": {
+          "game_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Language"
+          },
+          "game_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Path"
+          },
+          "ui_language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "it"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ui Language"
+          }
+        },
+        "title": "ConfigUpdate",
+        "type": "object"
+      },
       "DemoRequest": {
         "properties": {
           "delay_ms": {
@@ -476,6 +520,18 @@
           "size": {
             "title": "Size",
             "type": "integer"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Snapshot of the open campaign holding it",
+            "title": "Snapshot Id"
           }
         },
         "required": [
@@ -492,13 +548,37 @@
           "leader",
           "difficulty",
           "has_thumbnail",
-          "error"
+          "error",
+          "snapshot_id"
         ],
         "title": "SaveItem",
         "type": "object"
       },
       "SetupStatus": {
         "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "detected_game": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Game folder found by Steam or GOG",
+            "title": "Detected Game"
+          },
           "game": {
             "anyOf": [
               {
@@ -508,6 +588,22 @@
                 "type": "null"
               }
             ]
+          },
+          "game_language": {
+            "title": "Game Language",
+            "type": "string"
+          },
+          "game_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Game folder chosen by hand, if any",
+            "title": "Game Path"
           },
           "lookup": {
             "anyOf": [
@@ -519,6 +615,13 @@
               }
             ]
           },
+          "recent_campaigns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recent Campaigns",
+            "type": "array"
+          },
           "savegames_dir": {
             "anyOf": [
               {
@@ -529,12 +632,48 @@
               }
             ],
             "title": "Savegames Dir"
+          },
+          "setup_done": {
+            "title": "Setup Done",
+            "type": "boolean"
+          },
+          "system_language": {
+            "enum": [
+              "en",
+              "it"
+            ],
+            "title": "System Language",
+            "type": "string"
+          },
+          "ui_language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "it"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: follow Windows",
+            "title": "Ui Language"
           }
         },
         "required": [
           "game",
+          "detected_game",
           "savegames_dir",
-          "lookup"
+          "lookup",
+          "setup_done",
+          "ui_language",
+          "system_language",
+          "game_path",
+          "game_language",
+          "campaign",
+          "recent_campaigns"
         ],
         "title": "SetupStatus",
         "type": "object"
@@ -757,6 +896,7 @@
     },
     "/api/diff": {
       "get": {
+        "description": "What changed from snapshot ``before`` to snapshot ``after`` (any two, in any order).",
         "operationId": "compare_api_diff_get",
         "parameters": [
           {
@@ -779,6 +919,18 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Compare Api Diff Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -798,14 +950,6 @@
               }
             },
             "description": "Unprocessable Entity"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
           }
         },
         "security": [
@@ -1242,7 +1386,7 @@
     },
     "/api/saves": {
       "get": {
-        "description": "Saves newest first, read from their metadata only (fast, see M1-09).",
+        "description": "Saves newest first, read from their metadata only (fast, see M1-09). ``snapshot_id``\nnames the snapshot of the open campaign that holds the save, if any.",
         "operationId": "saves_api_saves_get",
         "responses": {
           "200": {
@@ -1341,6 +1485,110 @@
         "summary": "Thumbnail",
         "tags": [
           "saves"
+        ]
+      }
+    },
+    "/api/setup/complete": {
+      "post": {
+        "description": "End the wizard: next start goes straight to the app.",
+        "operationId": "complete_api_setup_complete_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Complete",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/config": {
+      "put": {
+        "description": "Change the global configuration and save it; only the fields sent are touched.",
+        "operationId": "update_config_api_setup_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Config",
+        "tags": [
+          "setup"
         ]
       }
     },
@@ -1557,6 +1805,82 @@
           }
         ],
         "summary": "Import Save",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/snapshots/import-zip": {
+      "post": {
+        "description": "Import the save inside a zip (the save folder, zipped). The zip is checked at once (422\nwith ``not_a_zip``, ``zip_without_save``, ``zip_many_saves``...); unpacking and import run\nin the job, whose result is the same as ``/import``'s.",
+        "operationId": "import_zip_api_snapshots_import_zip_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_label",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Label"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Zip",
         "tags": [
           "snapshots"
         ]
