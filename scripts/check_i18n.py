@@ -118,6 +118,7 @@ def problems() -> list[str]:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]  # Windows console
     found = problems()
     for p in found:
         print(p)

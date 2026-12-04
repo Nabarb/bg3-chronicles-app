@@ -2,17 +2,11 @@
   // The dialogs the game keeps (the last 100), newest first: who spoke, where, the rolls, and the
   // lines with who chose them when dialogs_text.json exists.
   import { t } from '../../i18n.svelte'
-  import { matches, skillName, type Dialog, type Roll } from '../../snapshot'
+  import { matches, rollText, type Dialog } from '../../snapshot'
 
   let { dialogs }: { dialogs: Dialog[] } = $props()
   let query = $state('')
   let rollsOnly = $state(false)
-
-  function rollText(r: Roll): string {
-    const passive = r.passive ? ` (${t('snapshot_passive')})` : ''
-    const mark = r.success === true ? ' ✓' : r.success === false ? ' ✗' : ''
-    return `${r.who}: ${skillName(r)}${passive}${mark}`
-  }
 
   const ordered = $derived(
     dialogs
