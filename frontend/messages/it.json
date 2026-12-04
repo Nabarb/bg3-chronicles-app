@@ -284,5 +284,8 @@
   "error_unknown_character_kind": "Tipo di personaggio sconosciuto: {kind}.",
   "error_unknown_player": "Nessun giocatore si chiama {nickname}.",
   "error_campaign_config_unreadable": "Non riesco a leggere {path}: correggilo o cancellalo, poi riapri la campagna.",
-  "campaign_export_placeholder": "C:\\Users\\…\\Obsidian\\BG3"
+  "campaign_export_placeholder": "C:\\Users\\…\\Obsidian\\BG3",
+  "saves_layout": "Vista",
+  "saves_layout_grid": "Griglia",
+  "saves_layout_list": "Lista"
 }
