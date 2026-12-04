@@ -111,8 +111,7 @@ def test_errors_are_codes(tmp_path: Path) -> None:
     assert r.status_code == 422
     assert r.json()["error"] == {"code": "invalid_request", "params": {"fields": ["body.steps"]}}
     r = c.get("/api/diff", headers=AUTH, params={"before": "a", "after": "b"})
-    assert r.status_code == 501
-    assert r.json()["error"]["params"] == {"feature": "diff", "task": "M1-11"}
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_campaign"
     assert c.post("/api/export", headers=AUTH).json()["error"]["code"] == "not_implemented"
     assert c.get("/api/openapi.json").status_code == 404  # no schema outside dev mode
 
@@ -332,3 +331,30 @@ def test_cli_dispatches_gui(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cli.main(["gui", "--dev"]) == 0
     assert cli.main(["gui", "--selftest", "r.json"]) == 0
     assert calls == [(False, None), (True, None), (False, "r.json")]
+
+
+def test_diff_between_snapshots(client: TestClient, tmp_path: Path, savegames: Path) -> None:
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    ctx: AppContext = client.app.state.ctx  # type: ignore[attr-defined]
+    assert ctx.campaign is not None
+    lsv = savegames / "Player__Synthetic" / "Synthetic.lsv"
+    a = ctx.campaign.import_save(lsv, "A").meta["snapshot_id"]
+    copy = tmp_path / "Copy.lsv"
+    copy.write_bytes(lsv.read_bytes() + b"\0")
+    b = ctx.campaign.import_save(copy, "B").meta["snapshot_id"]
+    raw = ctx.campaign.import_save(_variant(lsv, tmp_path), "C", extract=False).meta["snapshot_id"]
+    r = client.get("/api/diff", headers=AUTH, params={"before": a, "after": b})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["schema_version"] == 1 and d["summary"]["flags_added"] == 0
+    r = client.get("/api/diff", headers=AUTH, params={"before": a, "after": "nope"})
+    assert r.status_code == 404 and r.json()["error"]["params"] == {"id": "nope"}
+    r = client.get("/api/diff", headers=AUTH, params={"before": raw, "after": b})
+    assert r.status_code == 409 and r.json()["error"] == {
+        "code": "snapshot_not_extracted", "params": {"id": raw}}  # fmt: skip
+
+
+def _variant(lsv: Path, tmp_path: Path) -> Path:
+    out = tmp_path / "Variant.lsv"
+    out.write_bytes(lsv.read_bytes() + b"\0\0")
+    return out

@@ -757,6 +757,7 @@
     },
     "/api/diff": {
       "get": {
+        "description": "What changed from snapshot ``before`` to snapshot ``after`` (any two, in any order).",
         "operationId": "compare_api_diff_get",
         "parameters": [
           {
@@ -779,6 +780,18 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Compare Api Diff Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -798,14 +811,6 @@
               }
             },
             "description": "Unprocessable Entity"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
           }
         },
         "security": [
