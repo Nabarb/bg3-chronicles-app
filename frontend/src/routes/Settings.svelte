@@ -10,6 +10,7 @@
   import { theme, type ThemeMode } from '../lib/theme.svelte'
 
   let status = $state<Schemas['SetupStatus'] | null>(null)
+  let version = $state<string | null>(null)
   let lookupJob = $state<string>()
   let demoJob = $state<string>()
   const modes: ThemeMode[] = ['system', 'light', 'dark']
@@ -46,6 +47,9 @@
   }
 
   load()
+  call(api.GET('/api/health'))
+    .then((h) => (version = h.version))
+    .catch(report)
 </script>
 
 <PageHeader eyebrow={t('nav_settings')} title={t('settings_title')} />
@@ -106,6 +110,15 @@
   <p class="muted">{t('settings_demo_hint')}</p>
   <button class="primary" onclick={runDemo}>{t('settings_demo')}</button>
   {#if jobs.get(demoJob)}<div class="job"><JobCard job={jobs.get(demoJob)!} /></div>{/if}
+</section>
+
+<section class="card about">
+  <h2>{t('settings_about')}</h2>
+  <p>{t('settings_about_version', { version: version ?? '…' })}</p>
+  <p>{t('setup_disclaimer_affiliation')}</p>
+  <p>{t('setup_disclaimer_readonly')} {t('setup_disclaimer_local')}</p>
+  <p class="muted">{t('settings_about_trademarks')}</p>
+  <p class="muted">{t('settings_about_guide')}</p>
 </section>
 
 <style>

@@ -1,0 +1,115 @@
+# Quick guide
+
+*[Italiano](guida.it.md)* · back to the [README](../README.md)
+
+From installing BG3 Chronicles to your first comparison between two sessions, in about ten
+minutes. You need Windows 10 or 11 and Baldur's Gate 3 installed (Steam or GOG).
+
+## 1. Install
+
+1. Download `BG3Chronicles-<version>-setup.exe` from the
+   [Releases](https://github.com/Nabarb/bg3-chronicles-app/releases) page.
+2. Run it. It installs for your user only, without administrator rights. Windows SmartScreen
+   may warn about an unknown publisher: choose **More info** and then **Run anyway**.
+3. Leave **Launch BG3 Chronicles** ticked at the end, or open it later from the Start menu.
+
+## 2. First start
+
+A wizard walks you through five steps. Every choice can be changed later in **Settings**.
+
+1. **Welcome:** what the app does and what it never does (it never changes your saves).
+2. **Game:** the game folder is found by itself on Steam and GOG. Change it only if you play
+   another copy; the folder you choose must contain `bin` and `Data`.
+3. **Game texts:** the language for quest titles, item names and dialogs. It can differ from
+   the interface language.
+4. **Tables:** press the button to build the game data tables. They turn the codes in the
+   saves into names and take a few minutes, once per game version. You can skip this and build
+   them later from Settings: until then you see internal codes instead of names.
+5. **Campaign:** choose a folder for this campaign, for example
+   `Documents\BG3 campaign`. An empty folder starts a new campaign; it is created if it does not
+   exist. Snapshots and notes live there.
+
+Press **Go to the saves**.
+
+## 3. Take your first snapshot
+
+The **Saves** page lists every save of the game, newest first.
+
+1. In **Session label for imports**, type a name for what you just played, for example
+   `Session 01`.
+2. Press **Import** on the save you want. The app copies the save into the campaign folder and
+   extracts its state from the copy; a progress bar shows the phases.
+3. When it is done the save shows **Imported** and the snapshot opens from the **Snapshots**
+   page.
+
+![Saves](img/it-saves.jpg)
+
+The snapshot has one tab per topic: party, quests, approval, inventory, flags, dialogs (with
+rolls), world, raw JSON and export.
+
+![Snapshot](img/it-snapshot.jpg)
+
+## 4. Your first comparison
+
+You need two snapshots. Play a session (or pick an older save), then import the new save with a
+new label, for example `Session 02`.
+
+Open **Compare**. It proposes the last two snapshots; change **A (before)** and **B (after)**
+if you want others, or swap them with the arrows. On top you see the summary (quests completed,
+level-ups, items, flags, deaths, days passed), below every change grouped by topic. Type in the
+filter to find one quest, item or character.
+
+![Compare](img/it-compare.jpg)
+
+That's it. After each session: import the latest save with the session label, then compare.
+
+## 5. Optional: Obsidian notes
+
+In **Campaign** set an **Export folder**, for example your vault. In a snapshot, the
+**Export** tab shows a preview of the note and writes it with **Write to the vault**. Game texts
+(quest step descriptions) are left out by default, so the note can go in a shared vault;
+tick **Include game texts** for a private one.
+
+## FAQ
+
+**Does it work with Honour Mode?**
+Yes. Honour Mode keeps one save that the game overwrites at every save, so import it at the end
+of each session: the snapshot keeps its own copy. Snapshots from Honour Mode wear an
+**Honour** marker. Before deleting one, the app reminds you that its copy may be the only one
+left.
+
+**Can it damage my saves or my game?**
+No. Saves and the game installation are only read. A save is copied first and everything is
+read from the copy; the app never writes in the game's folders. Deleting a snapshot sends its
+copy to the Recycle Bin and leaves the original save alone.
+
+**Does it send anything over the internet?**
+No. There is no account and no telemetry, and the app makes no network requests. The window
+talks only to a server inside the app, on `127.0.0.1`, protected by a token.
+
+**The game was patched. What now?**
+**Settings** shows the tables as *Built for an older game version*. Press **Build tables**,
+then **Regenerate all** on the **Snapshots** page to extract every snapshot again from its
+copy. Snapshots taken before the patch keep working in the meantime.
+
+**I see codes instead of names.**
+The tables are not built yet, or were built for another language. Build them in **Settings**,
+then **Regenerate all**.
+
+**A friend hosts the game. Can I snapshot their save?**
+Ask them for the save folder as a zip and drop it anywhere on the app window: it is imported
+into the open campaign with the current session label.
+
+**Where is my data?**
+Configuration in `%APPDATA%\BG3Chronicles\config.toml`, game tables in
+`%LOCALAPPDATA%\BG3Chronicles\lookup`, snapshots and notes in the campaign folder. Back up the
+campaign folder to keep the history.
+
+**How do I uninstall?**
+From Windows **Settings > Apps**. Uninstalling removes the program only: configuration, tables
+and campaign folders stay, so reinstalling picks up where you left off. Delete them by hand if
+you want them gone.
+
+**Is it made by Larian?**
+No. BG3 Chronicles is a fan project, not affiliated with or endorsed by Larian Studios or
+Wizards of the Coast.

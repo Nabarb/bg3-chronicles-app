@@ -82,15 +82,17 @@ export function isGuid(value: string | null | undefined): boolean {
   return !!value && GUID.test(value)
 }
 
-/** A party member with its ECS sheet (HP, abilities, multiclass), matched by name. */
+/** A party member with its ECS sheet (HP, abilities, multiclass), matched by name, or by origin
+ * for companions (the legacy `party` gives them no name). */
 export type PartyCard = { member: Member | null; sheet: Sheet | null; name: string }
 
 export function partyCards(state: State): PartyCard[] {
   const sheets = [...(state.ecs?.party ?? [])]
   const cards: PartyCard[] = (state.party ?? []).map((member) => {
-    const i = sheets.findIndex((s) => s.name && s.name === member.name)
+    const key = member.name ?? member.origin
+    const i = sheets.findIndex((s) => s.name && s.name === key)
     const sheet = i >= 0 ? sheets.splice(i, 1)[0] : null
-    return { member, sheet, name: member.name ?? sheet?.name ?? '?' }
+    return { member, sheet, name: member.name ?? sheet?.name ?? member.origin ?? '?' }
   })
   for (const sheet of sheets) cards.push({ member: null, sheet, name: sheet.name ?? '?' })
   return cards

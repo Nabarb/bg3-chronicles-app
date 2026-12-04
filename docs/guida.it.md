@@ -1,0 +1,121 @@
+# Guida rapida
+
+*[English](guide.en.md)* · torna al [README](../README.it.md)
+
+Dall'installazione di BG3 Chronicles al primo confronto tra due sessioni, in una decina di
+minuti. Servono Windows 10 o 11 e Baldur's Gate 3 installato (Steam o GOG).
+
+## 1. Installazione
+
+1. Scarica `BG3Chronicles-<versione>-setup.exe` dalla pagina
+   [Releases](https://github.com/Nabarb/bg3-chronicles-app/releases).
+2. Avvialo. Installa solo per il tuo utente, senza permessi di amministratore. Windows
+   SmartScreen può avvisare di un editore sconosciuto: scegli **Ulteriori informazioni** e poi
+   **Esegui comunque**.
+3. Alla fine lascia spuntato l'avvio di BG3 Chronicles, oppure aprilo più tardi dal menu Start.
+
+## 2. Primo avvio
+
+Una procedura guidata ti accompagna in cinque passi. Ogni scelta si cambia poi in
+**Impostazioni**.
+
+1. **Benvenuto:** cosa fa l'app e cosa non fa mai (non modifica mai i tuoi salvataggi).
+2. **Gioco:** la cartella del gioco viene trovata da sola su Steam e GOG. Cambiala solo se giochi
+   un'altra copia; la cartella scelta deve contenere `bin` e `Data`.
+3. **Testi del gioco:** la lingua di titoli delle missioni, nomi degli oggetti e dialoghi. Può
+   essere diversa da quella dell'interfaccia.
+4. **Tabelle:** premi il pulsante per costruire le tabelle dei dati di gioco. Trasformano i
+   codici dei salvataggi in nomi e richiedono qualche minuto, una volta per versione del gioco.
+   Puoi saltare il passo e costruirle più tardi da Impostazioni: fino ad allora vedi i codici
+   interni al posto dei nomi.
+5. **Campagna:** scegli una cartella per questa campagna, per esempio
+   `Documenti\Campagna BG3`. Una cartella vuota inizia una campagna nuova; se non esiste viene
+   creata. Snapshot e note stanno lì.
+
+Premi **Vai ai salvataggi**.
+
+## 3. Il primo snapshot
+
+La pagina **Salvataggi** elenca tutti i salvataggi del gioco, dal più recente.
+
+1. In **Etichetta di sessione per le importazioni** scrivi un nome per quello che hai appena
+   giocato, per esempio `Sessione 01`.
+2. Premi **Importa** sul salvataggio che vuoi. L'app copia il salvataggio nella cartella della
+   campagna e ne estrae lo stato dalla copia; una barra mostra l'avanzamento.
+3. Alla fine il salvataggio è segnato **Importato** e lo snapshot si apre dalla pagina
+   **Snapshot**.
+
+![Salvataggi](img/it-saves.jpg)
+
+Lo snapshot ha una scheda per argomento: party, missioni, approvazione, inventario, flag,
+dialoghi (con i tiri), mondo, JSON grezzo ed esportazione.
+
+![Snapshot](img/it-snapshot.jpg)
+
+## 4. Il primo confronto
+
+Servono due snapshot. Gioca una sessione (o scegli un salvataggio più vecchio), poi importa il
+nuovo salvataggio con una nuova etichetta, per esempio `Sessione 02`.
+
+Apri **Confronto**. Propone gli ultimi due snapshot; cambia **A (prima)** e **B (dopo)** se ne
+vuoi altri, o scambiali con le frecce. In alto c'è il riepilogo (missioni completate, passaggi di
+livello, oggetti, flag, morti, giorni passati), sotto ogni modifica raggruppata per argomento.
+Scrivi nel filtro per trovare una missione, un oggetto o un personaggio.
+
+![Confronto](img/it-compare.jpg)
+
+Fatto. Dopo ogni sessione: importa l'ultimo salvataggio con l'etichetta della sessione, poi
+confronta.
+
+## 5. Facoltativo: note per Obsidian
+
+In **Campagna** imposta una **Cartella di esportazione**, per esempio il tuo vault. In uno
+snapshot, la scheda **Esporta** mostra l'anteprima della nota e la scrive con **Scrivi nel
+vault**. I testi del gioco (descrizioni dei passi delle missioni) restano fuori di base, così la
+nota può finire in un vault condiviso; spunta **Includi i testi del gioco** per un vault
+privato.
+
+## Domande frequenti
+
+**Funziona con la Modalità Onore?**
+Sì. La Modalità Onore tiene un solo salvataggio, che il gioco sovrascrive a ogni salvataggio:
+importalo alla fine di ogni sessione e lo snapshot ne conserva una copia propria. Gli snapshot
+in Modalità Onore hanno l'indicazione **Onore**. Prima di eliminarne uno, l'app ricorda che la
+sua copia potrebbe essere l'unica rimasta.
+
+**Può danneggiare i miei salvataggi o il gioco?**
+No. Salvataggi e installazione del gioco sono solo letti. Un salvataggio viene prima copiato e
+tutto si legge dalla copia; l'app non scrive mai nelle cartelle del gioco. Eliminare uno
+snapshot ne manda la copia nel Cestino e lascia stare il salvataggio originale.
+
+**Manda qualcosa su internet?**
+No. Non c'è un account né telemetria, e l'app non fa richieste in rete. La finestra parla solo
+con un server interno all'app, su `127.0.0.1`, protetto da un token.
+
+**È uscita una patch del gioco. E adesso?**
+In **Impostazioni** le tabelle risultano *Costruite per una versione precedente del gioco*.
+Premi **Costruisci tabelle**, poi **Rigenera tutti** nella pagina **Snapshot** per estrarre di
+nuovo ogni snapshot dalla sua copia. Nel frattempo gli snapshot presi prima della patch
+continuano a funzionare.
+
+**Vedo codici al posto dei nomi.**
+Le tabelle non sono ancora costruite, o sono per un'altra lingua. Costruiscile in
+**Impostazioni**, poi **Rigenera tutti**.
+
+**La partita la ospita un amico. Posso fare lo snapshot del suo salvataggio?**
+Chiedigli la cartella del salvataggio in uno zip e trascinalo in un punto qualsiasi della
+finestra: viene importato nella campagna aperta con l'etichetta di sessione corrente.
+
+**Dove stanno i miei dati?**
+La configurazione in `%APPDATA%\BG3Chronicles\config.toml`, le tabelle del gioco in
+`%LOCALAPPDATA%\BG3Chronicles\lookup`, snapshot e note nella cartella della campagna. Fai il
+backup della cartella della campagna per conservare la storia.
+
+**Come si disinstalla?**
+Da **Impostazioni > App** di Windows. La disinstallazione rimuove solo il programma:
+configurazione, tabelle e cartelle delle campagne restano, così reinstallando riparti da dove
+eri. Cancellale a mano se vuoi eliminarle.
+
+**È fatta da Larian?**
+No. BG3 Chronicles è un progetto amatoriale, non affiliato con Larian Studios né Wizards of the
+Coast, né approvato da loro.

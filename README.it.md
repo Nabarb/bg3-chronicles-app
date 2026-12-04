@@ -1,0 +1,106 @@
+# BG3 Chronicles
+
+*[Read in English](README.md)*
+
+App desktop per Windows che legge i salvataggi di Baldur's Gate 3, tiene uno snapshot di ogni
+sessione di gioco e mostra cosa è cambiato tra due snapshot: missioni, livelli, approvazione,
+oggetti, flag, dialoghi e tiri. Può scrivere ogni snapshot come nota Markdown per un vault
+Obsidian.
+
+È pensata per le campagne in co-op giocate a sessioni, Modalità Onore compresa, ma funziona con
+qualsiasi partita.
+
+> Progetto amatoriale, non affiliato con Larian Studios né Wizards of the Coast, né approvato da
+> loro. Baldur's Gate 3 è un marchio dei rispettivi proprietari.
+
+![L'elenco dei salvataggi](docs/img/it-saves.jpg)
+
+## Cosa fa
+
+- **Salvataggi:** tutti i salvataggi del gioco, dal più recente, con miniatura, livello, luogo e
+  indicazione della Modalità Onore. I salvataggi ricevuti da un amico si importano trascinando
+  il loro zip sulla finestra.
+- **Snapshot:** importare un salvataggio lo copia nella cartella della campagna e ne estrae lo
+  stato: party (classi, livelli, PF, caratteristiche), missioni, approvazione dei compagni,
+  inventario, flag, dialoghi con i tiri, punti di viaggio rapido, giorni passati.
+- **Confronto:** cosa è cambiato tra due snapshot, con un riepilogo in alto e un filtro.
+- **Esportazione per Obsidian:** una nota per snapshot, in italiano o in inglese, con front
+  matter e una sezione "cosa è cambiato".
+- **Riga di comando:** tutto il flusso senza finestra (`bg3c`), per gli script e per chi
+  preferisce il terminale.
+- Interfaccia in italiano e in inglese; testi del gioco in qualsiasi lingua il gioco installi.
+
+| Snapshot | Confronto |
+| --- | --- |
+| ![Party dello snapshot](docs/img/it-snapshot.jpg) | ![Confronto](docs/img/it-compare.jpg) |
+
+## Installazione
+
+1. Scarica `BG3Chronicles-<versione>-setup.exe` dalla pagina
+   [Releases](https://github.com/Nabarb/bg3-chronicles-app/releases).
+2. Avvialo. Installa solo per il tuo utente e non chiede i permessi di amministratore.
+3. Apri **BG3 Chronicles** dal menu Start. Una breve procedura guidata chiede la cartella del
+   gioco (la trova da sola su Steam e GOG) e la lingua dei testi del gioco, costruisce le
+   tabelle dei dati di gioco (qualche minuto, una volta per versione del gioco) e chiede una
+   cartella per la campagna.
+
+Accanto all'installer c'è anche uno zip portatile. Serve Windows 10 o 11 con WebView2 (già
+presente sui sistemi aggiornati).
+
+La [guida rapida](docs/guida.it.md) porta passo per passo dall'installazione al primo confronto,
+con le domande frequenti.
+
+## I tuoi salvataggi sono al sicuro
+
+- Salvataggi e installazione del gioco sono **solo letti**. Un salvataggio viene copiato nella
+  cartella della campagna prima di essere aperto, e tutto si estrae dalla copia.
+- **Tutto resta sul tuo PC.** L'app non fa richieste in rete: niente account, niente
+  telemetria, nessun controllo degli aggiornamenti in background. La finestra parla solo con un
+  server locale su `127.0.0.1`, protetto da un token.
+- Eliminare uno snapshot ne manda i file nel Cestino; il salvataggio originale non viene mai
+  toccato.
+
+## Riga di comando
+
+Il comando `bg3c` si usa da una copia di sviluppo (vedi Sviluppo più sotto) con `uv run bg3c`;
+per ora l'app installata è solo la finestra. Negli esempi `bg3c` sta per `uv run bg3c`.
+
+```powershell
+bg3c setup --game "C:\Program Files (x86)\Steam\steamapps\common\Baldurs Gate 3" --game-language Italian
+bg3c campaign "C:\Users\io\Documents\Campagna BG3"
+bg3c saves --honour
+bg3c snapshot import HonourMode --label "Sessione 05"
+bg3c diff                      # gli ultimi due snapshot
+bg3c export --print            # la nota dell'ultimo snapshot
+```
+
+`bg3c --help` e `bg3c <comando> --help` elencano tutte le opzioni. La CLI usa la lingua
+dell'interfaccia impostata nella configurazione.
+
+## Dove stanno i dati
+
+| Cosa | Dove |
+| --- | --- |
+| Configurazione | `%APPDATA%\BG3Chronicles\config.toml` |
+| Tabelle dei dati di gioco | `%LOCALAPPDATA%\BG3Chronicles\lookup` |
+| Snapshot e note | la cartella della campagna che scegli |
+
+La disinstallazione rimuove solo il programma: configurazione, tabelle e campagne restano.
+
+## Sviluppo
+
+Windows o Linux, niente installato nel sistema: `uv`, Python e Node vivono dentro il
+repository. Dalla radice del repository, in PowerShell:
+
+```powershell
+. .\scripts\dev.ps1          # da eseguire con il punto: mette nel PATH l'uv del repository
+uv sync
+uv run pytest
+cd frontend; uv run npm ci; uv run npm run build; cd ..
+uv run bg3c gui
+```
+
+In Git Bash: `source scripts/dev.sh`. `CLAUDE.md` elenca tutti i comandi (lint, tipi, client API
+tipizzato, test golden, pacchetto) e `docs/formats.md` descrive i file estratti.
+
+Licenza: MIT.
