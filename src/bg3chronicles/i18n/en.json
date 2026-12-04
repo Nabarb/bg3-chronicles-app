@@ -7,5 +7,9 @@
   "cli_gui": "open the app window (the default)",
   "cli_gui_dev": "development mode: API on port {port}, page from the Vite server",
   "cli_gui_selftest": "open the window, check page, job progress and token, write the report to {metavar} and quit",
-  "cli_report": "REPORT"
+  "cli_report": "REPORT",
+  "export_folder_journal": "Campaign journal",
+  "export_folder_saves": "Saves",
+  "export_folder_data": "data",
+  "export_save_note": "Save state after {session}"
 }

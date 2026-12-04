@@ -1,5 +1,5 @@
 {
- "schema_version": 1,
+ "schema_version": 2,
  "quests": {
   "SYN_Grove_Defend": {
    "title": "Difendi il boschetto",
@@ -25,5 +25,10 @@
    "title": null,
    "steps": []
   }
+ },
+ "items": {
+  "ARM_Hide": "ARM_Hide",
+  "OBJ_Scroll_MagicMissile": "Pergamena",
+  "WPN_Greataxe": "Ascia bipenne"
  }
 }

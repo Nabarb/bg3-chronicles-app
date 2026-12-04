@@ -23,6 +23,7 @@ Layouts found by inspection on BG3 4.1.1:
 from __future__ import annotations
 
 import struct
+from collections.abc import Callable
 from typing import Any
 
 from bg3chronicles.formats.lsmf import LSMF, NONE
@@ -71,7 +72,8 @@ class World:
     def idx_of(self, g: str) -> int | None:
         return self.idx.get(g)
 
-    def decode(self, lookup: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _sheet(self, lookup: dict[str, Any] | None) -> Callable[[int], dict[str, Any]]:
+        """Character sheet of an entity: template, name, level, XP, HP, abilities, classes."""
         lk = lookup or {}
         chars, tmpls, classes = (
             lk.get("characters", {}),
@@ -80,17 +82,6 @@ class World:
         )
         tpl = self.templates()
         names = self.names()
-
-        def who(ei: int) -> dict[str, Any]:
-            t = tpl.get(ei)
-            x = chars.get(t) or tmpls.get(t) or {}
-            return {
-                "entity": ei,
-                "template": t,
-                "name": names.get(ei) or x.get("name"),
-                "internal": x.get("internal"),
-            }
-
         xp = {
             k: struct.unpack_from("<i", v)[0]
             for k, v in self.comp("game.experience.v0.ExperienceComponent").items()
@@ -124,21 +115,28 @@ class World:
                         }
                     )
             cls[k] = lst
-        players = list(self.comp("game.avatar.v0.AvatarComponent"))
-        party = list(self.comp("game.party.v0.MemberComponent"))
 
         def sheet(ei: int) -> dict[str, Any]:
-            d = who(ei)
-            d.update(
-                level=lvl.get(ei),
-                xp=xp.get(ei),
-                hp=list(hp[ei]) if ei in hp else None,
-                abilities=dict(zip(ABILITIES, stats[ei], strict=True)) if ei in stats else None,
-                classes=cls.get(ei),
-            )
-            return d
+            t = tpl.get(ei)
+            x = chars.get(t) or tmpls.get(t) or {}
+            return {
+                "entity": ei,
+                "template": t,
+                "name": names.get(ei) or x.get("name"),
+                "internal": x.get("internal"),
+                "level": lvl.get(ei),
+                "xp": xp.get(ei),
+                "hp": list(hp[ei]) if ei in hp else None,
+                "abilities": dict(zip(ABILITIES, stats[ei], strict=True)) if ei in stats else None,
+                "classes": cls.get(ei),
+            }
 
-        approval = []
+        return sheet
+
+    def _ratings(self) -> dict[int, dict[str, int]]:
+        """Approval of each companion towards the players (keyed by name, else entity GUID)."""
+        names = self.names()
+        out = {}
         for ei, row in self.comp("game.approval.v0.Ratings").items():
             p = struct.unpack("<6Q", row)
             if p[0] == NONE:
@@ -150,10 +148,20 @@ class World:
                 g = self.m.guid(self.m.at(kptr, 16))
                 pe = self.idx.get(g)
                 towards[(names.get(pe) if pe is not None else None) or g] = v
+            out[ei] = towards
+        return out
+
+    def decode(self, lookup: dict[str, Any] | None = None) -> dict[str, Any]:
+        sheet = self._sheet(lookup)
+        players = list(self.comp("game.avatar.v0.AvatarComponent"))
+        party = list(self.comp("game.party.v0.MemberComponent"))
+        approval = []
+        for ei, towards in self._ratings().items():
+            who = sheet(ei)
             approval.append(
-                {"companion": who(ei)["name"], "internal": who(ei)["internal"], "towards": towards}
+                {"companion": who["name"], "internal": who["internal"], "towards": towards}
             )
-        dead = [who(ei) for ei in self.comp("game.death.v4.DeathComponent")]
+        dead = [sheet(ei) for ei in self.comp("game.death.v4.DeathComponent")]
 
         def one(name: str, fmt: str = "<i") -> Any:
             r = next(self.m.rows(name), None) if name in self.m.comps else None
@@ -167,3 +175,35 @@ class World:
             "days_passed": one("game.calendar.v0.DaysPassedComponent"),
             "camp_supplies": one("game.camp.v0.TotalSuppliesComponent"),
         }
+
+    def roster(self, lookup: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """The campaign's characters: player avatars, companions and hirelings (M1-15).
+
+        Members are the avatars, the party and every entity with a custom display name (players
+        and hirelings name their characters; origin companions have one too). ``kind`` is
+        ``player`` for avatars, ``companion`` for entities with approval ratings (the origin
+        companions), ``hireling`` otherwise; the campaign configuration lets the user fix it.
+        """
+        sheet = self._sheet(lookup)
+        avatars = set(self.comp("game.avatar.v0.AvatarComponent"))
+        rated = set(self._ratings())
+        members = avatars | set(self.comp("game.party.v0.MemberComponent")) | set(self.names())
+        order = {"player": 0, "companion": 1, "hireling": 2}
+        out = []
+        for ei in members:
+            s = sheet(ei)
+            if s["template"] is None:
+                continue
+            kind = "player" if ei in avatars else "companion" if ei in rated else "hireling"
+            out.append(
+                {
+                    "template": s["template"],
+                    "name": s["name"],
+                    "internal": s["internal"],
+                    "kind": kind,
+                    "level": s["level"],
+                    "classes": s["classes"],
+                }
+            )
+        out.sort(key=lambda c: (order[c["kind"]], c["name"] or "", c["template"]))
+        return out

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, call, type Schemas } from '../lib/api/client'
+  import CampaignConfig from '../lib/components/CampaignConfig.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { report } from '../lib/errors.svelte'
   import { t } from '../lib/i18n.svelte'
@@ -52,6 +53,9 @@
       <button class="primary" disabled={busy || !folder.trim()}>{t('campaign_open')}</button>
     </form>
   </section>
+  {#if campaign}
+    {#key campaign.root}<CampaignConfig />{/key}
+  {/if}
 {/if}
 
 <style>

@@ -25,6 +25,7 @@ from bg3chronicles.save.legacy_campaign import (
     PLAYERS,
 )
 from bg3chronicles.schemas import (
+    CHARACTERS_SCHEMA_VERSION,
     DIALOGS_TEXT_SCHEMA_VERSION,
     STATE_SCHEMA_VERSION,
     STATE_TEXT_SCHEMA_VERSION,
@@ -57,13 +58,17 @@ _STORY_NAME = re.compile(
 class Extraction:
     """Everything extracted from one save.
 
-    ``state`` is safe to archive. ``state_text`` (quest step texts) and ``dialogs_text`` (dialog
-    lines) contain game text: they stay local and are never exported by default.
+    ``state`` is safe to archive. ``state_text`` (quest step texts), ``item_names`` (item id ->
+    name) and ``dialogs_text`` (dialog lines) contain game text: they stay local and are never
+    exported by default. ``characters`` (the ECS roster, :meth:`World.roster`) goes to
+    ``characters.json``: kept apart so ``state.json`` stays in the legacy shape (ADR-011).
     """
 
     state: dict[str, Any]
     state_text: dict[str, Any] | None = None
     dialogs_text: list[dict[str, Any]] | None = None
+    item_names: dict[str, str] | None = None
+    characters: list[dict[str, Any]] | None = None
 
 
 def load_lookup(directory: str | os.PathLike[str] | None) -> dict[str, Any]:
@@ -150,18 +155,25 @@ def extract_state(
     st["inventory"] = _inventory(g, party)
 
     # ECS world (NewAge): sheets, approval, deaths, calendar
+    characters = None
     try:
-        st["ecs"] = World(bytes.fromhex(_top(g, "NewAge")["attrs"]["NewAge"])).decode(lk)
+        world = World(bytes.fromhex(_top(g, "NewAge")["attrs"]["NewAge"]))
+        st["ecs"] = world.decode(lk)
+        characters = world.roster(lk)
     except Exception as ex:  # layout may change with patches
         st["ecs"] = {"error": repr(ex)}
 
     state_text = None
+    item_names: dict[str, str] | None = None
     if lk:
         # short labels only; long game text goes to state_text
         sn = lk.get("stats_names", {})
+        # legacy shape: each owner's names sorted on their own, so not aligned with the ids;
+        # item_names (in state_text.json) is the id -> name map readers must use
         st["inventory_names"] = {
             k: sorted(sn.get(x, x) for x in v) for k, v in st["inventory"].items()
         }
+        item_names = {x: sn.get(x, x) for v in st["inventory"].values() for x in sorted(v)}
         titles, text = {}, {}
         for qid, q in st["quests"].items():
             lq = lk.get("quests", {}).get(qid, {})
@@ -172,7 +184,22 @@ def extract_state(
             }
         st["quest_titles"] = titles
         state_text = text
-    return Extraction(state=st, state_text=state_text, dialogs_text=dtext or None)
+    return Extraction(
+        state=st,
+        state_text=state_text,
+        dialogs_text=dtext or None,
+        item_names=item_names,
+        characters=characters,
+    )
+
+
+def read_characters(
+    lsv: str | os.PathLike[str], lookup: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    """The ECS roster of ``lsv`` alone (for snapshots made before ``characters.json``)."""
+    with Package(lsv) as pkg:
+        g = read_lsf(pkg.read("Globals.lsf"))
+    return World(bytes.fromhex(_top(g, "NewAge")["attrs"]["NewAge"])).roster(lookup)
 
 
 def _party(si: dict[str, Any]) -> list[dict[str, Any]]:
@@ -312,7 +339,8 @@ def _dump(obj: Any, path: Path) -> None:
 
 
 def write_outputs(ex: Extraction, outdir: str | os.PathLike[str]) -> dict[str, Path]:
-    """Write ``state.json`` and, when present, ``state_text.json`` and ``dialogs_text.json``."""
+    """Write ``state.json`` and, when present, ``state_text.json``, ``dialogs_text.json`` and
+    ``characters.json``."""
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
     written = {"state": out / "state.json"}
@@ -325,8 +353,18 @@ def write_outputs(ex: Extraction, outdir: str | os.PathLike[str]) -> dict[str, P
     if ex.state_text is not None:
         written["state_text"] = out / "state_text.json"
         _dump(
-            {"schema_version": STATE_TEXT_SCHEMA_VERSION, "quests": ex.state_text},
+            {
+                "schema_version": STATE_TEXT_SCHEMA_VERSION,
+                "quests": ex.state_text,
+                "items": dict(sorted((ex.item_names or {}).items())),
+            },
             written["state_text"],
+        )
+    if ex.characters is not None:
+        written["characters"] = out / "characters.json"
+        _dump(
+            {"schema_version": CHARACTERS_SCHEMA_VERSION, "characters": ex.characters},
+            written["characters"],
         )
     _dump(ex.state, written["state"])
     return written

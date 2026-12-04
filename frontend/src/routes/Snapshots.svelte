@@ -2,7 +2,7 @@
   import { api, ApiError, call, type Schemas } from '../lib/api/client'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { report } from '../lib/errors.svelte'
-  import { t } from '../lib/i18n.svelte'
+  import { i18n, t } from '../lib/i18n.svelte'
   import { href } from '../lib/router.svelte'
 
   let list = $state<Schemas['SnapshotEntry'][] | null>(null)
@@ -18,6 +18,10 @@
     }
   }
 
+  function when(iso: string | null): string {
+    return iso ? new Date(iso).toLocaleString(i18n.locale, { dateStyle: 'medium', timeStyle: 'short' }) : ''
+  }
+
   load()
 </script>
 
@@ -31,11 +35,16 @@
   {:else if list.length === 0}
     <p class="muted">{t('snapshots_empty')}</p>
   {:else}
-    {#each list as s (s.snapshot_id)}
-      <div class="row">
-        <span class="label">{s.session_label ?? s.save_name}</span>
-        <span class="muted">{s.snapshot_id}</span>
-      </div>
+    {#each [...list].reverse() as s (s.snapshot_id)}
+      <a class="row link" href={href('snapshots', s.snapshot_id)}>
+        <span class="label">
+          <strong>{s.session_label ?? s.save_name}</strong>
+          <span class="muted small">{s.save_name} · {when(s.save_time)}</span>
+        </span>
+        {#if s.honour}<span class="pill honour">{t('saves_honour')}</span>{/if}
+        {#if s.party_level}<span class="muted">{t('saves_level', { level: s.party_level })}</span>{/if}
+        <span class="go" aria-hidden="true">›</span>
+      </a>
     {/each}
   {/if}
 </section>
@@ -43,5 +52,28 @@
 <style>
   .label {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .link {
+    color: inherit;
+    text-decoration: none;
+    border-radius: 4px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .link:hover {
+    background: var(--hover);
+  }
+  .small {
+    font-size: 12px;
+  }
+  .pill.honour {
+    color: var(--bad);
+    background: var(--bad-bg);
+  }
+  .go {
+    color: var(--gold);
+    font-size: 20px;
   }
 </style>

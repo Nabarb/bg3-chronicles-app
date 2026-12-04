@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from bg3chronicles.save import extract_state, load_lookup, write_outputs
+from bg3chronicles.save import extract_state, load_lookup, read_characters, write_outputs
 from tests.golden.compare import assert_port_matches_legacy_files
 from tests.legacy_oracle import legacy_extract
 from tests.synth.save import HANDLES, build_save, write_gamedata
@@ -84,11 +84,18 @@ def test_broken_ecs_block_is_reported(tmp_path: Path) -> None:
     st = extract_state(lsv).state
     assert st["ecs"] == {"error": "ValueError(\"not an LSMF block: b'JUNK'\")"}
     assert st["party"]  # the rest of the state is still there
+    assert set(write_outputs(extract_state(lsv), tmp_path / "out")) == {"state"}
+
+
+def test_read_characters_equals_extraction(synth: dict[str, Path]) -> None:
+    lookup = load_lookup(synth["lookup"])
+    ex = extract_state(synth["lsv"], None, lookup)
+    assert read_characters(synth["lsv"], lookup) == ex.characters
 
 
 def test_outputs_without_text(tmp_path: Path, synth: dict[str, Path]) -> None:
     written = write_outputs(extract_state(synth["lsv"]), tmp_path)
-    assert set(written) == {"state"}
+    assert set(written) == {"state", "characters"}  # the roster needs no game text
     raw = written["state"].read_bytes()
     assert not raw.endswith(b"\n")
     assert json.loads(raw)["schema_version"] == 1

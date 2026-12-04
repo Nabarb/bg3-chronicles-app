@@ -9,14 +9,34 @@ and a test.
 | File | Content | Shape |
 |---|---|---|
 | `state.json` | party, quests, flags, inventories, dialog log with rolls, `ecs` block (sheets, approval, deaths, calendar, supplies); with lookup tables also `inventory_names`, `quest_titles` | object, `schema_version` first, then the legacy keys in the legacy order |
-| `state_text.json` | quest titles and step texts (game text, local only) | `{"schema_version": 1, "quests": {<quest id>: {...}}}` |
+| `state_text.json` | quest titles and step texts, item names (game text, local only) | `{"schema_version": 2, "quests": {<quest id>: {...}}, "items": {<item id>: <name>}}` |
 | `dialogs_text.json` | last dialogs with every line and who chose it (game text, local only) | `{"schema_version": 1, "dialogs": [...]}` |
+| `characters.json` | the campaign's characters from the ECS block (M1-15): template GUID, name, `internal`, `kind`, level, classes | `{"schema_version": 1, "characters": [...]}` |
 
 Formatting: UTF-8, `indent=1`, `ensure_ascii=False`, LF, no trailing newline (as the legacy tool).
 The two text files were a bare object and a bare list in the legacy tool: the envelope is the
 only structural change (ADR-011).
 
 `legacy_diff()` reproduces the legacy `diff.json` (`--prev`), plus `schema_version`.
+
+`inventory_names` in `state.json` keeps the legacy shape: each owner's names are sorted on their
+own, so they are **not** aligned with `inventory`. Use `items` of `state_text.json` to name an
+item id.
+
+`characters.json` lists the player avatars, the party and every entity with a custom display
+name (the players' characters, origin companions, hirelings such as a mercenary named at
+Withers). `kind` is a proposal: `player` for avatars, `companion` for entities with approval
+ratings, `hireling` for the rest; the campaign configuration can change it. It is a separate file
+so that `state.json` keeps the legacy shape. Snapshots made before it existed have no
+`characters.json`: the API reads the roster again from the snapshot's copy of the save.
+
+### Migrations (`bg3chronicles.migrations`)
+
+Readers upgrade a file right after loading it; files on disk are never rewritten.
+
+| File | From | To | Change |
+| --- | --- | --- | --- |
+| `state_text.json` | 1 | 2 | adds `items` (id -> name); empty for version 1, whose names cannot be recovered: import the save again to get them |
 
 ## Lookup tables (`bg3chronicles.lookup`)
 
@@ -43,7 +63,7 @@ or `missing`. Languages are the `Data\Localization\*.pak` files that contain a `
 <campaign>/snapshots/<snapshot id>/meta.json
 <campaign>/snapshots/<snapshot id>/save/<save>.lsv      # copy, hashed while copying
 <campaign>/snapshots/<snapshot id>/thumbnail.webp
-<campaign>/snapshots/<snapshot id>/state.json (+ state_text.json, dialogs_text.json)
+<campaign>/snapshots/<snapshot id>/state.json (+ state_text.json, dialogs_text.json, characters.json)
 <campaign>/index.json
 ```
 
@@ -66,6 +86,7 @@ is not imported again (`ImportResult.status == "duplicate"`).
 
 `bg3chronicles.diff.semantic_diff(before, after, after_text=None)` compares any two `state.json`
 (`GET /api/diff?before=<id>&after=<id>` for two snapshots). `schema_version` is 1.
+`before_text` and `after_text` (their `state_text.json`) give quest step texts and item names.
 
 | Section | Content |
 | --- | --- |
@@ -73,7 +94,7 @@ is not imported again (`ImportResult.status == "duplicate"`).
 | `flags` | `added`, `removed`; `resolved` is false when the flag is still a GUID |
 | `party` | `changed` (per member, matched by template GUID: `level`, `xp`, `hp`, `classes` as `{before, after}`), `joined`, `left`; from `ecs.party`, else `party` |
 | `approval` | one entry per companion and target whose value changed: `before`, `after`, `delta` |
-| `inventory` | `added`, `removed` per owner with item id, resolved `name` and `count` |
+| `inventory` | `added`, `removed` per owner with item id, `name` (from `items` of `state_text.json`, null without it) and `count` |
 | `deaths` | new `ecs.dead_globals` |
 | `calendar` | `days_passed` and `game_day` as `{before, after, delta}` |
 | `camp_supplies` | `{before, after, delta}` |
@@ -102,3 +123,36 @@ unreadable file gives the defaults, so the first-run wizard starts; unknown keys
 
 The API exposes it through `GET /api/setup/status`, `PUT /api/setup/config` (only the fields
 sent change, `null` resets one) and `POST /api/setup/complete`.
+
+## Campaign configuration (M1-15)
+
+`<campaign>/campaign.toml`, read by `bg3chronicles.campaign.load` (None when missing) and written
+atomically by `save` after `validate`. `schema_version` is 1; a file with another version or
+invalid TOML is refused (`campaign_config_unreadable`) rather than overwritten.
+
+```toml
+schema_version = 1
+name = "Onore"
+export_dir = 'C:\Users\…\Obsidian\BG3'
+
+[[players]]
+nickname = "nabarb"      # unique, case-insensitive
+discord = "nabarb"       # matches the Craig track (M2-02)
+
+[[characters]]
+template = "d61d12ad-dc80-4805-8c6e-fb876da196cd"   # as in characters.json
+name = "Varanna Sunblossom"
+kind = "hireling"        # player | companion | hireling
+player = "nabarb"        # a nickname above; absent: unassigned
+```
+
+`GET /api/campaign/config?lang=` returns the settings (or defaults named after the folder), the
+candidates (configured characters first, then the latest snapshot's new ones, with level and
+classes) and `export_preview`, the files the Markdown export (M1-19) writes for the latest
+snapshot, relative to `export_dir`. `PUT /api/campaign/config` validates and writes; errors are
+`player_without_nickname`, `duplicate_player`, `duplicate_character`, `unknown_character_kind`,
+`unknown_player`, `path_not_absolute`.
+
+The extraction still names party members and dialog choosers with the legacy constants of
+`save/legacy_campaign.py`, so that `state.json` stays equal to the legacy output; the exports
+(M1-19) and the session diary (M2) read the names from `campaign.toml`.

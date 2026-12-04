@@ -1,0 +1,54 @@
+{
+ "schema_version": 1,
+ "characters": [
+  {
+   "template": "22222222-0000-4000-8000-000000000002",
+   "name": null,
+   "internal": null,
+   "kind": "player",
+   "level": 3,
+   "classes": [
+    {
+     "cls": "33333333-0000-4000-8000-0000000000aa",
+     "sub": "33333333-0000-4000-8000-0000000000aa",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "template": "22222222-0000-4000-8000-000000000001",
+   "name": "Tav il Grigio",
+   "internal": null,
+   "kind": "player",
+   "level": 4,
+   "classes": [
+    {
+     "cls": "33333333-0000-4000-8000-000000000001",
+     "sub": "33333333-0000-4000-8000-000000000002",
+     "level": 3
+    },
+    {
+     "cls": "33333333-0000-4000-8000-000000000003",
+     "sub": null,
+     "level": 1
+    }
+   ]
+  },
+  {
+   "template": "22222222-0000-4000-8000-000000000003",
+   "name": null,
+   "internal": null,
+   "kind": "companion",
+   "level": null,
+   "classes": null
+  },
+  {
+   "template": "22222222-0000-4000-8000-000000000006",
+   "name": "Mercenaria",
+   "internal": null,
+   "kind": "hireling",
+   "level": 2,
+   "classes": null
+  }
+ ]
+}

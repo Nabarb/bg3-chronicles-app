@@ -110,6 +110,55 @@ class CampaignInfo(BaseModel):
     snapshots: int
 
 
+CharacterKind = Literal["player", "companion", "hireling"]
+
+
+class CampaignPlayer(BaseModel):
+    nickname: str
+    discord: str = ""
+
+
+class CampaignCharacter(BaseModel):
+    template: str = Field(description="template GUID, as in characters.json")
+    name: str
+    kind: CharacterKind = "player"
+    player: str | None = Field(default=None, description="a player's nickname")
+
+
+class CampaignSettings(BaseModel):
+    """The content of ``campaign.toml``."""
+
+    name: str = ""
+    players: list[CampaignPlayer] = []
+    characters: list[CampaignCharacter] = []
+    export_dir: str | None = None
+
+
+class ClassLevel(BaseModel):
+    cls: str | None = None
+    sub: str | None = None
+    level: int | None = None
+
+
+class CampaignCandidate(CampaignCharacter):
+    configured: bool = Field(description="already in campaign.toml")
+    in_snapshot: bool = Field(description="found in the latest snapshot")
+    level: int | None
+    classes: list[ClassLevel] | None
+
+
+class CampaignConfigView(BaseModel):
+    exists: bool = Field(description="campaign.toml exists (else: proposed defaults)")
+    settings: CampaignSettings
+    candidates: list[CampaignCandidate] = Field(
+        description="configured characters, then the latest snapshot's new ones"
+    )
+    snapshot_id: str | None = Field(description="snapshot the candidates come from")
+    export_preview: list[str] = Field(
+        description="files the Markdown export writes, relative to export_dir"
+    )
+
+
 # ----------------------------------------------------------------------------- saves
 
 
@@ -143,6 +192,13 @@ class SnapshotEntry(BaseModel):
     lsv_sha256: str
     honour: bool | None
     party_level: int | None
+
+
+class SnapshotFiles(BaseModel):
+    meta: dict[str, Any]
+    state: dict[str, Any] | None
+    texts: dict[str, Any] | None = Field(description="state_text.json (game text, local only)")
+    dialogs: dict[str, Any] | None = Field(description="dialogs_text.json (game text)")
 
 
 class ImportRequest(BaseModel):

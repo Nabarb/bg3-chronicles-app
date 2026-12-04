@@ -7,5 +7,9 @@
   "cli_gui": "apre la finestra dell'app (predefinito)",
   "cli_gui_dev": "modalità sviluppo: API sulla porta {port}, pagina dal server Vite",
   "cli_gui_selftest": "apre la finestra, verifica pagina, avanzamento dei job e token, scrive il report in {metavar} ed esce",
-  "cli_report": "REPORT"
+  "cli_report": "REPORT",
+  "export_folder_journal": "Diario campagna",
+  "export_folder_saves": "Salvataggi",
+  "export_folder_data": "dati",
+  "export_save_note": "Stato del salvataggio dopo {session}"
 }

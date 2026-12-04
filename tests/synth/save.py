@@ -28,12 +28,14 @@ E_DURGE = "11111111-0000-4000-8000-000000000002"  # player avatar, name from loo
 E_KAREN = "11111111-0000-4000-8000-000000000003"  # companion with approval, dead elsewhere
 E_OGRE = "11111111-0000-4000-8000-000000000004"  # global entity, dead
 E_STRANGER = "11111111-0000-4000-8000-000000000005"  # no template, no name
+E_MERC = "11111111-0000-4000-8000-000000000006"  # hireling: custom name, no approval
 E_GHOST = "11111111-0000-4000-8000-0000000000ff"  # referenced by approval, not an entity
 
 T_TAV = "22222222-0000-4000-8000-000000000001"
 T_DURGE = "22222222-0000-4000-8000-000000000002"
 T_KAREN = "22222222-0000-4000-8000-000000000003"
 T_OGRE = "22222222-0000-4000-8000-000000000004"
+T_MERC = "22222222-0000-4000-8000-000000000006"
 
 C_WIZARD = "33333333-0000-4000-8000-000000000001"
 C_EVOKER = "33333333-0000-4000-8000-000000000002"
@@ -190,7 +192,7 @@ def _items() -> N:
 
 def ecs_blob() -> bytes:
     b = LsmfBuilder()
-    ents = [E_TAV, E_DURGE, E_KAREN, E_OGRE, E_STRANGER]
+    ents = [E_TAV, E_DURGE, E_KAREN, E_OGRE, E_STRANGER, E_MERC]
     ix = {g: i for i, g in enumerate(ents)}
     owners: list[tuple[int, list[int]]] = []
 
@@ -206,7 +208,7 @@ def ecs_blob() -> bytes:
 
     comp("game.templates.v0.TemplateComponent", {
         E_TAV: sv(T_TAV), E_DURGE: sv(T_DURGE), E_KAREN: sv(T_KAREN), E_OGRE: sv(T_OGRE),
-        E_STRANGER: sv(None),
+        E_STRANGER: sv(None), E_MERC: sv(T_MERC),
     }, 16)  # fmt: skip
 
     def display(name: str | None) -> bytes:
@@ -219,6 +221,8 @@ def ecs_blob() -> bytes:
         E_DURGE: struct.pack("<QQ", NONE, NONE),
         E_KAREN: display(None),
         E_OGRE: struct.pack("<QQ", 16, 32),  # shorter than one name entry
+        E_STRANGER: display("Senza modello"),
+        E_MERC: display("Mercenaria"),
     }, 16)  # fmt: skip
     comp("game.experience.v0.ExperienceComponent", {
         E_TAV: struct.pack("<3i", 2700, 0, 0), E_DURGE: struct.pack("<3i", 1500, 0, 0),
@@ -227,7 +231,7 @@ def ecs_blob() -> bytes:
         E_TAV: struct.pack("<2i", 31, 38), E_KAREN: struct.pack("<2i", 0, 22),
     }, 16)  # fmt: skip
     comp("game.stats.v0.LevelComponent", {
-        E_TAV: struct.pack("<i", 4), E_DURGE: struct.pack("<i", 3),
+        E_TAV: struct.pack("<i", 4), E_DURGE: struct.pack("<i", 3), E_MERC: struct.pack("<i", 2),
     }, 4)  # fmt: skip
     comp("game.stats.v3.StatsComponent", {
         E_TAV: struct.pack("<2I7i", 0, 0, 17, 14, 16, 8, 12, 10, 2),

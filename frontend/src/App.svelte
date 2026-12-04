@@ -11,11 +11,12 @@
   import Saves from './routes/Saves.svelte'
   import Settings from './routes/Settings.svelte'
   import Setup from './routes/Setup.svelte'
+  import Snapshot from './routes/Snapshot.svelte'
   import Snapshots from './routes/Snapshots.svelte'
 
   const main: Route[] = ['campaign', 'saves', 'snapshots', 'compare']
   const views = { campaign: Campaign, saves: Saves, snapshots: Snapshots, compare: Compare, settings: Settings, setup: Setup }
-  const View = $derived(views[router.route])
+  const View = $derived(router.route === 'snapshots' && router.param ? Snapshot : views[router.route])
 
   // The first start (no configuration yet), or one left halfway, goes to the wizard.
   loadStatus().then((status) => {

@@ -175,3 +175,26 @@ select {
   padding: 10px 0;
   border-top: 1px solid var(--line-soft);
 }
+
+/* A row of mutually exclusive buttons (filters, views) */
+.segmented {
+  display: flex;
+}
+.segmented button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.segmented button:first-child {
+  border-radius: 4px 0 0 4px;
+  margin-left: 0;
+}
+.segmented button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.segmented button.on {
+  background: var(--selected);
+  border-color: var(--gold);
+  color: var(--gold-strong);
+  font-weight: 600;
+  position: relative;
+}

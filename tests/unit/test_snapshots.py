@@ -45,7 +45,7 @@ def test_import_writes_snapshot(save: Path, tmp_path: Path) -> None:
     assert (d / "thumbnail.webp").read_bytes() == WEBP
     assert {p.name for p in d.iterdir()} == {
         "meta.json", "save", "thumbnail.webp", "state.json", "state_text.json",
-        "dialogs_text.json",
+        "dialogs_text.json", "characters.json",
     }  # fmt: skip
     assert json.loads((d / "state.json").read_text(encoding="utf-8"))["leader"] == "Tav il Grigio"
     assert store.meta(sid) == m
