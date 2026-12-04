@@ -6,6 +6,7 @@
   import PageHeader from '../lib/components/PageHeader.svelte'
   import Approval from '../lib/components/snapshot/Approval.svelte'
   import Dialogs from '../lib/components/snapshot/Dialogs.svelte'
+  import ExportPanel from '../lib/components/snapshot/ExportPanel.svelte'
   import Flags from '../lib/components/snapshot/Flags.svelte'
   import Inventory from '../lib/components/snapshot/Inventory.svelte'
   import Party from '../lib/components/snapshot/Party.svelte'
@@ -101,6 +102,8 @@
         <Dialogs {dialogs} />
       {:else if tab.current === 'world'}
         <World save={data} />
+      {:else if tab.current === 'export'}
+        <ExportPanel snapshotId={String(meta?.snapshot_id ?? router.param)} />
       {:else}
         <JsonTree value={data} name="state.json" open />
       {/if}

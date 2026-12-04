@@ -334,5 +334,19 @@
   "compare_json_changes": "{count} changed lines",
   "compare_json_same": "Same on both sides.",
   "compare_json_missing": "Not present.",
-  "compare_show_json": "JSON"
+  "compare_show_json": "JSON",
+  "snapshot_tab_export": "Export",
+  "export_language": "Note language",
+  "export_include_texts": "Include game texts",
+  "export_texts_hint": "Game texts (quest step descriptions) stay out by default: the note may end up in a shared vault.",
+  "export_no_dir": "No export folder is set for this campaign.",
+  "export_set_dir": "Set it in Campaign",
+  "export_exists": "already there",
+  "export_overwrite": "Overwrite existing files",
+  "export_write": "Write to the vault",
+  "export_writing": "Writing…",
+  "export_written": "Written.",
+  "export_preview": "Preview",
+  "error_no_export_dir": "No export folder is set: choose one in Campaign.",
+  "error_export_exists": "{path} already exists: tick overwrite to replace it."
 }

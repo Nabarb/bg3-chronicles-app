@@ -27,6 +27,7 @@ ROOT = HERE.parent
 FRONTEND = ROOT / "frontend"
 WEB = ROOT / "src" / "bg3chronicles" / "web"
 I18N = ROOT / "src" / "bg3chronicles" / "i18n"
+TEMPLATES = ROOT / "src" / "bg3chronicles" / "export" / "templates"
 OUT = ROOT / "build" / "app"
 NAME = "BG3Chronicles"
 
@@ -58,6 +59,7 @@ def pyinstaller() -> Path:
             "--collect-submodules", "bg3chronicles",
             "--add-data", f"{WEB}{os.pathsep}bg3chronicles/web",
             "--add-data", f"{I18N}{os.pathsep}bg3chronicles/i18n",
+            "--add-data", f"{TEMPLATES}{os.pathsep}bg3chronicles/export/templates",
             "--distpath", str(OUT / "dist"),
             "--workpath", str(OUT / "work"),
             "--specpath", str(OUT),

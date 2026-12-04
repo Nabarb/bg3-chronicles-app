@@ -18,7 +18,6 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from bg3chronicles.config import toml_value
-from bg3chronicles.i18n import Locale, t
 from bg3chronicles.schemas import CAMPAIGN_SCHEMA_VERSION
 
 FILENAME = "campaign.toml"
@@ -198,14 +197,3 @@ def candidates(
             }
         )
     return out
-
-
-def export_preview(session: str, snapshot_id: str, locale: Locale) -> list[str]:
-    """Files the Markdown export (M1-19) writes for one snapshot, relative to the export
-    folder: the save note and the copy of ``state.json``."""
-    journal = t("export_folder_journal", locale)
-    return [
-        f"{journal}/{t('export_folder_saves', locale)}/"
-        f"{t('export_save_note', locale, session=session)}.md",
-        f"{journal}/{t('export_folder_data', locale)}/{snapshot_id}/state.json",
-    ]

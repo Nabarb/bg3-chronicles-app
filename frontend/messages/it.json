@@ -334,5 +334,19 @@
   "compare_json_changes": "{count} righe diverse",
   "compare_json_same": "Uguale nei due snapshot.",
   "compare_json_missing": "Non presente.",
-  "compare_show_json": "JSON"
+  "compare_show_json": "JSON",
+  "snapshot_tab_export": "Esporta",
+  "export_language": "Lingua della nota",
+  "export_include_texts": "Includi i testi del gioco",
+  "export_texts_hint": "I testi del gioco (descrizioni dei passi delle missioni) restano fuori di base: la nota può finire in un vault condiviso.",
+  "export_no_dir": "Questa campagna non ha una cartella di esportazione.",
+  "export_set_dir": "Impostala in Campagna",
+  "export_exists": "già presente",
+  "export_overwrite": "Sovrascrivi i file esistenti",
+  "export_write": "Scrivi nel vault",
+  "export_writing": "Scrittura…",
+  "export_written": "Scritto.",
+  "export_preview": "Anteprima",
+  "error_no_export_dir": "Manca la cartella di esportazione: sceglila in Campagna.",
+  "error_export_exists": "{path} esiste già: spunta sovrascrivi per sostituirlo."
 }

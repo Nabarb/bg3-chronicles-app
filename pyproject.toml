@@ -9,6 +9,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "babel>=2.16",
     "fastapi>=0.165.1",
+    "jinja2>=3.1",
     "lz4>=4.4.5",
     "pywebview>=6.2.1",
     "uvicorn>=0.32",

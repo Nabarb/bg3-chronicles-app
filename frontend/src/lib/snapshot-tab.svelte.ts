@@ -1,5 +1,5 @@
 // The open tab of the snapshot view, kept while moving between snapshots and pages.
-export const tabs = ['party', 'quests', 'approval', 'inventory', 'flags', 'dialogs', 'world', 'json'] as const
+export const tabs = ['party', 'quests', 'approval', 'inventory', 'flags', 'dialogs', 'world', 'json', 'export'] as const
 export type Tab = (typeof tabs)[number]
 
 let current = $state<Tab>('party')

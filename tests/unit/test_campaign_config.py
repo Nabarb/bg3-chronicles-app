@@ -13,7 +13,6 @@ from bg3chronicles.campaign import (
     Character,
     Player,
     candidates,
-    export_preview,
     load,
     save,
     validate,
@@ -123,13 +122,3 @@ def test_candidates_merge_config_and_roster() -> None:
 
 def test_candidates_without_config_or_roster() -> None:
     assert candidates(None, None) == []
-
-
-def test_export_preview_follows_language() -> None:
-    assert export_preview("Sessione 03", "snap-1", "it") == [
-        "Diario campagna/Salvataggi/Stato del salvataggio dopo Sessione 03.md",
-        "Diario campagna/dati/snap-1/state.json",
-    ]
-    assert export_preview("Session 3", "snap-1", "en")[0] == (
-        "Campaign journal/Saves/Save state after Session 3.md"
-    )

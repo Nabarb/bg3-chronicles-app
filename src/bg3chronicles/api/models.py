@@ -204,3 +204,35 @@ class SnapshotFiles(BaseModel):
 class ImportRequest(BaseModel):
     save: str = Field(min_length=1, description="Save folder name, as listed by /api/saves")
     session_label: str | None = None
+
+
+class ExportRequest(BaseModel):
+    snapshot_id: str = Field(min_length=1)
+    lang: Literal["en", "it"] | None = Field(
+        default=None, description="Language of the note (default: the interface's)"
+    )
+    include_texts: bool = Field(
+        default=False, description="Write quest step texts (game text) into the note"
+    )
+
+
+class ExportWrite(ExportRequest):
+    overwrite: bool = False
+
+
+class ExportTarget(BaseModel):
+    relative: str = Field(description="Path under the export folder, '/' separated")
+    path: str | None = Field(description="Absolute path; null without an export folder")
+    exists: bool
+
+
+class ExportPreview(BaseModel):
+    markdown: str
+    note: ExportTarget
+    data: ExportTarget
+    export_dir: str | None
+
+
+class ExportResult(BaseModel):
+    note: str
+    data: str
