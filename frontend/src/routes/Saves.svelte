@@ -1,6 +1,7 @@
 <script lang="ts">
   // Save browser (M1-16): the game's saves as a grid, Honour Mode filter, which ones the open
-  // campaign already holds, one-click import with a session label. Zips dropped on the window
+  // campaign already holds, one-click import with a session label. Grid or compact list (M1-24),
+  // the choice kept in localStorage. Zips dropped on the window
   // are handled by App (see imports.svelte.ts) and show up in the list of imports here.
   import { api, call, type Schemas } from '../lib/api/client'
   import JobCard from '../lib/components/JobCard.svelte'
@@ -18,6 +19,15 @@
   let saves = $state<Schemas['SaveItem'][] | null>(null)
   let campaign = $state<Schemas['CampaignInfo'] | null>(null)
   let filter = $state<Filter>('all')
+
+  type Layout = 'grid' | 'list'
+  const layouts: Layout[] = ['grid', 'list']
+  const LAYOUT_KEY = 'bg3c.saves.layout'
+  let layout = $state<Layout>(localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'grid')
+  function setLayout(value: Layout): void {
+    layout = value
+    localStorage.setItem(LAYOUT_KEY, value)
+  }
 
   const shown = $derived(
     (saves ?? []).filter((s) => filter === 'all' || (filter === 'honour' ? s.honour === true : s.honour !== true)),
@@ -69,6 +79,16 @@
       {/each}
     </div>
   </div>
+  <div class="field">
+    <span class="caption" id="layout-label">{t('saves_layout')}</span>
+    <div class="segmented" role="radiogroup" aria-labelledby="layout-label">
+      {#each layouts as l (l)}
+        <button role="radio" aria-checked={layout === l} class:on={layout === l} title={t(`saves_layout_${l}`)} onclick={() => setLayout(l)}>
+          <span aria-hidden="true">{l === 'grid' ? '▦' : '☰'}</span> {t(`saves_layout_${l}`)}
+        </button>
+      {/each}
+    </div>
+  </div>
   <p class="muted hint">
     {#if campaign}{t('saves_drop_hint')}{:else}{t('saves_no_campaign')} <a href={href('campaign')}>{t('saves_open_campaign')}</a>{/if}
   </p>
@@ -94,12 +114,12 @@
   <p class="muted">{t('saves_empty')}</p>
 {:else}
   <p class="muted">{t('saves_count', { count: shown.length })}</p>
-  <div class="grid">
+  <div class={layout}>
     {#each shown as s (s.folder)}
       {@const job = jobs.get(imports.jobFor(s.folder))}
       <article class="save" class:imported={!!s.snapshot_id}>
         <div class="thumb">
-          <Thumbnail save={s.folder} alt={s.name} wide />
+          <Thumbnail save={s.folder} alt={s.name} wide={layout === 'grid'} />
           <div class="badges">
             {#if s.honour}<span class="pill honour">{t('saves_honour')}</span>{/if}
             {#if s.snapshot_id}<span class="pill good">{t('saves_imported')}</span>{/if}
@@ -182,6 +202,48 @@
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: var(--radius);
+  }
+  /* compact list: small thumbnail, details, button on one row */
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .list .save {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding: 5px 10px 5px 5px;
+  }
+  .list .thumb {
+    flex: 0 0 200px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .list .thumb :global(img),
+  .list .thumb :global(.blank) {
+    width: 64px;
+    height: 36px;
+  }
+  .list .badges {
+    position: static;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .list .info {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .list .name {
+    flex: 0 1 220px;
+  }
+  .list .small {
+    white-space: nowrap;
+  }
+  .list .save > :last-child {
+    flex: 0 0 auto;
   }
   .save.imported {
     border-color: var(--line-soft);
