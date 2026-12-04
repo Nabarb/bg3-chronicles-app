@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from bg3chronicles.jobs import Cancelled, CancelToken
-from bg3chronicles.snapshots import SnapshotStore
+from bg3chronicles.schemas import STATE_TEXT_SCHEMA_VERSION
+from bg3chronicles.snapshots import SnapshotError, SnapshotStore
+from bg3chronicles.snapshots import store as store_module
 from bg3chronicles.snapshots.store import slug
 from tests.synth.save import HANDLES, LOOKUP, build_save
 
@@ -138,3 +141,162 @@ def test_import_job(save: Path, tmp_path: Path) -> None:
 def test_slug() -> None:
     assert slug("Sessione 04 — la cripta!") == "sessione-04-la-cripta"
     assert slug("***") == ""
+
+
+# ----------------------------------------------------------------------------- delete (M1-26)
+
+
+@pytest.fixture
+def recycle_bin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The system's recycle bin stands in a temporary folder: tests never fill the real one."""
+    bin_ = tmp_path / "recycle-bin"
+    bin_.mkdir()
+
+    def to_bin(path: str | Path) -> None:
+        shutil.move(str(path), bin_ / Path(path).name)
+
+    monkeypatch.setattr(store_module.send2trash, "send2trash", to_bin)
+    return bin_
+
+
+def test_delete_to_recycle_bin_and_import_again(
+    save: Path, tmp_path: Path, recycle_bin: Path
+) -> None:
+    store = SnapshotStore.open(tmp_path / "campaign")
+    before = save.read_bytes()
+    sid = store.import_save(save, "Sessione 03").meta["snapshot_id"]
+    assert store.delete(sid) is True
+    assert store.snapshots() == [] and not store.path(sid).exists()
+    assert (recycle_bin / sid / "meta.json").is_file()
+    assert save.read_bytes() == before  # the original save is never touched
+    assert store.import_save(save, "Sessione 03").status == "imported"
+    with pytest.raises(SnapshotError) as err:
+        store.delete("missing")
+    assert err.value.code == "snapshot_not_found"
+
+
+def test_delete_without_recycle_bin(
+    save: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(path: str | Path) -> None:
+        raise OSError("no recycle bin here")
+
+    monkeypatch.setattr(store_module.send2trash, "send2trash", refuse)
+    store = SnapshotStore.open(tmp_path / "campaign")
+    sid = store.import_save(save).meta["snapshot_id"]
+    assert store.delete(sid) is False
+    assert not store.path(sid).exists() and store.snapshots() == []
+
+
+# ----------------------------------------------------------------------------- regenerate (M1-27)
+
+
+def _read(store: SnapshotStore, sid: str, name: str) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((store.path(sid) / name).read_text(encoding="utf-8"))
+    return data
+
+
+def test_regenerate_with_lookup_tables(save: Path, tmp_path: Path) -> None:
+    store = SnapshotStore.open(tmp_path / "campaign")
+    meta = store.import_save(save, "Sessione 03", loca=dict(HANDLES)).meta
+    sid = meta["snapshot_id"]
+    assert meta["extraction"] == {"status": "done", "texts": True, "lookup": False}
+    lsv = store.path(sid) / meta["lsv_file"]
+    copy = lsv.read_bytes()
+    events: list[tuple[str, int, int]] = []
+    new = store.regenerate(sid, loca=dict(HANDLES), lookup=LOOKUP,
+                           progress=lambda *e: events.append(e))  # fmt: skip
+    assert new["extraction"] == {"status": "done", "texts": True, "lookup": True}
+    assert {k: v for k, v in new.items() if k != "extraction"} == {
+        k: v for k, v in meta.items() if k != "extraction"
+    }
+    assert store.meta(sid) == new and lsv.read_bytes() == copy
+    assert _read(store, sid, "state_text.json")["items"]  # item names from the lookup tables
+    assert [p for p, _, _ in events][-1] == "done" and events[0][0] == "hash"
+    assert not list(store.dir.glob(".regenerating-*"))
+
+    # without game texts the outputs that need them go away
+    store.regenerate(sid)
+    assert not (store.path(sid) / "dialogs_text.json").exists()
+    assert store.meta(sid)["extraction"]["texts"] is False
+
+
+def test_regenerate_upgrades_old_state_text(save: Path, tmp_path: Path) -> None:
+    store = SnapshotStore.open(tmp_path / "campaign")
+    sid = store.import_save(save, loca=dict(HANDLES), lookup=LOOKUP).meta["snapshot_id"]
+    old = _read(store, sid, "state_text.json")
+    old.pop("items")
+    old["schema_version"] = 1
+    (store.path(sid) / "state_text.json").write_text(json.dumps(old), encoding="utf-8")
+    store.regenerate(sid, loca=dict(HANDLES), lookup=LOOKUP)
+    text = _read(store, sid, "state_text.json")
+    assert text["schema_version"] == STATE_TEXT_SCHEMA_VERSION and text["items"]
+
+
+def test_regenerate_refuses_a_changed_or_missing_copy(save: Path, tmp_path: Path) -> None:
+    store = SnapshotStore.open(tmp_path / "campaign")
+    meta = store.import_save(save).meta
+    sid = meta["snapshot_id"]
+    lsv = store.path(sid) / meta["lsv_file"]
+    lsv.write_bytes(lsv.read_bytes() + b"\0")
+    with pytest.raises(SnapshotError) as err:
+        store.regenerate(sid)
+    assert err.value.code == "snapshot_copy_changed"
+    lsv.unlink()
+    with pytest.raises(SnapshotError) as err:
+        store.regenerate(sid)
+    assert err.value.code == "snapshot_copy_missing"
+
+
+def test_failed_regeneration_keeps_the_old_outputs(
+    save: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = SnapshotStore.open(tmp_path / "campaign")
+    sid = store.import_save(save).meta["snapshot_id"]
+    state = (store.path(sid) / "state.json").read_bytes()
+    meta = store.meta(sid)
+
+    def broken(*_: Any) -> None:
+        raise ValueError("parser broke")
+
+    monkeypatch.setattr(store_module, "extract_state", broken)
+    with pytest.raises(SnapshotError) as err:
+        store.regenerate(sid)
+    assert err.value.code == "extraction_failed" and "parser broke" in err.value.params["error"]
+    assert (store.path(sid) / "state.json").read_bytes() == state and store.meta(sid) == meta
+    assert not list(store.dir.glob(".regenerating-*"))
+
+
+def test_reimport_regenerates_the_existing_snapshot(save: Path, tmp_path: Path) -> None:
+    store = SnapshotStore.open(tmp_path / "campaign")
+    sid = store.import_save(save, "Sessione 03").meta["snapshot_id"]
+    res = store.import_save(save, regenerate=True, loca=dict(HANDLES), lookup=LOOKUP)
+    assert res.status == "regenerated" and res.meta["snapshot_id"] == sid
+    assert res.meta["extraction"]["lookup"] is True
+    assert len(store.snapshots()) == 1
+
+
+def test_regenerate_all_and_jobs(save: Path, tmp_path: Path) -> None:
+    store = SnapshotStore.open(tmp_path / "campaign")
+    first = store.import_save(save, "A").meta
+    second = save.parent / "Second.lsv"
+    second.write_bytes(save.read_bytes() + b"\0")
+    other = store.import_save(second, "B").meta
+    (store.path(other["snapshot_id"]) / other["lsv_file"]).unlink()
+    job = store.regenerate_all_job(lookup=LOOKUP).run()
+    assert job.state == "done"
+    assert job.result == {
+        "regenerated": 1,
+        "failed": [{"snapshot_id": other["snapshot_id"], "code": "snapshot_copy_missing"}],
+    }
+    one = store.regenerate_job(first["snapshot_id"]).run()
+    assert one.state == "done" and one.result is not None
+    assert one.result["extraction"]["lookup"] is False
+
+
+def test_open_removes_interrupted_regenerations(tmp_path: Path) -> None:
+    store = SnapshotStore.open(tmp_path / "campaign")
+    (store.dir / ".regenerating-dead").mkdir()
+    (store.dir / ".importing-dead").mkdir()
+    SnapshotStore.open(tmp_path / "campaign")
+    assert list(store.dir.iterdir()) == []

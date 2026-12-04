@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import shutil
 import tempfile
 import zipfile
 from collections.abc import Iterator
@@ -711,3 +712,71 @@ def test_export_preview_and_write(
     (root / "campaign.toml").write_text("schema_version = 7", encoding="utf-8")
     r = client.post("/api/export/preview", headers=AUTH, json=body)
     assert r.status_code == 422 and r.json()["error"]["code"] == "campaign_config_unreadable"
+
+
+# ----------------------------------------------------------------------------- delete, regenerate
+
+
+def test_delete_and_regenerate_snapshots(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bg3chronicles.snapshots import store as store_module
+
+    trashed: list[str] = []
+
+    def to_bin(path: str | Path) -> None:
+        trashed.append(Path(path).name)
+        shutil.rmtree(path)
+
+    monkeypatch.setattr(store_module.send2trash, "send2trash", to_bin)
+    root = tmp_path / "c"
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(root)})
+    body = {"save": "Player__Synthetic", "session_label": "Sessione 03"}
+    sid = wait(client, client.post("/api/snapshots/import", headers=AUTH, json=body).json()["id"])[
+        "result"
+    ]["snapshot_id"]
+
+    again = client.post("/api/snapshots/import", headers=AUTH, json={**body, "regenerate": True})
+    assert wait(client, again.json()["id"])["result"] == {
+        "status": "regenerated", "snapshot_id": sid,
+    }  # fmt: skip
+    job = client.post(f"/api/snapshots/{sid}/regenerate", headers=AUTH)
+    assert job.status_code == 202 and job.json()["kind"] == "regenerate"
+    assert wait(client, job.json()["id"])["result"] == {"status": "regenerated", "snapshot_id": sid}
+    every = client.post("/api/snapshots/regenerate", headers=AUTH)
+    assert wait(client, every.json()["id"])["result"] == {"regenerated": 1, "failed": []}
+
+    saves = client.get("/api/saves", headers=AUTH).json()
+    assert next(s for s in saves if s["folder"] == "Player__Synthetic")["snapshot_id"] == sid
+    r = client.delete(f"/api/snapshots/{sid}", headers=AUTH)
+    assert r.json() == {"snapshot_id": sid, "trashed": True} and trashed == [sid]
+    assert client.get("/api/snapshots", headers=AUTH).json() == []
+    saves = client.get("/api/saves", headers=AUTH).json()
+    assert next(s for s in saves if s["folder"] == "Player__Synthetic")["snapshot_id"] is None
+    assert client.delete(f"/api/snapshots/{sid}", headers=AUTH).status_code == 404
+    r = client.post(f"/api/snapshots/{sid}/regenerate", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "snapshot_not_found"
+
+
+def test_regenerate_without_copy_and_unwritable_delete(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bg3chronicles.snapshots import store as store_module
+
+    root = tmp_path / "c"
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(root)})
+    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
+    for lsv in (root / "snapshots" / sid / "save").glob("*.lsv"):
+        lsv.unlink()
+    r = client.post(f"/api/snapshots/{sid}/regenerate", headers=AUTH)
+    assert r.status_code == 422
+    assert r.json()["error"] == {"code": "snapshot_copy_missing", "params": {"id": sid}}
+
+    def refuse(path: str | Path) -> None:
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(store_module.send2trash, "send2trash", refuse)
+    monkeypatch.setattr(store_module.shutil, "rmtree", refuse)
+    r = client.delete(f"/api/snapshots/{sid}", headers=AUTH)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "folder_not_writable"

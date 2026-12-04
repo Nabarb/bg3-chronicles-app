@@ -12,6 +12,7 @@ dependencies = [
     "jinja2>=3.1",
     "lz4>=4.4.5",
     "pywebview>=6.2.1",
+    "send2trash>=1.8",
     "uvicorn>=0.32",
     "zstandard>=0.25.0",
 ]
@@ -63,7 +64,7 @@ mypy_path = "src"
 cache_dir = ".mypy_cache"
 
 [[tool.mypy.overrides]]
-module = ["lz4", "lz4.*", "webview", "webview.*"]
+module = ["lz4", "lz4.*", "send2trash", "send2trash.*", "webview", "webview.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

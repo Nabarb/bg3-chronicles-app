@@ -398,7 +398,8 @@ export interface paths {
         /**
          * Import Save
          * @description Copy a save into the campaign and extract it; the job's result is
-         *     ``{"status": "imported" | "duplicate", "snapshot_id": ...}``.
+         *     ``{"status": "imported" | "duplicate" | "regenerated", "snapshot_id": ...}`` (with
+         *     ``regenerate``, a save already in the campaign regenerates its snapshot).
          */
         post: operations["import_save_api_snapshots_import_post"];
         delete?: never;
@@ -429,6 +430,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/snapshots/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate All
+         * @description Regenerate every snapshot with the current parser and lookup tables; the job's result is
+         *     ``{"regenerated": n, "failed": [{"snapshot_id", "code"}]}``.
+         */
+        post: operations["regenerate_all_api_snapshots_regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/snapshots/{snapshot_id}": {
         parameters: {
             query?: never;
@@ -440,7 +462,12 @@ export interface paths {
         get: operations["snapshot_meta_api_snapshots__snapshot_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Snapshot
+         * @description Delete a snapshot (to the recycle bin when possible). The original save is untouched and
+         *     can be imported again.
+         */
+        delete: operations["delete_snapshot_api_snapshots__snapshot_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -461,6 +488,28 @@ export interface paths {
         get: operations["snapshot_files_api_snapshots__snapshot_id__files_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/snapshots/{snapshot_id}/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate
+         * @description Extract the snapshot again from its copy of the save; the job's result is
+         *     ``{"status": "regenerated", "snapshot_id": ...}``. 422 ``snapshot_copy_missing`` when the
+         *     copy is gone.
+         */
+        post: operations["regenerate_api_snapshots__snapshot_id__regenerate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -749,6 +798,12 @@ export interface components {
         /** ImportRequest */
         ImportRequest: {
             /**
+             * Regenerate
+             * @description If the save is already a snapshot (same hash), regenerate that snapshot
+             * @default false
+             */
+            regenerate: boolean;
+            /**
              * Save
              * @description Save folder name, as listed by /api/saves
              */
@@ -887,6 +942,16 @@ export interface components {
              * @description None: follow Windows
              */
             ui_language: ("en" | "it") | null;
+        };
+        /** SnapshotDeleted */
+        SnapshotDeleted: {
+            /** Snapshot Id */
+            snapshot_id: string;
+            /**
+             * Trashed
+             * @description Moved to the recycle bin (false: deleted for good)
+             */
+            trashed: boolean;
         };
         /** SnapshotEntry */
         SnapshotEntry: {
@@ -1872,6 +1937,44 @@ export interface operations {
             };
         };
     };
+    regenerate_all_api_snapshots_regenerate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     snapshot_meta_api_snapshots__snapshot_id__get: {
         parameters: {
             query?: never;
@@ -1914,6 +2017,46 @@ export interface operations {
             };
         };
     };
+    delete_snapshot_api_snapshots__snapshot_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotDeleted"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     snapshot_files_api_snapshots__snapshot_id__files_get: {
         parameters: {
             query?: never;
@@ -1932,6 +2075,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotFiles"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    regenerate_api_snapshots__snapshot_id__regenerate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
                 };
             };
             /** @description Unauthorized */

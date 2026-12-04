@@ -3,7 +3,9 @@
   // campaign already holds, one-click import with a session label. Grid or compact list (M1-24),
   // the choice kept in localStorage. Zips dropped on the window
   // are handled by App (see imports.svelte.ts) and show up in the list of imports here.
+  // A save already imported can be imported again: that regenerates its snapshot (M1-27).
   import { api, call, type Schemas } from '../lib/api/client'
+  import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
   import JobCard from '../lib/components/JobCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import Thumbnail from '../lib/components/Thumbnail.svelte'
@@ -51,6 +53,13 @@
   function running(folder: string): boolean {
     const job = jobs.get(imports.jobFor(folder))
     return !!job && !TERMINAL.has(job.state)
+  }
+
+  let reimporting = $state<Schemas['SaveItem'] | null>(null)
+  let asking = $state(false)
+  function askReimport(save: Schemas['SaveItem']): void {
+    reimporting = save
+    asking = true
   }
 
   // first load, then again after every import (from here or from a dropped zip)
@@ -137,18 +146,30 @@
         {#if job && !TERMINAL.has(job.state)}
           <JobCard {job} />
         {:else}
-          <button
-            class:primary={!s.snapshot_id}
-            disabled={!campaign || !!s.snapshot_id || !!s.error || running(s.folder)}
-            onclick={() => importSave(s.folder)}
-          >
-            {s.snapshot_id ? t('saves_imported') : t('saves_import')}
-          </button>
+          {#if s.snapshot_id}
+            <button disabled={!campaign || running(s.folder)} onclick={() => askReimport(s)}>
+              {t('saves_reimport')}
+            </button>
+          {:else}
+            <button class="primary" disabled={!campaign || !!s.error || running(s.folder)} onclick={() => importSave(s.folder)}>
+              {t('saves_import')}
+            </button>
+          {/if}
         {/if}
       </article>
     {/each}
   </div>
 {/if}
+
+<ConfirmDialog
+  bind:open={asking}
+  title={t('saves_reimport_title', { name: reimporting?.name ?? '' })}
+  confirmLabel={t('snapshot_regenerate')}
+  onconfirm={() => reimporting && importSave(reimporting.folder, true)}
+>
+  <p>{t('saves_reimport_body', { snapshot: reimporting?.snapshot_id ?? '' })}</p>
+  <p class="muted">{t('saves_reimport_new')}</p>
+</ConfirmDialog>
 
 <style>
   .tools {
