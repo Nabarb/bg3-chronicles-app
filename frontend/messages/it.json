@@ -95,5 +95,6 @@
   "error_save_not_found": "Salvataggio {save} non trovato.",
   "error_thumbnail_not_found": "Questo salvataggio non ha una miniatura.",
   "error_no_campaign": "Prima apri una campagna.",
-  "error_snapshot_not_found": "Snapshot {id} non trovato."
+  "error_snapshot_not_found": "Snapshot {id} non trovato.",
+  "error_snapshot_not_extracted": "Lo snapshot {id} non ha lo stato estratto: importa di nuovo il salvataggio."
 }

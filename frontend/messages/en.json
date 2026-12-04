@@ -95,5 +95,6 @@
   "error_save_not_found": "Save {save} not found.",
   "error_thumbnail_not_found": "This save has no thumbnail.",
   "error_no_campaign": "Open a campaign first.",
-  "error_snapshot_not_found": "Snapshot {id} not found."
+  "error_snapshot_not_found": "Snapshot {id} not found.",
+  "error_snapshot_not_extracted": "Snapshot {id} has no extracted state: import the save again."
 }
