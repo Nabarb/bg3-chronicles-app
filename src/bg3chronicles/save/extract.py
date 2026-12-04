@@ -57,13 +57,15 @@ _STORY_NAME = re.compile(
 class Extraction:
     """Everything extracted from one save.
 
-    ``state`` is safe to archive. ``state_text`` (quest step texts) and ``dialogs_text`` (dialog
-    lines) contain game text: they stay local and are never exported by default.
+    ``state`` is safe to archive. ``state_text`` (quest step texts), ``item_names`` (item id ->
+    name) and ``dialogs_text`` (dialog lines) contain game text: they stay local and are never
+    exported by default.
     """
 
     state: dict[str, Any]
     state_text: dict[str, Any] | None = None
     dialogs_text: list[dict[str, Any]] | None = None
+    item_names: dict[str, str] | None = None
 
 
 def load_lookup(directory: str | os.PathLike[str] | None) -> dict[str, Any]:
@@ -156,12 +158,16 @@ def extract_state(
         st["ecs"] = {"error": repr(ex)}
 
     state_text = None
+    item_names: dict[str, str] | None = None
     if lk:
         # short labels only; long game text goes to state_text
         sn = lk.get("stats_names", {})
+        # legacy shape: each owner's names sorted on their own, so not aligned with the ids;
+        # item_names (in state_text.json) is the id -> name map readers must use
         st["inventory_names"] = {
             k: sorted(sn.get(x, x) for x in v) for k, v in st["inventory"].items()
         }
+        item_names = {x: sn.get(x, x) for v in st["inventory"].values() for x in sorted(v)}
         titles, text = {}, {}
         for qid, q in st["quests"].items():
             lq = lk.get("quests", {}).get(qid, {})
@@ -172,7 +178,9 @@ def extract_state(
             }
         st["quest_titles"] = titles
         state_text = text
-    return Extraction(state=st, state_text=state_text, dialogs_text=dtext or None)
+    return Extraction(
+        state=st, state_text=state_text, dialogs_text=dtext or None, item_names=item_names
+    )
 
 
 def _party(si: dict[str, Any]) -> list[dict[str, Any]]:
@@ -325,7 +333,11 @@ def write_outputs(ex: Extraction, outdir: str | os.PathLike[str]) -> dict[str, P
     if ex.state_text is not None:
         written["state_text"] = out / "state_text.json"
         _dump(
-            {"schema_version": STATE_TEXT_SCHEMA_VERSION, "quests": ex.state_text},
+            {
+                "schema_version": STATE_TEXT_SCHEMA_VERSION,
+                "quests": ex.state_text,
+                "items": dict(sorted((ex.item_names or {}).items())),
+            },
             written["state_text"],
         )
     _dump(ex.state, written["state"])

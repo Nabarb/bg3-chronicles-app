@@ -148,18 +148,28 @@ def test_approval(base: State) -> None:
 def test_inventory(base: State) -> None:
     def change(s: State) -> None:
         s["inventory"]["Barbarian"] = ["WPN_Greataxe", "POT_Heal", "POT_Heal"]
+        # legacy inventory_names: sorted on their own, NOT aligned with the ids
         s["inventory_names"]["Barbarian"] = ["Ascia bipenne", "Pozione", "Pozione"]
         s["inventory"]["Rogue"] = ["OBJ_Key"]
         s["inventory_names"]["Rogue"] = ["Chiave"]
 
-    _, _, d = pair(base, change)
+    _, after, d = pair(base, change)
     added = [(e["owner"], e["item"], e["name"], e["count"]) for e in d["inventory"]["added"]]
-    assert added == [("Barbarian", "POT_Heal", "Pozione", 2), ("Rogue", "OBJ_Key", "Chiave", 1)]
+    # without state_text there are no names: never guessed from inventory_names positions
+    assert added == [("Barbarian", "POT_Heal", None, 2), ("Rogue", "OBJ_Key", None, 1)]
     removed = d["inventory"]["removed"]
-    assert [(e["item"], e["name"], e["in"]) for e in removed] == [
-        ("ARM_Hide", "ARM_Hide", "before")
-    ]
+    assert [(e["item"], e["name"], e["in"]) for e in removed] == [("ARM_Hide", None, "before")]
     assert d["summary"]["items_added"] == 3
+
+    before_text = {"items": {"ARM_Hide": "Armatura di pelle"}}
+    after_text = {"items": {"POT_Heal": "Pozione di guarigione", "OBJ_Key": "Chiave"}}
+    d = semantic_diff(base, after, after_text, before_text)
+    names = {e["item"]: e["name"] for e in d["inventory"]["added"] + d["inventory"]["removed"]}
+    assert names == {
+        "POT_Heal": "Pozione di guarigione",
+        "OBJ_Key": "Chiave",
+        "ARM_Hide": "Armatura di pelle",
+    }
 
 
 def test_deaths_calendar_supplies(base: State) -> None:

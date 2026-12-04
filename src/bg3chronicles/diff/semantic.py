@@ -15,7 +15,6 @@ is missing. ``legacy_view`` projects the diff onto the legacy ``diff.json``, whi
 from __future__ import annotations
 
 import collections
-from collections.abc import Iterable
 from typing import Any
 
 from bg3chronicles.schemas import LEGACY_DIFF_SCHEMA_VERSION, SEMANTIC_DIFF_SCHEMA_VERSION
@@ -169,35 +168,24 @@ def approval(a: State, b: State) -> list[dict[str, Any]]:
 # ----------------------------------------------------------------------------- inventory
 
 
-def _counted(ids: Iterable[str], names: list[str] | None) -> dict[str, tuple[int, str | None]]:
-    """id -> (count, display name) for one owner's item list."""
-    out: dict[str, tuple[int, str | None]] = {}
-    for idx, item in enumerate(ids):
-        name = names[idx] if names and idx < len(names) else None
-        n, known = out.get(item, (0, None))
-        out[item] = (n + 1, known or name)
-    return out
-
-
-def inventory(a: State, b: State) -> dict[str, Any]:
+def inventory(a: State, b: State, names: dict[str, str] | None = None) -> dict[str, Any]:
+    """Items gained and lost per owner. ``names`` is the item id -> name map of
+    ``state_text.json``; ``inventory_names`` cannot be used, its names are sorted apart from the
+    ids. Without a name the id is shown (``name`` is None)."""
+    names = names or {}
     ia, ib = a.get("inventory") or {}, b.get("inventory") or {}
-    na, nb = a.get("inventory_names") or {}, b.get("inventory_names") or {}
     added, removed = [], []
     for owner in sorted(set(ia) | set(ib)):
         ca, cb = collections.Counter(ia.get(owner, [])), collections.Counter(ib.get(owner, []))
-        names_b, names_a = (
-            _counted(ib.get(owner, []), nb.get(owner)),
-            _counted(ia.get(owner, []), na.get(owner)),
-        )
         for item, n in sorted((cb - ca).items()):
             path = pointer("inventory", owner, ib[owner].index(item))
             added.append(
-                _entry("after", path, owner=owner, item=item, name=names_b[item][1], count=n)
+                _entry("after", path, owner=owner, item=item, name=names.get(item), count=n)
             )
         for item, n in sorted((ca - cb).items()):
             path = pointer("inventory", owner, ia[owner].index(item))
             removed.append(
-                _entry("before", path, owner=owner, item=item, name=names_a[item][1], count=n)
+                _entry("before", path, owner=owner, item=item, name=names.get(item), count=n)
             )
     return {"added": added, "removed": removed}
 
@@ -267,11 +255,18 @@ def dialogs(a: State, b: State) -> list[dict[str, Any]]:
 # ----------------------------------------------------------------------------- whole
 
 
-def semantic_diff(before: State, after: State, after_text: State | None = None) -> dict[str, Any]:
+def semantic_diff(
+    before: State,
+    after: State,
+    after_text: State | None = None,
+    before_text: State | None = None,
+) -> dict[str, Any]:
     """The semantic diff from ``before`` to ``after`` (two ``state.json``, any order in time).
 
-    ``after_text`` (``state_text.json`` of ``after``) adds the local text of new quest steps.
+    ``after_text`` and ``before_text`` (their ``state_text.json``, current schema) add local
+    text: the steps of new quests and the names of items gained and lost.
     """
+    names = {**((before_text or {}).get("items") or {}), **((after_text or {}).get("items") or {})}
     q = quests(before, after, after_text)
     out: dict[str, Any] = {
         "schema_version": SEMANTIC_DIFF_SCHEMA_VERSION,
@@ -281,7 +276,7 @@ def semantic_diff(before: State, after: State, after_text: State | None = None) 
         "flags": flags(before, after),
         "party": party(before, after),
         "approval": approval(before, after),
-        "inventory": inventory(before, after),
+        "inventory": inventory(before, after, names),
         "deaths": deaths(before, after),
         "calendar": calendar(before, after),
         "camp_supplies": camp_supplies(before, after),

@@ -9,7 +9,7 @@ and a test.
 | File | Content | Shape |
 |---|---|---|
 | `state.json` | party, quests, flags, inventories, dialog log with rolls, `ecs` block (sheets, approval, deaths, calendar, supplies); with lookup tables also `inventory_names`, `quest_titles` | object, `schema_version` first, then the legacy keys in the legacy order |
-| `state_text.json` | quest titles and step texts (game text, local only) | `{"schema_version": 1, "quests": {<quest id>: {...}}}` |
+| `state_text.json` | quest titles and step texts, item names (game text, local only) | `{"schema_version": 2, "quests": {<quest id>: {...}}, "items": {<item id>: <name>}}` |
 | `dialogs_text.json` | last dialogs with every line and who chose it (game text, local only) | `{"schema_version": 1, "dialogs": [...]}` |
 
 Formatting: UTF-8, `indent=1`, `ensure_ascii=False`, LF, no trailing newline (as the legacy tool).
@@ -17,6 +17,18 @@ The two text files were a bare object and a bare list in the legacy tool: the en
 only structural change (ADR-011).
 
 `legacy_diff()` reproduces the legacy `diff.json` (`--prev`), plus `schema_version`.
+
+`inventory_names` in `state.json` keeps the legacy shape: each owner's names are sorted on their
+own, so they are **not** aligned with `inventory`. Use `items` of `state_text.json` to name an
+item id.
+
+### Migrations (`bg3chronicles.migrations`)
+
+Readers upgrade a file right after loading it; files on disk are never rewritten.
+
+| File | From | To | Change |
+| --- | --- | --- | --- |
+| `state_text.json` | 1 | 2 | adds `items` (id -> name); empty for version 1, whose names cannot be recovered: import the save again to get them |
 
 ## Lookup tables (`bg3chronicles.lookup`)
 
@@ -66,6 +78,7 @@ is not imported again (`ImportResult.status == "duplicate"`).
 
 `bg3chronicles.diff.semantic_diff(before, after, after_text=None)` compares any two `state.json`
 (`GET /api/diff?before=<id>&after=<id>` for two snapshots). `schema_version` is 1.
+`before_text` and `after_text` (their `state_text.json`) give quest step texts and item names.
 
 | Section | Content |
 | --- | --- |
@@ -73,7 +86,7 @@ is not imported again (`ImportResult.status == "duplicate"`).
 | `flags` | `added`, `removed`; `resolved` is false when the flag is still a GUID |
 | `party` | `changed` (per member, matched by template GUID: `level`, `xp`, `hp`, `classes` as `{before, after}`), `joined`, `left`; from `ecs.party`, else `party` |
 | `approval` | one entry per companion and target whose value changed: `before`, `after`, `delta` |
-| `inventory` | `added`, `removed` per owner with item id, resolved `name` and `count` |
+| `inventory` | `added`, `removed` per owner with item id, `name` (from `items` of `state_text.json`, null without it) and `count` |
 | `deaths` | new `ecs.dead_globals` |
 | `calendar` | `days_passed` and `game_day` as `{before, after, delta}` |
 | `camp_supplies` | `{before, after, delta}` |
