@@ -1,18 +1,31 @@
 <script lang="ts">
   import ErrorBanner from './lib/components/ErrorBanner.svelte'
+  import { loadStatus } from './lib/config.svelte'
   import { t } from './lib/i18n.svelte'
-  import { href, router, type Route } from './lib/router.svelte'
+  import { go, href, router, type Route } from './lib/router.svelte'
   import Campaign from './routes/Campaign.svelte'
   import Compare from './routes/Compare.svelte'
   import Saves from './routes/Saves.svelte'
   import Settings from './routes/Settings.svelte'
+  import Setup from './routes/Setup.svelte'
   import Snapshots from './routes/Snapshots.svelte'
 
   const main: Route[] = ['campaign', 'saves', 'snapshots', 'compare']
-  const views = { campaign: Campaign, saves: Saves, snapshots: Snapshots, compare: Compare, settings: Settings }
+  const views = { campaign: Campaign, saves: Saves, snapshots: Snapshots, compare: Compare, settings: Settings, setup: Setup }
   const View = $derived(views[router.route])
+
+  // The first start (no configuration yet), or one left halfway, goes to the wizard.
+  loadStatus().then((status) => {
+    if (status && !status.setup_done) go('setup')
+  })
 </script>
 
+{#if router.route === 'setup'}
+  <main class="alone">
+    <ErrorBanner />
+    <View />
+  </main>
+{:else}
 <div class="shell">
   <nav aria-label={t('nav_label')}>
     <div class="brand">
@@ -36,6 +49,7 @@
     <View />
   </main>
 </div>
+{/if}
 
 <style>
   .shell {
@@ -98,5 +112,9 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
+  }
+  main.alone {
+    min-height: 100vh;
+    padding: 48px 40px;
   }
 </style>

@@ -84,3 +84,21 @@ is not imported again (`ImportResult.status == "duplicate"`).
 Every entry has `path`, a JSON Pointer into the state it comes from, and `in` (`after`, or
 `before` for what disappeared). `legacy_view(diff, after)` rebuilds the legacy `diff.json`
 (`bg3save.py --prev`) and must equal it: on the Session 03 -> 04 saves it does, key by key.
+
+## Global configuration (M1-14)
+
+`%APPDATA%\BG3Chronicles\config.toml` (`BG3C_CONFIG` overrides the path), read by
+`bg3chronicles.config.load` and replaced atomically by `save`. `schema_version` is 1. A missing or
+unreadable file gives the defaults, so the first-run wizard starts; unknown keys are ignored.
+
+| Key | Meaning |
+| --- | --- |
+| `ui_language` | `en` or `it`; absent: follow Windows |
+| `game_path` | game folder chosen by hand; absent: Steam, then GOG |
+| `game_language` | name of a `Localization/<name>.pak` for the game texts; absent: `English` |
+| `campaign` | campaign folder opened last, reopened at start |
+| `recent_campaigns` | up to 8 folders, newest first |
+| `setup_done` | the wizard reached its end |
+
+The API exposes it through `GET /api/setup/status`, `PUT /api/setup/config` (only the fields
+sent change, `null` resets one) and `POST /api/setup/complete`.

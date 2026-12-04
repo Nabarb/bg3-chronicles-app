@@ -9,7 +9,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from bg3chronicles import config as config_mod
 from bg3chronicles import gamepaths
+from bg3chronicles.config import Config
 from bg3chronicles.gamepaths import GameInstall
 from bg3chronicles.jobs import Job
 from bg3chronicles.lookup import default_root
@@ -54,8 +56,8 @@ class JobRegistry:
         return out
 
 
-def _find_game() -> GameInstall | None:
-    return gamepaths.find_game()
+def _locate_game(manual: str | None) -> GameInstall | None:
+    return gamepaths.find_game(manual)
 
 
 def _savegames() -> Path | None:
@@ -65,15 +67,30 @@ def _savegames() -> Path | None:
 @dataclass
 class AppContext:
     """``token`` guards every ``/api`` route. The finders are called on each request, so a game
-    installed or a folder created while the app runs is picked up."""
+    installed or a folder created while the app runs is picked up. ``config`` holds the choices
+    of the wizard and of Settings; with ``config_path`` set they are saved there."""
 
     token: str
-    find_game: Callable[[], GameInstall | None] = _find_game
+    locate_game: Callable[[str | None], GameInstall | None] = _locate_game
     savegames: Callable[[], Path | None] = _savegames
     lookup_root: Path = field(default_factory=default_root)
-    language: str = "English"
+    config: Config = field(default_factory=Config)
+    config_path: Path | None = None
     jobs: JobRegistry = field(default_factory=JobRegistry)
     campaign: SnapshotStore | None = None
     web_dir: Path | None = None
     dev: bool = False
     on_page_ready: Callable[[dict[str, Any]], None] | None = None
+
+    def find_game(self) -> GameInstall | None:
+        """The folder chosen in the wizard if it is still a game folder, else Steam or GOG."""
+        return self.locate_game(self.config.game_path)
+
+    @property
+    def language(self) -> str:
+        """Language of the game texts (a ``Localization/<name>.pak``)."""
+        return self.config.game_language or "English"
+
+    def save_config(self) -> None:
+        if self.config_path is not None:
+            config_mod.save(self.config, self.config_path)

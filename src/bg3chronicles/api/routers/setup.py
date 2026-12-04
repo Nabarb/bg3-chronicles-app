@@ -1,6 +1,5 @@
-"""Setup: what was found on this PC (game, saves, lookup cache) and the lookup build job.
-
-The first-run wizard (M1-14) and the persistent configuration build on these endpoints.
+"""Setup: what was found on this PC (game, saves, lookup cache), the global configuration and
+the lookup build job. The first-run wizard (M1-14) and Settings use these endpoints.
 """
 
 from __future__ import annotations
@@ -12,7 +11,9 @@ from fastapi import APIRouter
 
 from bg3chronicles.api.deps import Ctx
 from bg3chronicles.api.errors import ApiError
-from bg3chronicles.api.models import JobView, LookupRequest, SetupStatus
+from bg3chronicles.api.models import ConfigUpdate, JobView, LookupRequest, SetupStatus
+from bg3chronicles.gamepaths import is_game_dir
+from bg3chronicles.i18n import system_language
 from bg3chronicles.lookup import build_job, cache_status, languages
 
 router = APIRouter(prefix="/setup", tags=["setup"])
@@ -21,11 +22,21 @@ router = APIRouter(prefix="/setup", tags=["setup"])
 @router.get("/status", response_model=SetupStatus)
 def status(ctx: Ctx) -> dict[str, Any]:
     game = ctx.find_game()
+    detected = ctx.locate_game(None)
     saves = ctx.savegames()
+    cfg = ctx.config
     out: dict[str, Any] = {
         "game": None,
+        "detected_game": str(detected.root) if detected else None,
         "savegames_dir": str(saves) if saves else None,
         "lookup": None,
+        "setup_done": cfg.setup_done,
+        "ui_language": cfg.ui_language,
+        "system_language": system_language(),
+        "game_path": cfg.game_path,
+        "game_language": ctx.language,
+        "campaign": cfg.campaign,
+        "recent_campaigns": cfg.recent_campaigns,
     }
     if game is not None:
         out["game"] = {
@@ -41,6 +52,34 @@ def status(ctx: Ctx) -> dict[str, Any]:
                 "status": cache_status(ctx.lookup_root, game.version, ctx.language),
             }
     return out
+
+
+@router.put("/config", response_model=SetupStatus)
+def update_config(req: ConfigUpdate, ctx: Ctx) -> dict[str, Any]:
+    """Change the global configuration and save it; only the fields sent are touched."""
+    cfg = ctx.config
+    sent = req.model_fields_set
+    if "game_path" in sent:
+        if req.game_path and not is_game_dir(Path(req.game_path)):
+            raise ApiError(422, "not_a_game_folder", path=req.game_path)
+        cfg.game_path = req.game_path or None
+    if "game_language" in sent:
+        game = ctx.find_game()
+        if req.game_language and (game is None or req.game_language not in languages(game)):
+            raise ApiError(422, "language_not_available", language=req.game_language)
+        cfg.game_language = req.game_language or None
+    if "ui_language" in sent:
+        cfg.ui_language = req.ui_language
+    ctx.save_config()
+    return status(ctx)
+
+
+@router.post("/complete", response_model=SetupStatus)
+def complete(ctx: Ctx) -> dict[str, Any]:
+    """End the wizard: next start goes straight to the app."""
+    ctx.config.setup_done = True
+    ctx.save_config()
+    return status(ctx)
 
 
 @router.post("/lookup", response_model=JobView, status_code=202)

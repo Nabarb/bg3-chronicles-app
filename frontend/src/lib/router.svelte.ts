@@ -1,5 +1,5 @@
 // Hash routing: `#/saves`, `#/settings`... (the app is a single page served by the local API).
-export const routes = ['campaign', 'saves', 'snapshots', 'compare', 'settings'] as const
+export const routes = ['campaign', 'saves', 'snapshots', 'compare', 'settings', 'setup'] as const
 export type Route = (typeof routes)[number]
 
 function parse(): Route {
@@ -20,4 +20,8 @@ export const router = {
 
 export function href(route: Route): string {
   return `#/${route}`
+}
+
+export function go(route: Route): void {
+  location.hash = href(route)
 }

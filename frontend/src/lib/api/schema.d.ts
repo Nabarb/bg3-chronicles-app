@@ -240,6 +240,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete
+         * @description End the wizard: next start goes straight to the app.
+         */
+        post: operations["complete_api_setup_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Config
+         * @description Change the global configuration and save it; only the fields sent are touched.
+         */
+        put: operations["update_config_api_setup_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/lookup": {
         parameters: {
             query?: never;
@@ -354,6 +394,18 @@ export interface components {
             campaign_id?: string | null;
             /** Root */
             root: string;
+        };
+        /**
+         * ConfigUpdate
+         * @description Only the fields sent change; ``null`` resets one to its default.
+         */
+        ConfigUpdate: {
+            /** Game Language */
+            game_language?: string | null;
+            /** Game Path */
+            game_path?: string | null;
+            /** Ui Language */
+            ui_language?: ("en" | "it") | null;
         };
         /** DemoRequest */
         DemoRequest: {
@@ -516,10 +568,38 @@ export interface components {
         };
         /** SetupStatus */
         SetupStatus: {
+            /** Campaign */
+            campaign: string | null;
+            /**
+             * Detected Game
+             * @description Game folder found by Steam or GOG
+             */
+            detected_game: string | null;
             game: components["schemas"]["GameInfo"] | null;
+            /** Game Language */
+            game_language: string;
+            /**
+             * Game Path
+             * @description Game folder chosen by hand, if any
+             */
+            game_path: string | null;
             lookup: components["schemas"]["LookupInfo"] | null;
+            /** Recent Campaigns */
+            recent_campaigns: string[];
             /** Savegames Dir */
             savegames_dir: string | null;
+            /** Setup Done */
+            setup_done: boolean;
+            /**
+             * System Language
+             * @enum {string}
+             */
+            system_language: "en" | "it";
+            /**
+             * Ui Language
+             * @description None: follow Windows
+             */
+            ui_language: ("en" | "it") | null;
         };
         /** SnapshotEntry */
         SnapshotEntry: {
@@ -1044,6 +1124,86 @@ export interface operations {
                 };
                 content: {
                     "image/webp": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    complete_api_setup_complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_config_api_setup_config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStatus"];
                 };
             };
             /** @description Unauthorized */

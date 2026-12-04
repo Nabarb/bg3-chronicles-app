@@ -11,10 +11,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from bg3chronicles import config
 from bg3chronicles.api import AppContext, JobRegistry, create_app
 from bg3chronicles.api.routers import jobs as jobs_router
 from bg3chronicles.gamepaths import GameInstall
 from bg3chronicles.jobs import Job
+from bg3chronicles.snapshots import SnapshotStore
 from tests.synth.gamedata import write_game
 from tests.synth.save import build_save
 
@@ -46,7 +48,7 @@ def game(tmp_path_factory: pytest.TempPathFactory) -> GameInstall:
 def make(tmp_path: Path, **kw: Any) -> tuple[TestClient, AppContext]:
     defaults: dict[str, Any] = {
         "token": TOKEN,
-        "find_game": lambda: None,
+        "locate_game": lambda _m: None,
         "savegames": lambda: None,
         "lookup_root": tmp_path / "lookup",
     }
@@ -56,7 +58,7 @@ def make(tmp_path: Path, **kw: Any) -> tuple[TestClient, AppContext]:
 
 @pytest.fixture
 def client(tmp_path: Path, savegames: Path, game: GameInstall) -> Iterator[TestClient]:
-    c, _ = make(tmp_path, savegames=lambda: savegames, find_game=lambda: game)
+    c, _ = make(tmp_path, savegames=lambda: savegames, locate_game=lambda _m: game)
     with c:
         yield c
 
@@ -171,9 +173,12 @@ def test_registry_drops_old_finished_jobs() -> None:
 
 def test_setup_status_without_game(tmp_path: Path) -> None:
     c, _ = make(tmp_path)
-    assert c.get("/api/setup/status", headers=AUTH).json() == {
-        "game": None, "savegames_dir": None, "lookup": None,
-    }  # fmt: skip
+    s = c.get("/api/setup/status", headers=AUTH).json()
+    assert {k: s[k] for k in ("game", "detected_game", "savegames_dir", "lookup")} == dict.fromkeys(
+        ("game", "detected_game", "savegames_dir", "lookup")
+    )
+    assert s["setup_done"] is False and s["ui_language"] is None and s["game_language"] == "English"
+    assert s["system_language"] in ("en", "it") and s["recent_campaigns"] == []
     r = c.post("/api/setup/lookup", headers=AUTH)
     assert r.status_code == 409 and r.json()["error"]["code"] == "game_not_found"
 
@@ -194,7 +199,7 @@ def test_setup_status_and_lookup_build(client: TestClient, savegames: Path) -> N
 
 def test_setup_status_game_without_version(tmp_path: Path, game: GameInstall) -> None:
     unversioned = GameInstall(game.root, "gog", game.exe, None)
-    c, _ = make(tmp_path, find_game=lambda: unversioned)
+    c, _ = make(tmp_path, locate_game=lambda _m: unversioned)
     s = c.get("/api/setup/status", headers=AUTH).json()
     assert s["game"]["version"] is None and s["lookup"] is None
 
@@ -358,3 +363,78 @@ def _variant(lsv: Path, tmp_path: Path) -> Path:
     out = tmp_path / "Variant.lsv"
     out.write_bytes(lsv.read_bytes() + b"\0\0")
     return out
+
+
+# ----------------------------------------------------------------------------- configuration
+
+
+def test_config_update_and_complete(tmp_path: Path, game: GameInstall) -> None:
+    path = tmp_path / "cfg" / "config.toml"
+    c, ctx = make(tmp_path, locate_game=lambda m: game, config_path=path)
+    r = c.put("/api/setup/config", headers=AUTH, json={"ui_language": "it"})
+    assert r.status_code == 200 and r.json()["ui_language"] == "it"
+    assert config.load(path).ui_language == "it"
+    # a folder that is not the game
+    r = c.put("/api/setup/config", headers=AUTH, json={"game_path": str(tmp_path)})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "not_a_game_folder"
+    r = c.put("/api/setup/config", headers=AUTH, json={"game_path": str(game.root)})
+    assert r.json()["game_path"] == str(game.root) and r.json()["ui_language"] == "it"
+    r = c.put("/api/setup/config", headers=AUTH, json={"game_language": "Klingon"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "language_not_available"
+    r = c.put("/api/setup/config", headers=AUTH, json={"game_language": "English"})
+    assert r.json()["game_language"] == "English" and ctx.config.game_language == "English"
+    # null resets to the default, absent leaves untouched
+    r = c.put("/api/setup/config", headers=AUTH, json={"ui_language": None, "game_path": ""})
+    assert r.json()["ui_language"] is None and r.json()["game_path"] is None
+    assert r.json()["game_language"] == "English"
+    assert c.post("/api/setup/complete", headers=AUTH).json()["setup_done"] is True
+    assert config.load(path).setup_done is True
+
+
+def test_game_language_needs_a_game(tmp_path: Path) -> None:
+    c, _ = make(tmp_path)
+    r = c.put("/api/setup/config", headers=AUTH, json={"game_language": "English"})
+    assert r.status_code == 422
+    assert c.put("/api/setup/config", headers=AUTH, json={"game_language": None}).status_code == 200
+
+
+def test_opened_campaign_is_remembered(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    c, _ = make(tmp_path, config_path=path)
+    for name in ("a", "b", "a"):
+        r = c.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / name)})
+        assert r.status_code == 200
+    cfg = config.load(path)
+    assert cfg.campaign == str(tmp_path / "a")
+    assert cfg.recent_campaigns == [str(tmp_path / "a"), str(tmp_path / "b")]
+    s = c.get("/api/setup/status", headers=AUTH).json()
+    assert s["campaign"] == str(tmp_path / "a") and len(s["recent_campaigns"]) == 2
+
+
+def test_gui_context_reopens_last_campaign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bg3chronicles.api import gui
+
+    assert gui.config_path({"BG3C_CONFIG": str(tmp_path / "x.toml")}) == tmp_path / "x.toml"
+    assert gui.config_path({"APPDATA": str(tmp_path)}).parent.name == "BG3Chronicles"
+    path = tmp_path / "config.toml"
+    SnapshotStore.open(tmp_path / "camp")
+    config.save(config.Config(campaign=str(tmp_path / "camp"), setup_done=True), path)
+    ctx = gui.make_context(TOKEN, path)
+    assert ctx.campaign is not None and ctx.campaign.root == tmp_path / "camp"
+    assert ctx.config.setup_done and ctx.config_path == path
+    # a campaign folder that disappeared or is broken is just not opened
+    config.save(config.Config(campaign=str(tmp_path / "gone")), path)
+    assert gui.make_context(TOKEN, path).campaign is None
+    config.save(config.Config(campaign=str(tmp_path / "camp")), path)
+
+    def locked(*_a: Any) -> SnapshotStore:
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(gui.SnapshotStore, "open", locked)
+    assert gui.make_context(TOKEN, path).campaign is None
+
+
+def test_window_api_without_window() -> None:
+    from bg3chronicles.api.gui import WindowApi
+
+    assert WindowApi().pick_folder("C:/") is None
