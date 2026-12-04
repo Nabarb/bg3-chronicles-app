@@ -1,0 +1,11 @@
+{
+  "cli_description": "Read-only snapshots and diffs of Baldur's Gate 3 saves.",
+  "cli_usage": "usage: ",
+  "cli_commands": "commands",
+  "cli_options": "options",
+  "cli_help": "show this help and exit",
+  "cli_gui": "open the app window (the default)",
+  "cli_gui_dev": "development mode: API on port {port}, page from the Vite server",
+  "cli_gui_selftest": "open the window, check page, job progress and token, write the report to {metavar} and quit",
+  "cli_report": "REPORT"
+}

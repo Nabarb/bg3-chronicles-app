@@ -34,22 +34,22 @@
   load()
 </script>
 
-<PageHeader eyebrow={t('nav.campaign')} title={campaign ? t('campaign.title_open') : t('campaign.title_none')} />
+<PageHeader eyebrow={t('nav_campaign')} title={campaign ? t('campaign_title_open') : t('campaign_title_none')} />
 
 {#if loaded}
   <section class="card">
     {#if campaign}
-      <div class="row"><span class="muted label">{t('campaign.folder')}</span><span>{campaign.root}</span></div>
-      <div class="row"><span class="muted label">{t('campaign.snapshots')}</span><span>{campaign.snapshots}</span></div>
+      <div class="row"><span class="muted label">{t('campaign_folder')}</span><span>{campaign.root}</span></div>
+      <div class="row"><span class="muted label">{t('campaign_snapshots')}</span><span>{campaign.snapshots}</span></div>
     {:else}
-      <p class="muted">{t('campaign.none')}</p>
+      <p class="muted">{t('campaign_none')}</p>
     {/if}
     <form onsubmit={open}>
       <label>
-        <span class="muted">{t('campaign.folder_prompt')}</span>
-        <input bind:value={folder} required placeholder={t('campaign.folder_placeholder')} />
+        <span class="muted">{t('campaign_folder_prompt')}</span>
+        <input bind:value={folder} required placeholder={t('campaign_folder_placeholder')} />
       </label>
-      <button class="primary" disabled={busy || !folder.trim()}>{t('campaign.open')}</button>
+      <button class="primary" disabled={busy || !folder.trim()}>{t('campaign_open')}</button>
     </form>
   </section>
 {/if}

@@ -1,0 +1,11 @@
+{
+  "cli_description": "Snapshot e confronti in sola lettura dei salvataggi di Baldur's Gate 3.",
+  "cli_usage": "uso: ",
+  "cli_commands": "comandi",
+  "cli_options": "opzioni",
+  "cli_help": "mostra questo aiuto ed esci",
+  "cli_gui": "apre la finestra dell'app (predefinito)",
+  "cli_gui_dev": "modalità sviluppo: API sulla porta {port}, pagina dal server Vite",
+  "cli_gui_selftest": "apre la finestra, verifica pagina, avanzamento dei job e token, scrive il report in {metavar} ed esce",
+  "cli_report": "REPORT"
+}

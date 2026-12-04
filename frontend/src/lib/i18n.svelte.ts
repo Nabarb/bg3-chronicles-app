@@ -1,21 +1,19 @@
-// Minimal catalogs (ADR-009): every visible string comes from messages/en.json and it.json.
-// M1-23 replaces this helper with Paraglide JS and adds the parity checks.
-import en from '../../messages/en.json'
-import it from '../../messages/it.json'
+// Interface language (ADR-009): messages compiled by Paraglide JS from messages/en.json and
+// it.json (English is the reference). The locale comes from the user's choice (localStorage),
+// else from the Windows language (navigator.languages in WebView2), else English.
+//
+// Switching language never reloads the page (a reload would drop jobs being followed): `t()`
+// passes the reactive locale to every message, so Svelte re-renders what depends on it.
+import { m } from './paraglide/messages.js'
+import { getLocale, locales, setLocale, type Locale } from './paraglide/runtime.js'
 
-export type Locale = 'en' | 'it'
-export type Key = keyof typeof en
+export { locales, type Locale }
+export type Key = keyof typeof m
 
-const catalogs: Record<Locale, Record<string, string>> = { en, it }
-const STORAGE = 'bg3c.locale'
+type Message = (inputs: Record<string, unknown>, options: { locale: Locale }) => string
+const messages = m as unknown as Record<string, Message>
 
-function initial(): Locale {
-  const saved = localStorage.getItem(STORAGE)
-  if (saved === 'en' || saved === 'it') return saved
-  return navigator.language.toLowerCase().startsWith('it') ? 'it' : 'en'
-}
-
-let current = $state<Locale>(initial())
+let current = $state<Locale>(getLocale())
 document.documentElement.lang = current
 
 export const i18n = {
@@ -23,22 +21,20 @@ export const i18n = {
     return current
   },
   set locale(value: Locale) {
+    setLocale(value, { reload: false })
     current = value
-    localStorage.setItem(STORAGE, value)
     document.documentElement.lang = value
   },
 }
 
-/** Translate `key`, replacing `{name}` with `params.name`. Unknown keys fall back to English,
- * then to the key itself (so a missing translation is visible, never blank). */
+/** The message `key` in the current language. Keys built at run time (error codes, job phases)
+ * that have no message come back as the key itself, so a gap is visible, never blank. */
 export function t(key: Key | (string & {}), params: Record<string, unknown> = {}): string {
-  const text = catalogs[current][key] ?? catalogs.en[key] ?? key
-  return text.replace(/\{(\w+)\}/g, (_, name: string) =>
-    name in params ? String(params[name]) : `{${name}}`,
-  )
+  const message = messages[key]
+  return message ? message(params, { locale: current }) : key
 }
 
-/** Whether a key exists (used to pick a generic message for unknown error codes). */
+/** Whether a message exists (used to pick a generic text for unknown error codes). */
 export function has(key: string): boolean {
-  return key in catalogs.en
+  return key in messages
 }

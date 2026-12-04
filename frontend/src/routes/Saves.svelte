@@ -23,17 +23,17 @@
   load()
 </script>
 
-<PageHeader eyebrow={t('nav.saves')} title={t('saves.title')}>
-  <button onclick={load}>{t('common.refresh')}</button>
+<PageHeader eyebrow={t('nav_saves')} title={t('saves_title')}>
+  <button onclick={load}>{t('common_refresh')}</button>
 </PageHeader>
 
 <section class="card">
   {#if saves === null}
-    <p class="muted">{t('common.loading')}</p>
+    <p class="muted">{t('common_loading')}</p>
   {:else if saves.length === 0}
-    <p class="muted">{t('saves.empty')}</p>
+    <p class="muted">{t('saves_empty')}</p>
   {:else}
-    <p class="muted">{t('saves.count', { count: saves.length })}</p>
+    <p class="muted">{t('saves_count', { count: saves.length })}</p>
     {#each saves as s (s.folder)}
       <div class="row">
         <Thumbnail save={s.folder} alt={s.name} />
@@ -41,9 +41,9 @@
           <div>{s.name}</div>
           <div class="muted small">{when(s.saved_at ?? s.modified)}{#if s.level} · {s.level}{/if}</div>
         </div>
-        {#if s.error}<span class="pill bad">{t(`save.error.${s.error}`)}</span>{/if}
-        {#if s.honour}<span class="pill">{t('saves.honour')}</span>{/if}
-        {#if s.party_level}<span class="muted">{t('saves.level', { level: s.party_level })}</span>{/if}
+        {#if s.error}<span class="pill bad">{t(`save_error_${s.error}`)}</span>{/if}
+        {#if s.honour}<span class="pill">{t('saves_honour')}</span>{/if}
+        {#if s.party_level}<span class="muted">{t('saves_level', { level: s.party_level })}</span>{/if}
       </div>
     {/each}
   {/if}

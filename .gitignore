@@ -54,6 +54,8 @@ Thumbs.db
 
 # Build output of the page (frontend/ -> the package) and of the spike
 src/bg3chronicles/web/
+# Paraglide compiler cache (generated messages are ignored by their own .gitignore)
+frontend/project.inlang/cache/
 spikes/*/web/
 
 # Exceptions, kept last so they win over the patterns above.

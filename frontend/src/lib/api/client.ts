@@ -15,7 +15,7 @@ export function authHeaders(): Record<string, string> {
   return { Authorization: `Bearer ${token}` }
 }
 
-/** An API failure as a code with parameters; the views translate it (`error.<code>`). */
+/** An API failure as a code with parameters; the views translate it (`error_<code>`). */
 export class ApiError extends Error {
   code: string
   params: Record<string, unknown>
