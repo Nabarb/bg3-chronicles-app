@@ -18,6 +18,14 @@
   const views = { campaign: Campaign, saves: Saves, snapshots: Snapshots, compare: Compare, settings: Settings, setup: Setup }
   const View = $derived(router.route === 'snapshots' && router.param ? Snapshot : views[router.route])
 
+  // only the main area scrolls (M1-25): a new page starts at its top
+  let scroller = $state<HTMLElement>()
+  $effect(() => {
+    void router.route
+    void router.param
+    scroller?.scrollTo(0, 0)
+  })
+
   // The first start (no configuration yet), or one left halfway, goes to the wizard.
   loadStatus().then((status) => {
     if (status && !status.setup_done) go('setup')
@@ -89,7 +97,7 @@
     <a class="nav" href={href('settings')} aria-current={router.route === 'settings' ? 'page' : undefined}>{t('nav_settings')}</a>
   </nav>
 
-  <main>
+  <main bind:this={scroller}>
     <ErrorBanner />
     <View />
   </main>
@@ -97,12 +105,15 @@
 {/if}
 
 <style>
+  /* M1-25: the window does not scroll; the sidebar stays put and only the main area scrolls */
   .shell {
-    min-height: 100vh;
+    height: 100vh;
     display: flex;
+    overflow: hidden;
   }
   nav {
     flex: 0 0 240px;
+    overflow-y: auto;
     padding: 28px 16px;
     display: flex;
     flex-direction: column;
@@ -153,6 +164,7 @@
   main {
     flex: 1;
     min-width: 0;
+    overflow-y: auto;
     padding: 32px 40px 48px;
     display: flex;
     flex-direction: column;
