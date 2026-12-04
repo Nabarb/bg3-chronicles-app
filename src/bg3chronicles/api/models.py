@@ -204,6 +204,15 @@ class SnapshotFiles(BaseModel):
 class ImportRequest(BaseModel):
     save: str = Field(min_length=1, description="Save folder name, as listed by /api/saves")
     session_label: str | None = None
+    regenerate: bool = Field(
+        default=False,
+        description="If the save is already a snapshot (same hash), regenerate that snapshot",
+    )
+
+
+class SnapshotDeleted(BaseModel):
+    snapshot_id: str
+    trashed: bool = Field(description="Moved to the recycle bin (false: deleted for good)")
 
 
 class ExportRequest(BaseModel):

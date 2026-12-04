@@ -11,6 +11,11 @@ Layout under the campaign folder::
 
 An import works in ``snapshots/.importing-*`` and renames the folder when complete, so a crash
 or a cancellation never leaves a half snapshot in the index. The original save is only read.
+
+A snapshot can be deleted (to the recycle bin when the system has one, M1-26) and regenerated:
+extracted again from its own copy of the save with the current parser and lookup tables, the
+copy and its hash unchanged (M1-27). A regeneration writes in ``snapshots/.regenerating-*`` and
+swaps the outputs in only when the extraction succeeded.
 """
 
 from __future__ import annotations
@@ -26,12 +31,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+import send2trash
+
 from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
 from bg3chronicles.save import extract_state, read_summary, read_thumbnail, write_outputs
 from bg3chronicles.schemas import SNAPSHOT_INDEX_SCHEMA_VERSION, SNAPSHOT_META_SCHEMA_VERSION
 
 META = "meta.json"
 INDEX = "index.json"
+OUTPUTS = ("state.json", "state_text.json", "dialogs_text.json", "characters.json")
+_WORK = (".importing-", ".regenerating-")  # work folders of interrupted operations
 _CHUNK = 1 << 20
 _INDEX_FIELDS = (
     "snapshot_id", "save_time", "session_label", "save_name", "game_version", "lsv_sha256",
@@ -44,8 +53,17 @@ class ImportResult:
     """``status`` is ``imported``, or ``duplicate`` when a snapshot with the same hash exists
     (then nothing was written and ``meta`` is the existing snapshot's)."""
 
-    status: Literal["imported", "duplicate"]
+    status: Literal["imported", "duplicate", "regenerated"]
     meta: dict[str, Any]
+
+
+class SnapshotError(Exception):
+    """A snapshot operation that cannot be done; ``code`` and ``params`` as in the API."""
+
+    def __init__(self, code: str, **params: Any) -> None:
+        super().__init__(code, params)
+        self.code = code
+        self.params = params
 
 
 def iso_utc(dt: datetime.datetime | None) -> str | None:
@@ -77,8 +95,9 @@ class SnapshotStore:
         ``index.json`` if it is missing or unreadable."""
         store = cls(root, campaign_id)
         store.dir.mkdir(parents=True, exist_ok=True)
-        for d in store.dir.glob(".importing-*"):
-            shutil.rmtree(d, ignore_errors=True)
+        for d in store.dir.iterdir():
+            if d.is_dir() and d.name.startswith(_WORK):
+                shutil.rmtree(d, ignore_errors=True)
         try:
             store._read_index()
         except (OSError, ValueError):
@@ -135,6 +154,119 @@ class SnapshotStore:
     def find_by_hash(self, sha256: str) -> dict[str, Any] | None:
         return next((e for e in self.snapshots() if e["lsv_sha256"] == sha256), None)
 
+    def _require(self, snapshot_id: str) -> None:
+        if not any(e["snapshot_id"] == snapshot_id for e in self.snapshots()):
+            raise SnapshotError("snapshot_not_found", id=snapshot_id)
+
+    # ------------------------------------------------------------------ delete
+
+    def delete(self, snapshot_id: str) -> bool:
+        """Remove a snapshot and update the index; True if it went to the recycle bin, False if
+        it was deleted for good (no recycle bin, or moving it failed). The original save in the
+        game folder is never touched: only the snapshot's folder goes."""
+        self._require(snapshot_id)
+        folder = self.path(snapshot_id)
+        try:
+            send2trash.send2trash(folder)
+            trashed = True
+        except (OSError, send2trash.TrashPermissionError):
+            shutil.rmtree(folder)
+            trashed = False
+        self._write_index(self._metas())
+        return trashed
+
+    # ------------------------------------------------------------------ regenerate
+
+    def regenerate(
+        self,
+        snapshot_id: str,
+        *,
+        loca: str | os.PathLike[str] | dict[str, str] | None = None,
+        lookup: dict[str, Any] | None = None,
+        progress: ProgressFn = no_progress,
+        cancel: CancelToken | None = None,
+    ) -> dict[str, Any]:
+        """Extract the snapshot again from its copy of the save and return the new metadata.
+
+        The copy must still match the recorded hash (``snapshot_copy_missing``,
+        ``snapshot_copy_changed``). The outputs are replaced only when the extraction succeeds
+        (``extraction_failed`` otherwise, old outputs kept); outputs the new extraction does not
+        write are removed. ``meta.json`` changes only in ``extraction``.
+        """
+        token = cancel or CancelToken()
+        self._require(snapshot_id)
+        folder = self.path(snapshot_id)
+        meta = self.meta(snapshot_id)
+        lsv = folder / str(meta.get("lsv_file") or "")
+        if not meta.get("lsv_file") or not lsv.is_file():
+            raise SnapshotError("snapshot_copy_missing", id=snapshot_id)
+        if self._hash(lsv, progress, token) != meta.get("lsv_sha256"):
+            raise SnapshotError("snapshot_copy_changed", id=snapshot_id)
+        token.check()
+        progress("extract", 0, 1)
+        work = self.dir / f".regenerating-{uuid.uuid4().hex[:8]}"
+        try:
+            work.mkdir()
+            try:
+                ex = extract_state(lsv, loca, lookup)
+                write_outputs(ex, work)
+            except Exception as err:
+                raise SnapshotError("extraction_failed", id=snapshot_id, error=repr(err)) from err
+            token.check()
+            for name in OUTPUTS:
+                new = work / name
+                if new.is_file():
+                    os.replace(new, folder / name)
+                else:
+                    (folder / name).unlink(missing_ok=True)
+            meta["extraction"] = {
+                "status": "done",
+                "texts": ex.dialogs_text is not None,
+                "lookup": bool(lookup),
+            }
+            _dump(meta, folder / META)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        progress("extract", 1, 1)
+        progress("done", 1, 1)
+        return meta
+
+    def regenerate_job(self, snapshot_id: str, **kwargs: Any) -> Job[dict[str, Any]]:
+        """A background job running :meth:`regenerate`."""
+        return Job(
+            "regenerate",
+            lambda report, token: self.regenerate(
+                snapshot_id, progress=report, cancel=token, **kwargs
+            ),
+        )
+
+    def regenerate_all(
+        self,
+        *,
+        progress: ProgressFn = no_progress,
+        cancel: CancelToken | None = None,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Regenerate every snapshot; one that fails does not stop the others."""
+        token = cancel or CancelToken()
+        ids = [e["snapshot_id"] for e in self.snapshots()]
+        failed: list[dict[str, Any]] = []
+        for i, sid in enumerate(ids):
+            token.check()
+            progress("snapshots", i, len(ids))
+            try:
+                self.regenerate(sid, cancel=token, **kwargs)
+            except SnapshotError as err:
+                failed.append({"snapshot_id": sid, "code": err.code})
+        progress("snapshots", len(ids), len(ids))
+        return {"regenerated": len(ids) - len(failed), "failed": failed}
+
+    def regenerate_all_job(self, **kwargs: Any) -> Job[dict[str, Any]]:
+        return Job(
+            "regenerate_all",
+            lambda report, token: self.regenerate_all(progress=report, cancel=token, **kwargs),
+        )
+
     # ------------------------------------------------------------------ import
 
     def _new_id(self, saved: datetime.datetime | None, label: str | None) -> str:
@@ -157,12 +289,15 @@ class SnapshotStore:
         lookup: dict[str, Any] | None = None,
         progress: ProgressFn = no_progress,
         cancel: CancelToken | None = None,
+        regenerate: bool = False,
     ) -> ImportResult:
         """Copy ``lsv`` into the store, hash it, extract its state and index it.
 
         A save already in the store (same SHA-256) is not imported again: the result says
-        ``duplicate``. An extraction error does not stop the import: the copy is what matters
-        (it can be extracted again later); ``meta["extraction"]`` records the outcome.
+        ``duplicate``, or with ``regenerate`` the existing snapshot is regenerated from its own
+        copy and the result says ``regenerated``. An extraction error does not stop the import:
+        the copy is what matters (it can be extracted again later); ``meta["extraction"]``
+        records the outcome.
         """
         token = cancel or CancelToken()
         source = Path(lsv)
@@ -173,6 +308,10 @@ class SnapshotStore:
             copy = tmp / "save" / source.name
             sha = self._copy_and_hash(source, copy, progress, token)
             existing = self.find_by_hash(sha)
+            if existing and regenerate:
+                meta = self.regenerate(existing["snapshot_id"], loca=loca, lookup=lookup,
+                                       progress=progress, cancel=token)  # fmt: skip
+                return ImportResult("regenerated", meta)
             if existing:
                 return ImportResult("duplicate", self.meta(existing["snapshot_id"]))
             summary = read_summary(copy)
@@ -221,6 +360,20 @@ class SnapshotStore:
             return ImportResult("imported", meta)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    @staticmethod
+    def _hash(path: Path, progress: ProgressFn, token: CancelToken) -> str:
+        total = path.stat().st_size
+        h = hashlib.sha256()
+        done = 0
+        progress("hash", 0, total)
+        with open(path, "rb") as f:
+            while chunk := f.read(_CHUNK):
+                token.check()
+                h.update(chunk)
+                done += len(chunk)
+                progress("hash", done, total)
+        return h.hexdigest()
 
     @staticmethod
     def _copy_and_hash(src: Path, dst: Path, progress: ProgressFn, token: CancelToken) -> str:

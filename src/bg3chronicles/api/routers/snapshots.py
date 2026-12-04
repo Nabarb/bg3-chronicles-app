@@ -1,5 +1,6 @@
 """Snapshots of the open campaign: list, metadata, import a save (from the save folder or
-from a zip sent in the request body) as a background job."""
+from a zip sent in the request body) as a background job, delete (M1-26), regenerate from the
+snapshot's own copy of the save (M1-27)."""
 
 from __future__ import annotations
 
@@ -15,7 +16,13 @@ from starlette.concurrency import run_in_threadpool
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
-from bg3chronicles.api.models import ImportRequest, JobView, SnapshotEntry, SnapshotFiles
+from bg3chronicles.api.models import (
+    ImportRequest,
+    JobView,
+    SnapshotDeleted,
+    SnapshotEntry,
+    SnapshotFiles,
+)
 from bg3chronicles.api.routers.saves import find_save
 from bg3chronicles.lookup import cache_dir, cache_status
 from bg3chronicles.migrations import upgrade_state_text
@@ -55,6 +62,16 @@ def read_output(store: SnapshotStore, snapshot_id: str, name: str) -> dict[str, 
     return upgrade_state_text(data) if name == "state_text.json" else data
 
 
+@router.post("/regenerate", response_model=JobView, status_code=202)
+def regenerate_all(ctx: Ctx) -> dict[str, Any]:
+    """Regenerate every snapshot with the current parser and lookup tables; the job's result is
+    ``{"regenerated": n, "failed": [{"snapshot_id", "code"}]}``."""
+    store = campaign_or_409(ctx)
+    job = store.regenerate_all_job(**extraction_inputs(ctx))
+    ctx.jobs.add(job, describe=lambda r: r)
+    return ctx.jobs.view(job)
+
+
 @router.get("/{snapshot_id}", response_model=dict[str, Any])
 def snapshot_meta(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
     store = campaign_or_409(ctx)
@@ -74,6 +91,36 @@ def snapshot_files(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
         "texts": read_output(store, snapshot_id, "state_text.json"),
         "dialogs": read_output(store, snapshot_id, "dialogs_text.json"),
     }
+
+
+@router.delete("/{snapshot_id}", response_model=SnapshotDeleted)
+def delete_snapshot(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
+    """Delete a snapshot (to the recycle bin when possible). The original save is untouched and
+    can be imported again."""
+    store = campaign_or_409(ctx)
+    require_snapshot(store, snapshot_id)
+    try:
+        trashed = store.delete(snapshot_id)
+    except OSError as err:
+        raise ApiError(
+            422, "folder_not_writable", path=str(store.path(snapshot_id)), detail=repr(err)
+        ) from err
+    return {"snapshot_id": snapshot_id, "trashed": trashed}
+
+
+@router.post("/{snapshot_id}/regenerate", response_model=JobView, status_code=202)
+def regenerate(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
+    """Extract the snapshot again from its copy of the save; the job's result is
+    ``{"status": "regenerated", "snapshot_id": ...}``. 422 ``snapshot_copy_missing`` when the
+    copy is gone."""
+    store = campaign_or_409(ctx)
+    require_snapshot(store, snapshot_id)
+    lsv = store.meta(snapshot_id).get("lsv_file")
+    if not lsv or not (store.path(snapshot_id) / str(lsv)).is_file():
+        raise ApiError(422, "snapshot_copy_missing", id=snapshot_id)
+    job = store.regenerate_job(snapshot_id, **extraction_inputs(ctx))
+    ctx.jobs.add(job, describe=lambda m: {"status": "regenerated", "snapshot_id": m["snapshot_id"]})
+    return ctx.jobs.view(job)
 
 
 def extraction_inputs(ctx: AppContext) -> dict[str, Any]:
@@ -98,10 +145,13 @@ def describe_import(r: ImportResult) -> dict[str, Any]:
 @router.post("/import", response_model=JobView, status_code=202)
 def import_save(req: ImportRequest, ctx: Ctx) -> dict[str, Any]:
     """Copy a save into the campaign and extract it; the job's result is
-    ``{"status": "imported" | "duplicate", "snapshot_id": ...}``."""
+    ``{"status": "imported" | "duplicate" | "regenerated", "snapshot_id": ...}`` (with
+    ``regenerate``, a save already in the campaign regenerates its snapshot)."""
     store = campaign_or_409(ctx)
     lsv = find_save(ctx, req.save)
-    job = store.import_job(lsv, req.session_label, **extraction_inputs(ctx))
+    job = store.import_job(
+        lsv, req.session_label, regenerate=req.regenerate, **extraction_inputs(ctx)
+    )
     ctx.jobs.add(job, describe=describe_import)
     return ctx.jobs.view(job)
 

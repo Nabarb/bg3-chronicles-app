@@ -658,6 +658,12 @@
       },
       "ImportRequest": {
         "properties": {
+          "regenerate": {
+            "default": false,
+            "description": "If the save is already a snapshot (same hash), regenerate that snapshot",
+            "title": "Regenerate",
+            "type": "boolean"
+          },
           "save": {
             "description": "Save folder name, as listed by /api/saves",
             "minLength": 1,
@@ -1102,6 +1108,25 @@
           "recent_campaigns"
         ],
         "title": "SetupStatus",
+        "type": "object"
+      },
+      "SnapshotDeleted": {
+        "properties": {
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "trashed": {
+            "description": "Moved to the recycle bin (false: deleted for good)",
+            "title": "Trashed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "trashed"
+        ],
+        "title": "SnapshotDeleted",
         "type": "object"
       },
       "SnapshotEntry": {
@@ -2452,7 +2477,7 @@
     },
     "/api/snapshots/import": {
       "post": {
-        "description": "Copy a save into the campaign and extract it; the job's result is\n``{\"status\": \"imported\" | \"duplicate\", \"snapshot_id\": ...}``.",
+        "description": "Copy a save into the campaign and extract it; the job's result is\n``{\"status\": \"imported\" | \"duplicate\" | \"regenerated\", \"snapshot_id\": ...}`` (with\n``regenerate``, a save already in the campaign regenerates its snapshot).",
         "operationId": "import_save_api_snapshots_import_post",
         "requestBody": {
           "content": {
@@ -2583,7 +2608,110 @@
         ]
       }
     },
+    "/api/snapshots/regenerate": {
+      "post": {
+        "description": "Regenerate every snapshot with the current parser and lookup tables; the job's result is\n``{\"regenerated\": n, \"failed\": [{\"snapshot_id\", \"code\"}]}``.",
+        "operationId": "regenerate_all_api_snapshots_regenerate_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Regenerate All",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
     "/api/snapshots/{snapshot_id}": {
+      "delete": {
+        "description": "Delete a snapshot (to the recycle bin when possible). The original save is untouched and\ncan be imported again.",
+        "operationId": "delete_snapshot_api_snapshots__snapshot_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotDeleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Snapshot",
+        "tags": [
+          "snapshots"
+        ]
+      },
       "get": {
         "operationId": "snapshot_meta_api_snapshots__snapshot_id__get",
         "parameters": [
@@ -2695,6 +2823,64 @@
           }
         ],
         "summary": "Snapshot Files",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/snapshots/{snapshot_id}/regenerate": {
+      "post": {
+        "description": "Extract the snapshot again from its copy of the save; the job's result is\n``{\"status\": \"regenerated\", \"snapshot_id\": ...}``. 422 ``snapshot_copy_missing`` when the\ncopy is gone.",
+        "operationId": "regenerate_api_snapshots__snapshot_id__regenerate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Regenerate",
         "tags": [
           "snapshots"
         ]

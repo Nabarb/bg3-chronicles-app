@@ -81,6 +81,24 @@ contract in the architecture note), plus `save_name`, `lsv_file`, `honour`, `par
 it and reopening the campaign rebuilds the same bytes. A save whose hash is already in the store
 is not imported again (`ImportResult.status == "duplicate"`).
 
+**Delete (M1-26).** `SnapshotStore.delete` moves the snapshot folder to the recycle bin
+(`send2trash`), or deletes it when that fails, then rewrites `index.json`; the save in the game
+folder is never touched, so it can be imported again. `DELETE /api/snapshots/{id}` returns
+`{"snapshot_id", "trashed"}`.
+
+**Regenerate (M1-27).** `SnapshotStore.regenerate` hashes the snapshot's copy of the save
+(`snapshot_copy_missing`, `snapshot_copy_changed` if it no longer matches `lsv_sha256`), extracts
+it in `snapshots/.regenerating-*` with the current parser, game texts and lookup tables, and only
+on success replaces the outputs (removing those the new extraction does not write) and the
+`extraction` field of `meta.json`; nothing else in `meta.json` changes. A failed extraction
+(`extraction_failed`) keeps the old outputs. It is the only way to refresh an Honour Mode
+snapshot, whose save the game has already overwritten. Outputs written by an older version (for
+example `state_text.json` schema 1) come out at the current schema.
+`POST /api/snapshots/{id}/regenerate` and `POST /api/snapshots/regenerate` (all; result
+`{"regenerated", "failed": [{"snapshot_id", "code"}]}`) run as jobs. `POST /api/snapshots/import`
+with `"regenerate": true` regenerates the existing snapshot when the save's hash is already in the
+store (status `regenerated`) and imports normally otherwise.
+
 
 ## Semantic diff (M1-11)
 

@@ -110,6 +110,26 @@ button.primary:hover:not(:disabled) {
   background: var(--gold-strong);
 }
 
+button.danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+button.danger.solid {
+  background: var(--bad);
+  color: var(--card);
+  font-weight: 600;
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--bad-bg);
+}
+
+button.danger.solid:hover:not(:disabled) {
+  background: var(--bad);
+  filter: brightness(1.1);
+}
+
 button:disabled {
   opacity: 0.5;
   cursor: default;
