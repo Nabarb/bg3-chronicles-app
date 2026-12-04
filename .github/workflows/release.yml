@@ -1,8 +1,14 @@
 name: Release build
 
+# On tags: the zip and the installer. On pull requests touching packaging: the same build and
+# checks, so the installer is verified before a tag needs it.
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:
@@ -14,7 +20,7 @@ env:
 
 jobs:
   package:
-    name: PyInstaller (windows)
+    name: PyInstaller and installer (windows)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,41 +28,106 @@ jobs:
         with:
           enable-cache: true
 
-      # Until M1-13 the packaged app is the M1-03 spike.
       - name: Build the web page (dev env, Node.js from nodejs-wheel)
-        working-directory: spikes/m1_03_packaging/web-src
         run: |
           uv sync
+          cd frontend
           uv run npm ci
           uv run npm run build
 
       - name: PyInstaller from an env without dev dependencies
         run: |
           uv sync --no-dev --group packaging
-          uv run --no-sync python spikes/m1_03_packaging/build.py --skip-web
+          uv run --no-sync python packaging/build.py --skip-web
 
-      # The hosted runner is a fresh VM: this is the clean-machine check of M1-03.
+      # The hosted runner is a fresh VM: the clean-machine check of the packaged app.
       - name: Self-test of the packaged app
         run: |
           $report = Join-Path $env:RUNNER_TEMP "selftest.json"
-          $p = Start-Process -FilePath build\spike\dist\bg3c-spike\bg3c-spike.exe `
-            -ArgumentList "--selftest", $report -PassThru -Wait
+          $p = Start-Process -FilePath build\app\dist\BG3Chronicles\BG3Chronicles.exe `
+            -ArgumentList "gui", "--selftest", $report -PassThru -Wait
           if (-not (Test-Path $report)) { throw "no report (exit $($p.ExitCode))" }
           Get-Content $report
           $r = Get-Content $report -Raw | ConvertFrom-Json
           if ($r.timed_out) { throw "page did not report back" }
-          if ($r.page.health.status -ne "ok" -or -not $r.page.health.frozen) { throw "health" }
-          if ($r.page.unauth -ne 401) { throw "token check" }
-          if (-not ($r.page.decompress.zstd -and $r.page.decompress.lz4)) { throw "decompress" }
+          if ($r.page.health -ne "ok" -or -not $r.page.frozen) { throw "health" }
+          if ($r.page.job_state -ne "done" -or $r.page.sse_events -lt 1) { throw "job over SSE" }
+          if ($r.unauthorized_status -ne 401) { throw "token check" }
+
+      - name: Inno Setup
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed" }
+          }
+          $version = (uv run --no-sync python -c "import bg3chronicles; print(bg3chronicles.__version__)")
+          & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\build\app\dist\BG3Chronicles" `
+            "/O$PWD\build\installer" packaging\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          $setup = Get-ChildItem build\installer\BG3Chronicles-*-setup.exe | Select-Object -First 1
+          "SETUP_EXE=$($setup.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "SETUP_NAME=$($setup.Name)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      # Replaces the Windows Sandbox check of M1-20: install, use, uninstall on the fresh runner.
+      - name: Install, run and uninstall
+        run: |
+          $appId = "{309FAC9F-9E22-436B-825B-C4530BB590E4}_is1"
+          $appDir = Join-Path $env:LOCALAPPDATA "Programs\BG3 Chronicles"
+          $exe = Join-Path $appDir "BG3Chronicles.exe"
+          $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\BG3 Chronicles.lnk"
+          $uninstKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appId"
+
+          # user data that uninstalling must keep
+          $config = Join-Path $env:APPDATA "BG3Chronicles\config.toml"
+          $cache = Join-Path $env:LOCALAPPDATA "BG3Chronicles\lookup\4.1\English\_cache.json"
+          $campaign = Join-Path $env:RUNNER_TEMP "My campaign\index.json"
+          foreach ($f in $config, $cache, $campaign) {
+            New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
+            Set-Content -Path $f -Value "keep" -Encoding utf8
+          }
+
+          $log = Join-Path $env:RUNNER_TEMP "install.log"
+          $p = Start-Process -FilePath $env:SETUP_EXE -PassThru -Wait -ArgumentList `
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/LOG=`"$log`""
+          if ($p.ExitCode -ne 0) { Get-Content $log; throw "setup exit $($p.ExitCode)" }
+          if (-not (Test-Path $exe)) { throw "app not installed in $appDir" }
+          if (-not (Test-Path $lnk)) { throw "Start menu shortcut missing" }
+          if (-not (Test-Path $uninstKey)) { throw "per-user uninstall entry missing" }
+          $hklm = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appId"
+          if (Test-Path $hklm) { throw "installed machine-wide" }
+
+          $report = Join-Path $env:RUNNER_TEMP "installed-selftest.json"
+          Start-Process -FilePath $exe -ArgumentList "gui", "--selftest", $report -Wait
+          $r = Get-Content $report -Raw | ConvertFrom-Json
+          if ($r.timed_out -or $r.page.job_state -ne "done" -or $r.unauthorized_status -ne 401) {
+            Get-Content $report; throw "installed app self-test"
+          }
+
+          $uninstaller = (Get-ItemProperty $uninstKey).UninstallString.Trim('"')
+          $ulog = Join-Path $env:RUNNER_TEMP "uninstall.log"
+          Start-Process -FilePath $uninstaller -Wait -ArgumentList `
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$ulog`""
+          # the uninstaller relaunches itself from a temporary copy: wait for it to finish
+          for ($i = 0; $i -lt 60 -and (Test-Path $appDir); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path $appDir) { Get-ChildItem -Recurse $appDir; throw "app folder left behind" }
+          if (Test-Path $lnk) { throw "shortcut left behind" }
+          if (Test-Path $uninstKey) { throw "uninstall entry left behind" }
+          foreach ($f in $config, $cache, $campaign) {
+            if (-not (Test-Path $f)) { throw "user data removed: $f" }
+          }
+          "install and uninstall: ok"
 
       - name: Zip
         run: |
-          $name = "bg3c-${{ github.ref_name }}-win64"
-          Compress-Archive -Path build\spike\dist\bg3c-spike -DestinationPath "$name.zip"
+          $name = "BG3Chronicles-${{ github.ref_name }}-win64" -replace '[\\/]', '-'
+          Compress-Archive -Path build\app\dist\BG3Chronicles -DestinationPath "$name.zip"
           "ZIP_NAME=$name" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ZIP_NAME }}
-          path: ${{ env.ZIP_NAME }}.zip
+          path: |
+            ${{ env.ZIP_NAME }}.zip
+            ${{ env.SETUP_EXE }}
           if-no-files-found: error

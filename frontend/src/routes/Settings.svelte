@@ -1,0 +1,119 @@
+<script lang="ts">
+  import { api, ApiError, call, type JobView, type Schemas } from '../lib/api/client'
+  import JobCard from '../lib/components/JobCard.svelte'
+  import PageHeader from '../lib/components/PageHeader.svelte'
+  import { report } from '../lib/errors.svelte'
+  import { i18n, t, type Locale } from '../lib/i18n.svelte'
+  import { jobs, track } from '../lib/jobs.svelte'
+  import { theme, type ThemeMode } from '../lib/theme.svelte'
+
+  let status = $state<Schemas['SetupStatus'] | null>(null)
+  let lookupJob = $state<string>()
+  let demoJob = $state<string>()
+  const modes: ThemeMode[] = ['system', 'light', 'dark']
+  const locales: Locale[] = ['it', 'en']
+
+  async function load(): Promise<void> {
+    try {
+      status = await call(api.GET('/api/setup/status'))
+    } catch (err) {
+      report(err)
+    }
+  }
+
+  async function start(request: Promise<JobView>, set: (id: string) => void): Promise<void> {
+    let view: JobView
+    try {
+      view = await request
+    } catch (err) {
+      report(err)
+      return
+    }
+    set(view.id)
+    const end = await track(view).catch(() => null)
+    if (end?.state === 'failed') report(new ApiError('job_failed', { error: end.error }))
+    await load()
+  }
+
+  function buildLookup(): void {
+    void start(call(api.POST('/api/setup/lookup', { body: {} })), (id) => (lookupJob = id))
+  }
+
+  function runDemo(): void {
+    void start(call(api.POST('/api/jobs/demo', { body: { steps: 40, delay_ms: 75 } })), (id) => (demoJob = id))
+  }
+
+  load()
+</script>
+
+<PageHeader eyebrow={t('nav.settings')} title={t('settings.title')} />
+
+<section class="card">
+  <h2>{t('settings.appearance')}</h2>
+  <div class="row">
+    <label class="label" for="theme">{t('settings.theme')}</label>
+    <select id="theme" bind:value={theme.mode}>
+      {#each modes as m (m)}<option value={m}>{t(`theme.${m}`)}</option>{/each}
+    </select>
+  </div>
+  <div class="row">
+    <label class="label" for="lang">{t('settings.language')}</label>
+    <select id="lang" bind:value={i18n.locale}>
+      {#each locales as l (l)}<option value={l}>{t(`language.${l}`)}</option>{/each}
+    </select>
+  </div>
+</section>
+
+<section class="card">
+  <h2>{t('settings.game')}</h2>
+  {#if status}
+    <div class="row">
+      <span class="label muted">{t('settings.game_folder')}</span>
+      <span>{status.game ? status.game.root : t('settings.not_found')}</span>
+    </div>
+    {#if status.game}
+      <div class="row">
+        <span class="label muted">{t('settings.game_version')}</span><span>{status.game.version ?? '—'}</span>
+      </div>
+    {/if}
+    <div class="row">
+      <span class="label muted">{t('settings.saves_folder')}</span>
+      <span>{status.savegames_dir ?? t('settings.not_found')}</span>
+    </div>
+    {#if status.lookup}
+      <div class="row">
+        <span class="label muted">{t('settings.lookup')}</span>
+        <span class="pill {status.lookup.status === 'ready' ? 'good' : ''}">{t(`lookup.status.${status.lookup.status}`)}</span>
+        <button onclick={buildLookup} disabled={!!lookupJob && jobs.get(lookupJob)?.state === 'running'}>
+          {t('settings.build_lookup')}
+        </button>
+      </div>
+    {/if}
+    {#if jobs.get(lookupJob)}<JobCard job={jobs.get(lookupJob)!} />{/if}
+  {:else}
+    <p class="muted">{t('common.loading')}</p>
+  {/if}
+</section>
+
+<section class="card">
+  <h2>{t('settings.diagnostics')}</h2>
+  <p class="muted">{t('settings.demo_hint')}</p>
+  <button class="primary" onclick={runDemo}>{t('settings.demo')}</button>
+  {#if jobs.get(demoJob)}<div class="job"><JobCard job={jobs.get(demoJob)!} /></div>{/if}
+</section>
+
+<style>
+  h2 {
+    font-size: 18px;
+    margin-bottom: 8px;
+  }
+  .label {
+    width: 200px;
+  }
+  .job {
+    margin-top: 16px;
+  }
+  p {
+    margin: 0 0 12px;
+  }
+</style>

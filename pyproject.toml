@@ -14,6 +14,9 @@ dependencies = [
     "zstandard>=0.25.0",
 ]
 
+[project.scripts]
+bg3c = "bg3chronicles.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8.3",
@@ -23,6 +26,7 @@ dev = [
     "pre-commit>=4.0",
     # Node.js and npm for the frontend, installed inside the project venv (no system install).
     "nodejs-wheel>=22",
+    "httpx>=0.29.0",
 ]
 packaging = [
     "pyinstaller>=6.22.3",
@@ -70,6 +74,8 @@ markers = [
 [tool.coverage.run]
 branch = true
 source = ["bg3chronicles"]
+# The window itself (pywebview + a real Uvicorn server) is checked by --selftest in CI.
+omit = ["*/bg3chronicles/api/gui.py"]
 
 [tool.coverage.report]
 # The core is at 99 % with synthetic saves and game data (M1-08). Raise the floor, never lower it.

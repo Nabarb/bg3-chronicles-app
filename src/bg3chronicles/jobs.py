@@ -73,6 +73,11 @@ class Job[T]:
         with self._lock:
             self._listeners.append(listener)
 
+    def unsubscribe(self, listener: Callable[[Job[T]], None]) -> None:
+        with self._lock:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+
     def _notify(self) -> None:
         with self._lock:
             listeners = list(self._listeners)

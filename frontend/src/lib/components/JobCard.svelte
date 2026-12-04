@@ -1,0 +1,42 @@
+<script lang="ts">
+  import type { JobView } from '../api/client'
+  import { t } from '../i18n.svelte'
+  import { cancel, TERMINAL } from '../jobs.svelte'
+  import ProgressBar from './ProgressBar.svelte'
+
+  let { job }: { job: JobView } = $props()
+  const p = $derived(job.progress)
+  const running = $derived(!TERMINAL.has(job.state))
+  const tone = $derived(job.state === 'done' ? 'good' : job.state === 'failed' ? 'bad' : '')
+</script>
+
+<div class="job" aria-live="polite">
+  <div class="head">
+    <span>{t(`job.kind.${job.kind}`)}</span>
+    {#if p}<span class="muted">{t(`job.phase.${p.phase}`)} · {p.done} / {p.total}</span>{/if}
+    <span class="pill {tone}">{t(`job.state.${job.state}`)}</span>
+  </div>
+  <ProgressBar done={p?.done} total={p?.total} label={t(`job.kind.${job.kind}`)} />
+  {#if running}
+    <button onclick={() => cancel(job.id)}>{t('job.cancel')}</button>
+  {/if}
+</div>
+
+<style>
+  .job {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .head .pill {
+    margin-left: auto;
+  }
+  button {
+    align-self: flex-start;
+  }
+</style>

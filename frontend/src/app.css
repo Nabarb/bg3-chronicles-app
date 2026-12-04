@@ -1,0 +1,177 @@
+/* Palette from the GUI mockup: dark parchment and gold, with a light variant.
+   No web fonts are downloaded (no network access besides the local API). */
+:root {
+  --font-title: 'Cinzel', Georgia, 'Times New Roman', serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --radius: 6px;
+  --touch: 44px;
+}
+
+:root,
+[data-theme='light'] {
+  --bg: #f4ede0;
+  --bg-glow: rgba(138, 106, 36, 0.1);
+  --sidebar: #ebe2d0;
+  --card: #fbf6ec;
+  --hover: #e4d8c2;
+  --selected: #dccba8;
+  --text: #2a2119;
+  --muted: #6b5d48;
+  --gold: #8a6a24;
+  --gold-strong: #6e5418;
+  --line: rgba(138, 106, 36, 0.3);
+  --line-soft: rgba(138, 106, 36, 0.15);
+  --on-gold: #fbf6ec;
+  --good: #1f7a8c;
+  --good-bg: rgba(31, 122, 140, 0.12);
+  --bad: #b5541c;
+  --bad-bg: rgba(181, 84, 28, 0.12);
+  --track: #e4d8c2;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #120f0d;
+  --bg-glow: rgba(212, 176, 98, 0.1);
+  --sidebar: #15110e;
+  --card: #1b1612;
+  --hover: #231c16;
+  --selected: #2a2119;
+  --text: #efe6d6;
+  --muted: #b3a690;
+  --gold: #d4b062;
+  --gold-strong: #f0d48c;
+  --line: rgba(212, 176, 98, 0.28);
+  --line-soft: rgba(212, 176, 98, 0.12);
+  --on-gold: #1a140e;
+  --good: #6cc3d6;
+  --good-bg: rgba(108, 195, 214, 0.16);
+  --bad: #e8955a;
+  --bad-bg: rgba(232, 149, 90, 0.16);
+  --track: #2a2119;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg) radial-gradient(ellipse at 70% -10%, var(--bg-glow), transparent 55%);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--gold);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-title);
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  min-height: var(--touch);
+  padding: 0 18px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+button.primary {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--on-gold);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--gold-strong);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+input,
+select {
+  min-height: var(--touch);
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.pill {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: var(--hover);
+  color: var(--muted);
+}
+
+.pill.good {
+  background: var(--good-bg);
+  color: var(--good);
+}
+
+.pill.bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}

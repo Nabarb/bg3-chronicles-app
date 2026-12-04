@@ -52,7 +52,8 @@ Thumbs.db
 .idea/
 .claude/settings.local.json
 
-# Spike build output
+# Build output of the page (frontend/ -> the package) and of the spike
+src/bg3chronicles/web/
 spikes/*/web/
 
 # Exceptions, kept last so they win over the patterns above.

@@ -16,9 +16,11 @@ Prima dei comandi, in ogni shell: `. .\scripts\dev.ps1` (PowerShell) o `source s
 - Setup: `uv sync` · Test: `uv run pytest` · Lint: `uv run ruff check . && uv run ruff format --check .`
 - Tipi: `uv run mypy src/bg3chronicles`
 - Golden sintetici: `tests/synth` costruisce un salvataggio inventato; `tests/fixtures/golden/synthetic-*` sono gli output attesi. Si rigenerano con `BG3C_UPDATE_GOLDEN=1 uv run pytest tests/golden/test_synthetic_save.py`, spiegando nel commit perché l'output cambia.
-- Frontend: `cd frontend && uv run npm ci && uv run npm run dev` (proxy verso l'API su 127.0.0.1)
-- CI: `.github/workflows/ci.yml` (Windows e Linux: ruff, mypy, pytest, build frontend); `release.yml` su tag `v*` crea lo zip PyInstaller da un ambiente `--no-dev` e lo prova con `--selftest`.
-- App in sviluppo: `uv run bg3c gui --dev` · Build: `uv run python packaging/build.py`
+- Frontend: `cd frontend && uv run npm ci && uv run npm run dev` (Vite su 5173, proxy di `/api` verso 127.0.0.1:8765) · `uv run npm run check` · `uv run npm run build` scrive in `src/bg3chronicles/web/` (ignorata da git).
+- Client API tipizzato: dopo ogni modifica a modelli o route, `uv run python scripts/gen_api.py` (scrive `frontend/openapi.json`) e `cd frontend && uv run npm run gen:api` (scrive `src/lib/api/schema.d.ts`). Un test e la CI falliscono se sono vecchi.
+- CI: `.github/workflows/ci.yml` (Windows e Linux: ruff, mypy, pytest, build frontend); `release.yml` su tag `v*` (e sulle PR che toccano `packaging/`) crea lo zip PyInstaller da un ambiente `--no-dev` e l'installer Inno Setup (`packaging/installer.iss`, per utente, senza amministratore), poi installa, prova con `--selftest`, disinstalla e verifica che configurazione, cache e campagne restino.
+- App in sviluppo: `uv run bg3c gui --dev` (API su 8765, finestra sul server Vite) · `uv run bg3c gui --selftest report.json` apre la finestra, verifica pagina, SSE e 401, scrive il report ed esce · Build: `uv run --group packaging python packaging/build.py` (`--skip-web` riusa la pagina già costruita, `--installer` crea anche l'installer con Inno Setup 6, se c'è `ISCC.exe`)
+- API: `src/bg3chronicles/api/` (un router per area, errori come `{"error": {"code", "params"}}`, token Bearer su tutto `/api`). Il core non la importa; `cli.py` la carica solo per `gui`.
 
 ## Percorsi locali
 - Sorgenti di partenza: `legacy/` (vedi `legacy/README.md`). Solo riferimento: il codice nuovo vive in `src/bg3chronicles/`.

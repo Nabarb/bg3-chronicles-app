@@ -42,7 +42,6 @@ jobs:
         run: uv run pytest --cov
 
   frontend:
-    # Until M1-13 creates frontend/, the only web page is the M1-03 spike.
     name: frontend
     runs-on: ubuntu-latest
     steps:
@@ -52,11 +51,17 @@ jobs:
           enable-cache: true
       - name: Sync (Node.js from nodejs-wheel)
         run: uv sync
-      - name: Build
-        shell: bash
+      - name: Install
+        working-directory: frontend
+        run: uv run npm ci
+      - name: Typed client matches the OpenAPI schema
+        working-directory: frontend
         run: |
-          dir=frontend
-          [ -f "$dir/package.json" ] || dir=spikes/m1_03_packaging/web-src
-          cd "$dir"
-          uv run npm ci
-          uv run npm run build
+          uv run npm run gen:api
+          git diff --exit-code -- src/lib/api/schema.d.ts
+      - name: Check
+        working-directory: frontend
+        run: uv run npm run check
+      - name: Build
+        working-directory: frontend
+        run: uv run npm run build
