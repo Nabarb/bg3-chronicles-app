@@ -429,6 +429,166 @@
         "title": "ErrorDetail",
         "type": "object"
       },
+      "ExportPreview": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ExportTarget"
+          },
+          "export_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Dir"
+          },
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          },
+          "note": {
+            "$ref": "#/components/schemas/ExportTarget"
+          }
+        },
+        "required": [
+          "markdown",
+          "note",
+          "data",
+          "export_dir"
+        ],
+        "title": "ExportPreview",
+        "type": "object"
+      },
+      "ExportRequest": {
+        "properties": {
+          "include_texts": {
+            "default": false,
+            "description": "Write quest step texts (game text) into the note",
+            "title": "Include Texts",
+            "type": "boolean"
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "it"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Language of the note (default: the interface's)",
+            "title": "Lang"
+          },
+          "snapshot_id": {
+            "minLength": 1,
+            "title": "Snapshot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id"
+        ],
+        "title": "ExportRequest",
+        "type": "object"
+      },
+      "ExportResult": {
+        "properties": {
+          "data": {
+            "title": "Data",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note",
+          "data"
+        ],
+        "title": "ExportResult",
+        "type": "object"
+      },
+      "ExportTarget": {
+        "properties": {
+          "exists": {
+            "title": "Exists",
+            "type": "boolean"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absolute path; null without an export folder",
+            "title": "Path"
+          },
+          "relative": {
+            "description": "Path under the export folder, '/' separated",
+            "title": "Relative",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relative",
+          "path",
+          "exists"
+        ],
+        "title": "ExportTarget",
+        "type": "object"
+      },
+      "ExportWrite": {
+        "properties": {
+          "include_texts": {
+            "default": false,
+            "description": "Write quest step texts (game text) into the note",
+            "title": "Include Texts",
+            "type": "boolean"
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "it"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Language of the note (default: the interface's)",
+            "title": "Lang"
+          },
+          "overwrite": {
+            "default": false,
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "snapshot_id": {
+            "minLength": 1,
+            "title": "Snapshot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id"
+        ],
+        "title": "ExportWrite",
+        "type": "object"
+      },
       "GameInfo": {
         "properties": {
           "languages": {
@@ -1432,8 +1592,29 @@
     },
     "/api/export": {
       "post": {
+        "description": "Write the note and the copy of ``state.json``; ``export_exists`` unless ``overwrite``.",
         "operationId": "export_markdown_api_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportWrite"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -1453,14 +1634,6 @@
               }
             },
             "description": "Unprocessable Entity"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
           }
         },
         "security": [
@@ -1469,6 +1642,63 @@
           }
         ],
         "summary": "Export Markdown",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/export/preview": {
+      "post": {
+        "description": "The note as it would be written, and whether its files already exist.",
+        "operationId": "preview_api_export_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview",
         "tags": [
           "export"
         ]

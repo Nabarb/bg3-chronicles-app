@@ -145,6 +145,13 @@ export function skillName(roll: Roll): string {
   return abilityName(roll.ability)
 }
 
+/** "Who: skill (passive) ✓" for one roll. */
+export function rollText(r: Roll): string {
+  const passive = r.passive ? ` (${t('snapshot_passive')})` : ''
+  const mark = r.success === true ? ' ✓' : r.success === false ? ' ✗' : ''
+  return `${r.who}: ${skillName(r)}${passive}${mark}`
+}
+
 export function abilityName(ability: string | number | null | undefined): string {
   if (typeof ability !== 'string' || ability === 'None') return '?'
   const key = `ability_${ability.toLowerCase()}`

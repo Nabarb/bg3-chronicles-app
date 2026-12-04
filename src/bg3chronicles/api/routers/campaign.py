@@ -22,6 +22,7 @@ from bg3chronicles.api.models import (
     CampaignSettings,
 )
 from bg3chronicles.api.routers.snapshots import extraction_inputs
+from bg3chronicles.export import note_paths
 from bg3chronicles.i18n import normalize, system_language
 from bg3chronicles.save import read_characters
 from bg3chronicles.schemas import CHARACTERS_SCHEMA_VERSION
@@ -98,14 +99,15 @@ def _view(
     sid = latest["snapshot_id"] if latest else None
     roster = _roster(ctx, store, sid) if sid else None
     locale = lang or normalize(ctx.config.ui_language) or system_language()
-    session = (latest or {}).get("session_label") or (latest or {}).get("save_name") or "…"
     settings = cfg or campaign_cfg.CampaignConfig(name=store.root.name)
     return {
         "exists": cfg is not None,
         "settings": dataclasses.asdict(settings),
         "candidates": campaign_cfg.candidates(cfg, roster),
         "snapshot_id": sid,
-        "export_preview": campaign_cfg.export_preview(session, sid or "…", locale),
+        "export_preview": list(
+            note_paths(latest or {"snapshot_id": "…", "session_label": "…"}, locale)
+        ),
     }
 
 

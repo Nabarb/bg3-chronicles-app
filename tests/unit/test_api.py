@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import tempfile
 import zipfile
 from collections.abc import Iterator
@@ -117,7 +118,7 @@ def test_errors_are_codes(tmp_path: Path) -> None:
     assert r.json()["error"] == {"code": "invalid_request", "params": {"fields": ["body.steps"]}}
     r = c.get("/api/diff", headers=AUTH, params={"before": "a", "after": "b"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "no_campaign"
-    assert c.post("/api/export", headers=AUTH).json()["error"]["code"] == "not_implemented"
+    assert c.post("/api/export", headers=AUTH, json={"snapshot_id": "x"}).status_code == 409
     assert c.get("/api/openapi.json").status_code == 404  # no schema outside dev mode
 
 
@@ -575,8 +576,11 @@ def test_campaign_config(client: TestClient, tmp_path: Path) -> None:
     assert names[0].endswith("0002") and names[2].endswith("0003")
     kinds = {c["template"][-1]: c["kind"] for c in view["candidates"]}
     assert kinds == {"1": "player", "2": "player", "3": "companion", "6": "hireling"}
-    assert view["export_preview"] == [
-        "Campaign journal/Saves/Save state after Sessione 03.md",
+    assert re.fullmatch(
+        r"Campaign journal/Saves/\d{4}-\d{2}-\d{2} Save state after Sessione 03\.md",
+        view["export_preview"][0],
+    )
+    assert view["export_preview"][1:] == [
         f"Campaign journal/data/{sid}/state.json",
     ]
 
@@ -643,3 +647,67 @@ def test_campaign_config_not_writable(
     monkeypatch.setattr(campaign_config.os, "replace", refuse)
     r = client.put("/api/campaign/config", headers=AUTH, json={"name": "x"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "folder_not_writable"
+
+
+# ----------------------------------------------------------------------------- export (M1-19)
+
+
+def test_export_preview_and_write(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "c"
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(root)})
+    job = client.post(
+        "/api/snapshots/import", headers=AUTH,
+        json={"save": "Player__Synthetic", "session_label": "Sessione 03"},
+    )  # fmt: skip
+    sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
+    body = {"snapshot_id": sid, "lang": "it"}
+
+    r = client.post("/api/export/preview", headers=AUTH, json=body).json()
+    assert r["markdown"].startswith("---\ntags: [bg3, campagna")
+    assert r["export_dir"] is None and r["note"]["path"] is None
+    assert r["note"]["relative"].startswith("Diario campagna/Salvataggi/")
+    assert r["data"] == {
+        "relative": f"Diario campagna/dati/{sid}/state.json", "path": None, "exists": False,
+    }  # fmt: skip
+    r = client.post("/api/export", headers=AUTH, json=body)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "no_export_dir"
+
+    vault = tmp_path / "vault"
+    (root / "campaign.toml").write_text(
+        f'schema_version = 1\nname = "c"\nexport_dir = {json.dumps(str(vault))}\n',
+        encoding="utf-8",
+    )
+    preview = client.post("/api/export/preview", headers=AUTH, json={"snapshot_id": sid}).json()
+    assert preview["export_dir"] == str(vault) and preview["note"]["exists"] is False
+    written = client.post("/api/export", headers=AUTH, json=body).json()
+    assert Path(written["note"]).is_file() and Path(written["data"]).is_file()
+    again = client.post("/api/export/preview", headers=AUTH, json=body).json()
+    assert again["note"] == {
+        "relative": again["note"]["relative"], "path": written["note"], "exists": True,
+    }  # fmt: skip
+    r = client.post("/api/export", headers=AUTH, json=body)
+    assert r.status_code == 409
+    assert r.json()["error"] == {"code": "export_exists", "params": {"path": written["note"]}}
+    assert client.post("/api/export", headers=AUTH, json={**body, "overwrite": True}).json() == (
+        written
+    )
+
+    r = client.post("/api/export/preview", headers=AUTH, json={"snapshot_id": "nope"})
+    assert r.status_code == 404 and r.json()["error"]["code"] == "snapshot_not_found"
+
+    from bg3chronicles.export import markdown
+
+    def refuse(*_: Any, **__: Any) -> None:
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(markdown.os, "replace", refuse)
+    r = client.post("/api/export", headers=AUTH, json={**body, "overwrite": True})
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "folder_not_writable"
+    assert r.json()["error"]["params"]["path"] == str(vault)
+
+    (root / "campaign.toml").write_text("schema_version = 7", encoding="utf-8")
+    r = client.post("/api/export/preview", headers=AUTH, json=body)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "campaign_config_unreadable"

@@ -1,0 +1,123 @@
+---
+tags: [bg3, campagna, salvataggio]
+data_salvataggio: {{ stamp }}
+{% if number is not none %}
+dopo_sessione: {{ number }}
+{% endif %}
+luogo: {{ region ~ " (" ~ level ~ ")" if region else level }}
+snapshot: {{ snapshot_id }}
+---
+
+# Stato del salvataggio dopo {{ label }}
+
+**Salvataggio:** {{ save_name }}, {{ date }} alle {{ time }} (fine della {{ "[[" ~ chronicle ~ "|" ~ label ~ "]]" if chronicle else label }}) · **Luogo:** {{ region ~ " (`" ~ level ~ "`)" if region else "`" ~ level ~ "`" }} · **Giorno di gioco:** {{ game_day if game_day is not none else "—" }} · **Tempo di gioco:** circa {{ hours }} ore · **Versione:** {{ version }}{{ ", " ~ difficulty if difficulty }} · **Capo del party al salvataggio:** {{ leader }}
+
+> Nota generata da BG3 Chronicles dallo snapshot `{{ snapshot_id }}` il {{ today }}. I nomi tra `backtick` sono quelli interni del gioco.{% if not include_texts %} I testi del gioco (passi delle missioni, battute dei dialoghi) sono esclusi.{% endif %}
+
+
+{% if mods %}
+Mod attive: {{ mods | join(", ") }}.
+{% endif %}
+
+---
+
+## La compagnia
+
+| Personaggio | Giocatore | Classe | Razza | Livello | PE totali |
+|---|---|---|---|---|---|
+{% for p in party %}
+| {{ p.name | cell }} | {{ p.player | cell }} | {{ p.classes | cell }} | {{ p.race | cell }} | {{ p.level | cell }} | {{ p.xp | cell }} |
+{% endfor %}
+
+{% if camp %}
+Al campo, oltre al party:
+{% for c in camp %}
+- **{{ c.name }}**{% if c.kind == "hireling" %}, mercenario{% endif %}{% if c.player %} (di {{ c.player }}){% endif %}
+
+{% endfor %}
+{% endif %}
+
+## Equipaggiamento notevole
+
+{% for e in equipment %}
+**{{ e.name }}:** {{ e["items"] | join(", ") if e["items"] else "niente di notevole" }}{% if e.others %}; più {{ e.others }} oggetti comuni (consumabili, alchimia, bottino){% endif %}.
+
+{% endfor %}
+{% if changes %}
+## Cosa è cambiato da {{ changes.since }}
+
+{% if changes.completed %}
+- **Missioni completate:** {{ changes.completed | join(", ") }}.
+{% endif %}
+{% if changes.new %}
+- **Missioni nuove:** {{ changes.new | join(", ") }}.
+{% endif %}
+{% for l in changes.levels %}
+- **{{ l.name }}** passa dal livello {{ l.before }} al {{ l.after }}.
+{% endfor %}
+{% if changes.joined %}
+- **Entrano nel party:** {{ changes.joined | join(", ") }}.
+{% endif %}
+{% if changes.left %}
+- **Escono dal party:** {{ changes.left | join(", ") }}.
+{% endif %}
+{% for a in changes.approval %}
+- Approvazione di **{{ a.companion }}** verso {{ a.towards }}: {{ a.before if a.before is not none else "—" }} → {{ a.after }}{{ " (" ~ (a.delta | signed) ~ ")" if a.delta is not none }}.
+{% endfor %}
+{% for owner, items in changes["items"] %}
+- **{{ owner }}** ha ottenuto: {{ items | join(", ") }}.
+{% endfor %}
+{% if changes.deaths %}
+- **Morti:** {{ changes.deaths | join(", ") }}.
+{% endif %}
+{% if changes.days is not none %}
+- Giorni passati: {{ changes.days }}. Prove di dado registrate: {{ changes.rolls }}, superate {{ changes.rolls_passed }}.
+{% endif %}
+
+{% endif %}
+## Missioni in corso
+
+{% for q in active %}
+- **{{ q.title or "`" ~ q.id ~ "`" }}**{% if q.title %} (`{{ q.id }}`){% endif %}{% if q.step %}: ultimo passo `{{ q.step }}`{% endif %}{% if q.text %}. {{ q.text }}{% endif %}
+
+{% else %}
+Nessuna.
+{% endfor %}
+
+## Missioni completate
+
+{% if completed %}
+{{ completed | join(" · ") }}
+{% else %}
+Nessuna.
+{% endif %}
+
+## Registro dialoghi
+
+Il gioco tiene solo gli ultimi 100 dialoghi. Le prove di dado registrate (P = passiva):
+
+| Giorno | Dialogo | Chi | Prova |
+|---|---|---|---|
+{% for r in rolls %}
+| {{ r.day }} | {{ r.dialog }} | {{ r.who }} | {{ r.rolls }} |
+{% endfor %}
+
+{% if approval %}
+## Approvazione dei compagni
+
+| Compagno | Approvazione |
+|---|---|
+{% for a in approval %}
+| {{ a.companion | cell }} | {% for who, value in a.towards.items() %}{{ who | cell }} {{ value }}{{ " · " if not loop.last }}{% endfor %} |
+{% endfor %}
+
+{% endif %}
+## Note sui dati
+
+- Flag attivi: {{ flags }}, di cui {{ flags_unresolved }} senza nome (solo GUID).
+- Dialoghi nel registro: {{ dialogs }}.
+{% if not has_texts %}
+- Mancano le tabelle di lookup o i testi del gioco: titoli delle missioni e nomi degli oggetti restano interni.
+{% endif %}
+- Le posizioni dei waypoint includono anche zone degli atti successivi, quindi non indicano cosa avete davvero visitato.
+- Copia dei dati: `{{ snapshot_id }}/state.json` nella cartella dei dati.

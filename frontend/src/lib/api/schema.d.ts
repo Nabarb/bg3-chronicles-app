@@ -95,8 +95,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Export Markdown */
+        /**
+         * Export Markdown
+         * @description Write the note and the copy of ``state.json``; ``export_exists`` unless ``overwrite``.
+         */
         post: operations["export_markdown_api_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description The note as it would be written, and whether its files already exist.
+         */
+        post: operations["preview_api_export_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -629,6 +652,74 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ExportPreview */
+        ExportPreview: {
+            data: components["schemas"]["ExportTarget"];
+            /** Export Dir */
+            export_dir: string | null;
+            /** Markdown */
+            markdown: string;
+            note: components["schemas"]["ExportTarget"];
+        };
+        /** ExportRequest */
+        ExportRequest: {
+            /**
+             * Include Texts
+             * @description Write quest step texts (game text) into the note
+             * @default false
+             */
+            include_texts: boolean;
+            /**
+             * Lang
+             * @description Language of the note (default: the interface's)
+             */
+            lang?: ("en" | "it") | null;
+            /** Snapshot Id */
+            snapshot_id: string;
+        };
+        /** ExportResult */
+        ExportResult: {
+            /** Data */
+            data: string;
+            /** Note */
+            note: string;
+        };
+        /** ExportTarget */
+        ExportTarget: {
+            /** Exists */
+            exists: boolean;
+            /**
+             * Path
+             * @description Absolute path; null without an export folder
+             */
+            path: string | null;
+            /**
+             * Relative
+             * @description Path under the export folder, '/' separated
+             */
+            relative: string;
+        };
+        /** ExportWrite */
+        ExportWrite: {
+            /**
+             * Include Texts
+             * @description Write quest step texts (game text) into the note
+             * @default false
+             */
+            include_texts: boolean;
+            /**
+             * Lang
+             * @description Language of the note (default: the interface's)
+             */
+            lang?: ("en" | "it") | null;
+            /**
+             * Overwrite
+             * @default false
+             */
+            overwrite: boolean;
+            /** Snapshot Id */
+            snapshot_id: string;
+        };
         /** GameInfo */
         GameInfo: {
             /** Languages */
@@ -1064,8 +1155,21 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportWrite"];
+            };
+        };
         responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportResult"];
+                };
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -1084,13 +1188,46 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+        };
+    };
+    preview_api_export_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
             /** @description Successful Response */
-            501: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ExportPreview"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

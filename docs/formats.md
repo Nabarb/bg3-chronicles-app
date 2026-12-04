@@ -148,7 +148,7 @@ player = "nabarb"        # a nickname above; absent: unassigned
 
 `GET /api/campaign/config?lang=` returns the settings (or defaults named after the folder), the
 candidates (configured characters first, then the latest snapshot's new ones, with level and
-classes) and `export_preview`, the files the Markdown export (M1-19) writes for the latest
+classes) and `export_preview`, the files the Markdown export (below) writes for the latest
 snapshot, relative to `export_dir`. `PUT /api/campaign/config` validates and writes; errors are
 `player_without_nickname`, `duplicate_player`, `duplicate_character`, `unknown_character_kind`,
 `unknown_player`, `path_not_absolute`.
@@ -156,3 +156,33 @@ snapshot, relative to `export_dir`. `PUT /api/campaign/config` validates and wri
 The extraction still names party members and dialog choosers with the legacy constants of
 `save/legacy_campaign.py`, so that `state.json` stays equal to the legacy output; the exports
 (M1-19) and the session diary (M2) read the names from `campaign.toml`.
+
+## Markdown export (M1-19)
+
+`bg3chronicles.export` renders the note "Save state after <session>" of one snapshot from the
+Jinja template `export/templates/save_note.<en|it>.md.j2` (bundled by `packaging/build.py`) and
+writes two files under `export_dir`, with folder names in the note's language:
+
+```
+<export_dir>/Campaign journal/Saves/<YYYY-MM-DD> Save state after <session>.md
+<export_dir>/Campaign journal/data/<snapshot id>/state.json      # copy of the snapshot's file
+```
+
+The date is the save time in this computer's time zone. The note has a frontmatter (`tags`,
+`save_date`, `after_session` when the label ends with a number, `place`, `snapshot`), a header
+line linking the session chronicle (`[[name|Session NN]]`, the first note in `export_dir` whose
+name contains the label), the mods, then: the party (names and players from `campaign.toml`;
+companions show who guides them), the characters at camp, notable equipment (item ids starting
+with `OBJ_`, `ALCH_`, `CONS_`, `LOOT_`, `SCL_`, `Toy_` are only counted), what changed since the
+previous snapshot, quests in progress (without `HIDDEN_*`) and completed, the dice rolls of the
+dialog log, companion approval and notes on the data.
+
+"What changed" uses the semantic diff with the snapshot just before in the index, only when it
+can belong to the same playthrough (same Honour Mode setting, no more play time). Quest step
+texts are game text: they are written only with `include_texts`.
+
+`POST /api/export/preview` `{snapshot_id, lang?, include_texts}` returns the Markdown and both
+targets (`relative`, absolute `path` or null without `export_dir`, `exists`). `POST /api/export`
+takes the same body plus `overwrite` and returns the written paths; the note is written through a
+temporary file. Errors: `snapshot_not_found` (404), `snapshot_not_extracted`, `no_export_dir`,
+`export_exists` with `path` (409), `folder_not_writable`, `campaign_config_unreadable`.
