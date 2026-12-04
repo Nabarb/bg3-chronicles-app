@@ -8,7 +8,7 @@
     {#each errors.list as e (e.id)}
       <div class="error">
         <span>{describe(e)}</span>
-        <button onclick={() => dismiss(e.id)} aria-label={t('error.dismiss')}>×</button>
+        <button onclick={() => dismiss(e.id)} aria-label={t('error_dismiss')}>×</button>
       </div>
     {/each}
   </div>

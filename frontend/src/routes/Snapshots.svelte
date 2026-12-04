@@ -21,15 +21,15 @@
   load()
 </script>
 
-<PageHeader eyebrow={t('nav.snapshots')} title={t('snapshots.title')} />
+<PageHeader eyebrow={t('nav_snapshots')} title={t('snapshots_title')} />
 
 <section class="card">
   {#if noCampaign}
-    <p class="muted">{t('snapshots.no_campaign')} <a href={href('campaign')}>{t('nav.campaign')}</a></p>
+    <p class="muted">{t('snapshots_no_campaign')} <a href={href('campaign')}>{t('nav_campaign')}</a></p>
   {:else if list === null}
-    <p class="muted">{t('common.loading')}</p>
+    <p class="muted">{t('common_loading')}</p>
   {:else if list.length === 0}
-    <p class="muted">{t('snapshots.empty')}</p>
+    <p class="muted">{t('snapshots_empty')}</p>
   {:else}
     {#each list as s (s.snapshot_id)}
       <div class="row">

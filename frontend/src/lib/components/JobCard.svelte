@@ -12,13 +12,13 @@
 
 <div class="job" aria-live="polite">
   <div class="head">
-    <span>{t(`job.kind.${job.kind}`)}</span>
-    {#if p}<span class="muted">{t(`job.phase.${p.phase}`)} · {p.done} / {p.total}</span>{/if}
-    <span class="pill {tone}">{t(`job.state.${job.state}`)}</span>
+    <span>{t(`job_kind_${job.kind}`)}</span>
+    {#if p}<span class="muted">{t(`job_phase_${p.phase}`)} · {p.done} / {p.total}</span>{/if}
+    <span class="pill {tone}">{t(`job_state_${job.state}`)}</span>
   </div>
-  <ProgressBar done={p?.done} total={p?.total} label={t(`job.kind.${job.kind}`)} />
+  <ProgressBar done={p?.done} total={p?.total} label={t(`job_kind_${job.kind}`)} />
   {#if running}
-    <button onclick={() => cancel(job.id)}>{t('job.cancel')}</button>
+    <button onclick={() => cancel(job.id)}>{t('job_cancel')}</button>
   {/if}
 </div>
 

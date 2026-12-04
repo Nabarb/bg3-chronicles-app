@@ -46,59 +46,59 @@
   load()
 </script>
 
-<PageHeader eyebrow={t('nav.settings')} title={t('settings.title')} />
+<PageHeader eyebrow={t('nav_settings')} title={t('settings_title')} />
 
 <section class="card">
-  <h2>{t('settings.appearance')}</h2>
+  <h2>{t('settings_appearance')}</h2>
   <div class="row">
-    <label class="label" for="theme">{t('settings.theme')}</label>
+    <label class="label" for="theme">{t('settings_theme')}</label>
     <select id="theme" bind:value={theme.mode}>
-      {#each modes as m (m)}<option value={m}>{t(`theme.${m}`)}</option>{/each}
+      {#each modes as m (m)}<option value={m}>{t(`theme_${m}`)}</option>{/each}
     </select>
   </div>
   <div class="row">
-    <label class="label" for="lang">{t('settings.language')}</label>
+    <label class="label" for="lang">{t('settings_language')}</label>
     <select id="lang" bind:value={i18n.locale}>
-      {#each locales as l (l)}<option value={l}>{t(`language.${l}`)}</option>{/each}
+      {#each locales as l (l)}<option value={l}>{t(`language_${l}`)}</option>{/each}
     </select>
   </div>
 </section>
 
 <section class="card">
-  <h2>{t('settings.game')}</h2>
+  <h2>{t('settings_game')}</h2>
   {#if status}
     <div class="row">
-      <span class="label muted">{t('settings.game_folder')}</span>
-      <span>{status.game ? status.game.root : t('settings.not_found')}</span>
+      <span class="label muted">{t('settings_game_folder')}</span>
+      <span>{status.game ? status.game.root : t('settings_not_found')}</span>
     </div>
     {#if status.game}
       <div class="row">
-        <span class="label muted">{t('settings.game_version')}</span><span>{status.game.version ?? '—'}</span>
+        <span class="label muted">{t('settings_game_version')}</span><span>{status.game.version ?? '—'}</span>
       </div>
     {/if}
     <div class="row">
-      <span class="label muted">{t('settings.saves_folder')}</span>
-      <span>{status.savegames_dir ?? t('settings.not_found')}</span>
+      <span class="label muted">{t('settings_saves_folder')}</span>
+      <span>{status.savegames_dir ?? t('settings_not_found')}</span>
     </div>
     {#if status.lookup}
       <div class="row">
-        <span class="label muted">{t('settings.lookup')}</span>
-        <span class="pill {status.lookup.status === 'ready' ? 'good' : ''}">{t(`lookup.status.${status.lookup.status}`)}</span>
+        <span class="label muted">{t('settings_lookup')}</span>
+        <span class="pill {status.lookup.status === 'ready' ? 'good' : ''}">{t(`lookup_status_${status.lookup.status}`)}</span>
         <button onclick={buildLookup} disabled={!!lookupJob && jobs.get(lookupJob)?.state === 'running'}>
-          {t('settings.build_lookup')}
+          {t('settings_build_lookup')}
         </button>
       </div>
     {/if}
     {#if jobs.get(lookupJob)}<JobCard job={jobs.get(lookupJob)!} />{/if}
   {:else}
-    <p class="muted">{t('common.loading')}</p>
+    <p class="muted">{t('common_loading')}</p>
   {/if}
 </section>
 
 <section class="card">
-  <h2>{t('settings.diagnostics')}</h2>
-  <p class="muted">{t('settings.demo_hint')}</p>
-  <button class="primary" onclick={runDemo}>{t('settings.demo')}</button>
+  <h2>{t('settings_diagnostics')}</h2>
+  <p class="muted">{t('settings_demo_hint')}</p>
+  <button class="primary" onclick={runDemo}>{t('settings_demo')}</button>
   {#if jobs.get(demoJob)}<div class="job"><JobCard job={jobs.get(demoJob)!} /></div>{/if}
 </section>
 

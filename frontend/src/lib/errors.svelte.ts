@@ -23,10 +23,10 @@ export function dismiss(id: number): void {
   list = list.filter((x) => x.id !== id)
 }
 
-/** The text for an error code: `error.<code>`, or the generic message for unknown codes. */
+/** The text for an error code: `error_<code>`, or the generic message for unknown codes. */
 export function describe(e: { code: string; params: Record<string, unknown> }): string {
-  const key = `error.${e.code}`
-  return has(key) ? t(key, e.params) : t('error.unknown', { code: e.code })
+  const key = `error_${e.code}`
+  return has(key) ? t(key, e.params) : t('error_unknown', { code: e.code })
 }
 
 window.addEventListener('unhandledrejection', (ev) => report(ev.reason))

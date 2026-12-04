@@ -19,5 +19,5 @@
     "resolveJsonModule": true,
     "strict": true
   },
-  "include": ["src/**/*.ts", "src/**/*.js", "src/**/*.svelte", "messages/*.json"]
+  "include": ["src/**/*.ts", "src/**/*.js", "src/**/*.svelte"]
 }
