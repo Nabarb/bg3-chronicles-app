@@ -15,7 +15,16 @@ from bg3chronicles.api import errors
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.deps import Ctx, require_token
 from bg3chronicles.api.models import ErrorBody, Health, PageReport
-from bg3chronicles.api.routers import campaign, diff, export, jobs, saves, setup, snapshots
+from bg3chronicles.api.routers import (
+    campaign,
+    diff,
+    export,
+    jobs,
+    saves,
+    sessions,
+    setup,
+    snapshots,
+)
 
 system = APIRouter(tags=["system"])
 
@@ -50,6 +59,7 @@ def create_app(ctx: AppContext) -> FastAPI:
         campaign.router,
         saves.router,
         snapshots.router,
+        sessions.router,
         diff.router,
         export.router,
         jobs.router,

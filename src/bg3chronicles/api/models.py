@@ -251,3 +251,60 @@ class ExportPreview(BaseModel):
 class ExportResult(BaseModel):
     note: str
     data: str
+
+
+class SessionStages(BaseModel):
+    snapshots: bool = Field(description="Both snapshots chosen and still in the campaign")
+    recording: bool
+    transcript: bool
+    drafts: bool
+
+
+class SessionEntry(BaseModel):
+    session_id: str
+    number: int
+    label: str | None
+    played_on: str = Field(description="Day of play, YYYY-MM-DD")
+    snapshot_before: str | None
+    snapshot_after: str | None
+    stages: SessionStages
+    missing: list[str] = Field(description="Snapshot ids the session points to that are gone")
+
+
+class Session(SessionEntry):
+    created_at: str | None = None
+    recording: dict[str, Any] | None = None
+    transcript: dict[str, Any] | None = None
+    drafts: list[dict[str, Any]] = []
+
+
+class SessionProposal(BaseModel):
+    number: int
+    played_on: str
+    snapshot_before: str | None
+    snapshot_after: str | None
+
+
+class SessionCreate(BaseModel):
+    """Fields left out are proposed from the snapshots (``GET /api/sessions/proposal``)."""
+
+    number: int | None = Field(default=None, ge=1)
+    label: str | None = Field(default=None, max_length=80)
+    played_on: datetime.date | None = None
+    snapshot_before: str | None = None
+    snapshot_after: str | None = None
+
+
+class SessionUpdate(BaseModel):
+    """Only the fields sent change; null clears a snapshot or the label."""
+
+    number: int | None = Field(default=None, ge=1)
+    label: str | None = Field(default=None, max_length=80)
+    played_on: datetime.date | None = None
+    snapshot_before: str | None = None
+    snapshot_after: str | None = None
+
+
+class SessionDeleted(BaseModel):
+    session_id: str
+    trashed: bool = Field(description="Moved to the recycle bin (false: deleted for good)")

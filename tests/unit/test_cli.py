@@ -258,3 +258,47 @@ def test_lookup_needs_the_language(
     cfg.parent.mkdir(parents=True)
     cfg.write_text('game_language = "Italian"\n', encoding="utf-8")
     assert run("setup", "--lookup")[2] == "The game has no texts in Italian.\n"
+
+
+def test_sessions(saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bg3chronicles.snapshots import SnapshotStore
+    from tests.unit.test_sessions import add_snapshot
+
+    run("setup", "--ui-language", "en")
+    camp = tmp_path / "Onore"
+    run("campaign", str(camp))
+    assert run("session", "list")[1].startswith("No sessions yet")
+    store = SnapshotStore.open(camp)
+    add_snapshot(store, "s03", "2026-11-27T22:41:00Z", label="Sessione 03", game_time=20)
+    add_snapshot(store, "s04", "2026-12-03T23:59:00Z", label="Sessione 04", game_time=30)
+
+    code, out, _ = run("session", "new", "--label", "Goblins", "--date", "2026-12-03")
+    assert code == 0 and out == ("Session 4 created as 2026-12-03_s04 (snapshots: s03 → s04).\n")
+    code, out, _ = run("session", "new", "--date", "2026-12-10", "--before", "s04",
+                       "--after", "none")  # fmt: skip
+    assert code == 0 and "(snapshots: s04 → —)" in out
+    rows = run("session", "list")[1].splitlines()
+    assert rows[0].split() == ["SESSION", "NO.", "DAY", "BEFORE", "AFTER", "DONE"]
+    assert rows[1].split() == ["2026-12-03_s04", "4", "2026-12-03", "s03", "s04", "snapshots"]
+    assert rows[2].split()[-1] == "—"
+
+    code, out, _ = run("session", "show", "2026-12-03_s04")
+    assert code == 0 and out.splitlines()[:3] == [
+        "Session 4 Goblins · 2026-12-03",
+        "Snapshots: s03 → s04",
+        "  snapshots: done",
+    ]
+    shutil.rmtree(store.path("s03"))
+    store.rebuild_index()
+    assert (
+        "snapshot s03 is no longer in the campaign" in run("session", "show", "2026-12-03_s04")[1]
+    )
+
+    code, _, err = run("session", "new", "--number", "4")
+    assert code == 1 and err == "There is already a session number 4.\n"
+    assert run("session", "show", "nope")[2] == "Session nope not found.\n"
+    code, _, err = run("session", "delete", "2026-12-10_s05")
+    assert code == 1 and "--yes" in err
+    monkeypatch.setattr("send2trash.send2trash", lambda p: shutil.rmtree(p))
+    code, out, _ = run("session", "delete", "2026-12-10_s05", "--yes")
+    assert code == 0 and out == "Session 2026-12-10_s05 moved to the recycle bin.\n"

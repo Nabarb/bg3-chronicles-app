@@ -1,6 +1,6 @@
-// Hash routing: `#/saves`, `#/settings`, `#/snapshots/<id>`... (the app is a single page served
+// Hash routing: `#/saves`, `#/settings`, `#/snapshots/<id>`, `#/sessions/<id>`... (the app is a single page served
 // by the local API). The optional second segment is the route's parameter.
-export const routes = ['campaign', 'saves', 'snapshots', 'compare', 'settings', 'setup'] as const
+export const routes = ['campaign', 'saves', 'snapshots', 'sessions', 'compare', 'settings', 'setup'] as const
 export type Route = (typeof routes)[number]
 
 type Location = { route: Route; param: string | null }

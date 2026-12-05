@@ -37,7 +37,7 @@ from bg3chronicles.diff import semantic_diff
 from bg3chronicles.i18n import Locale, format_date, format_number, t
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.save import PORTRAITS_INDEX
-from bg3chronicles.snapshots import SnapshotStore
+from bg3chronicles.snapshots import SnapshotStore, same_run
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 COMPLETED = "CompletedQuests"
@@ -285,17 +285,6 @@ def _shown(quest: dict[str, Any]) -> bool:
 def _quest(quest: dict[str, Any]) -> str:
     title = quest.get("title")
     return title if title and not str(title).startswith("%%%") else f"`{quest['id']}`"
-
-
-def same_run(
-    before: tuple[dict[str, Any], dict[str, Any]], after: tuple[dict[str, Any], dict[str, Any]]
-) -> bool:
-    """Whether the earlier snapshot can be from the same playthrough as the later one: same
-    Honour Mode setting and no less play time. A campaign folder may hold saves of other runs."""
-    (b_meta, b_state), (a_meta, a_state) = before, after
-    return bool(b_meta.get("honour")) == bool(a_meta.get("honour")) and (
-        b_state.get("game_time_s") or 0
-    ) <= (a_state.get("game_time_s") or 0)
 
 
 def _changes(
