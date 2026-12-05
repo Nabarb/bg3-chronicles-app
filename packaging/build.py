@@ -28,6 +28,8 @@ FRONTEND = ROOT / "frontend"
 WEB = ROOT / "src" / "bg3chronicles" / "web"
 I18N = ROOT / "src" / "bg3chronicles" / "i18n"
 TEMPLATES = ROOT / "src" / "bg3chronicles" / "export" / "templates"
+ASSETS = ROOT / "src" / "bg3chronicles" / "assets"
+ICON = ASSETS / "bg3chronicles.ico"
 OUT = ROOT / "build" / "app"
 NAME = "BG3Chronicles"
 
@@ -55,11 +57,13 @@ def pyinstaller() -> Path:
             sys.executable, "-m", "PyInstaller",
             "--noconfirm", "--clean", "--onedir", "--windowed",
             "--name", NAME,
+            "--icon", str(ICON),
             "--paths", str(ROOT / "src"),
             "--collect-submodules", "bg3chronicles",
             "--add-data", f"{WEB}{os.pathsep}bg3chronicles/web",
             "--add-data", f"{I18N}{os.pathsep}bg3chronicles/i18n",
             "--add-data", f"{TEMPLATES}{os.pathsep}bg3chronicles/export/templates",
+            "--add-data", f"{ASSETS}{os.pathsep}bg3chronicles/assets",
             "--distpath", str(OUT / "dist"),
             "--workpath", str(OUT / "work"),
             "--specpath", str(OUT),

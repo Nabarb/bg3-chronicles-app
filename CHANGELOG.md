@@ -35,6 +35,8 @@ snapshot of each session and see what changed. Tested on game version 4.1.1.
 - **Per-user installer** (no administrator rights) and portable zip. Uninstalling keeps
   configuration, tables and campaigns.
 - README, quick guide with FAQ in both languages, and an About card with the disclaimer.
+- Logo (light and dark variants in the sidebar) and application icon for the window, the
+  executable, the installer and the page.
 
 ### Safety
 

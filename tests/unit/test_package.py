@@ -24,3 +24,13 @@ def test_versions_agree() -> None:
     assert lock["version"] == lock["packages"][""]["version"] == version
     changelog = (ROOT / "CHANGELOG.md").read_text("utf-8")
     assert re.search(rf"^## \[{re.escape(version)}\]", changelog, re.MULTILINE)
+
+
+def test_icon_is_a_windows_icon() -> None:
+    """The window, the executable and the installer use this file (gui.py, packaging/)."""
+    from bg3chronicles.api.gui import icon_path
+
+    data = icon_path().read_bytes()
+    assert data[:4] == b"\0\0\1\0"  # ICO header
+    assert int.from_bytes(data[4:6], "little") >= 6  # several sizes, 16 to 256 px
+    assert icon_path().parent.name == "assets"

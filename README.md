@@ -1,3 +1,5 @@
+<img src="docs/img/icon.png" alt="" width="96" align="right">
+
 # BG3 Chronicles
 
 *[Leggi in italiano](README.it.md)*

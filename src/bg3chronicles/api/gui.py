@@ -38,6 +38,11 @@ def web_dir() -> Path:
     return Path(bg3chronicles.__file__).resolve().parent / "web"
 
 
+def icon_path() -> Path:
+    """The window icon (also the executable's and the installer's, see packaging/build.py)."""
+    return Path(bg3chronicles.__file__).resolve().parent / "assets" / "bg3chronicles.ico"
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -135,6 +140,7 @@ def run(dev: bool = False, selftest: str | None = None) -> int:
         if window is not None:
             window.destroy()
 
-    webview.start(watcher if selftest else None)
+    icon = icon_path()
+    webview.start(watcher if selftest else None, icon=str(icon) if icon.is_file() else None)
     server.should_exit = True
     return 0
