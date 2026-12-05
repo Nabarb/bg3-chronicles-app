@@ -30,11 +30,12 @@ from bg3chronicles.jobs import ProgressFn
 from bg3chronicles.lookup import build_cache, cache_status, default_root, languages
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.save import list_saves
+from bg3chronicles.sessions import SessionError, SessionStore
 from bg3chronicles.snapshots import SnapshotError, SnapshotStore
 from bg3chronicles.snapshots.store import iso_utc
 
 DEV_PORT = 8765  # same as bg3chronicles.api.gui.DEV_PORT (not imported: the API loads lazily)
-COMMANDS = ("gui", "setup", "campaign", "saves", "snapshot", "diff", "export")
+COMMANDS = ("gui", "setup", "campaign", "saves", "snapshot", "session", "diff", "export")
 
 
 class CliError(Exception):
@@ -126,6 +127,27 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     delete.add_argument("id", metavar=t("cli_snapshot_id", loc))
     delete.add_argument("--yes", action="store_true", help=t("cli_snapshot_delete_yes", loc))
     campaign_option(delete)
+
+    sess = command(sub, "session", "cli_session")
+    sactions = sess.add_subparsers(dest="action", metavar="{list,new,show,delete}")
+    sactions.required = True
+    campaign_option(command(sactions, "list", "cli_session_list"))
+    new = command(sactions, "new", "cli_session_new")
+    new.add_argument("--number", type=int, help=t("cli_session_number", loc))
+    new.add_argument("--label", help=t("cli_session_label", loc))
+    new.add_argument("--date", metavar=t("cli_date", loc), help=t("cli_session_date", loc))
+    new.add_argument("--before", metavar=t("cli_snapshot_id", loc),
+                     help=t("cli_session_before", loc))  # fmt: skip
+    new.add_argument("--after", metavar=t("cli_snapshot_id", loc),
+                     help=t("cli_session_after", loc))  # fmt: skip
+    campaign_option(new)
+    show = command(sactions, "show", "cli_session_show")
+    show.add_argument("id", metavar=t("cli_session_id", loc))
+    campaign_option(show)
+    sdel = command(sactions, "delete", "cli_session_delete")
+    sdel.add_argument("id", metavar=t("cli_session_id", loc))
+    sdel.add_argument("--yes", action="store_true", help=t("cli_session_delete_yes", loc))
+    campaign_option(sdel)
 
     diff = command(sub, "diff", "cli_diff")
     diff.add_argument("ids", nargs="*", metavar=t("cli_snapshot_id", loc),
@@ -394,6 +416,59 @@ def _pick(store: SnapshotStore, ids: list[str], count: int) -> list[str]:
     return entries[-count:]
 
 
+def _snapshot_opt(value: str | None) -> Any:
+    """``--before``/``--after``: an id, ``none`` for no snapshot, or left out (proposed)."""
+    if value is None:
+        return _PROPOSED
+    return None if value.lower() == "none" else value
+
+
+_PROPOSED: Any = object()
+
+
+def cmd_session(env: Env, args: argparse.Namespace) -> None:
+    store = SessionStore.open(env.store(args.campaign))
+    if args.action == "list":
+        entries = store.sessions()
+        if not entries:
+            env.say("cli_session_none")
+            return
+        cols = ("session", "number", "day", "before", "after", "stages")
+        rows = [[t(f"cli_col_{c}", env.locale) for c in cols]]
+        for e in entries:
+            done = [t(f"cli_stage_{k}", env.locale) for k, v in e["stages"].items() if v]
+            rows.append([e["session_id"], str(e["number"]), e["played_on"],
+                         e["snapshot_before"] or "—", e["snapshot_after"] or "—",
+                         ", ".join(done) or "—"])  # fmt: skip
+        _table(rows, env.out)
+    elif args.action == "new":
+        fields: dict[str, Any] = {"number": args.number, "label": args.label,
+                                  "played_on": args.date}  # fmt: skip
+        for key, value in (("snapshot_before", args.before), ("snapshot_after", args.after)):
+            opt = _snapshot_opt(value)
+            if opt is not _PROPOSED:
+                fields[key] = opt
+        s = store.create(**fields)
+        env.say("cli_session_created", id=s["session_id"], number=s["number"],
+                before=s["snapshot_before"] or "—", after=s["snapshot_after"] or "—")  # fmt: skip
+    elif args.action == "show":
+        s = store.get(args.id)
+        env.say("cli_session_header", number=s["number"], label=s["label"] or "",
+                day=s["played_on"])  # fmt: skip
+        env.say("cli_session_snapshots", before=s["snapshot_before"] or "—",
+                after=s["snapshot_after"] or "—")  # fmt: skip
+        for sid in s["missing"]:
+            env.say("cli_session_missing", id=sid)
+        for key, done in s["stages"].items():
+            status = t("cli_stage_done" if done else "cli_stage_todo", env.locale)
+            env.say("cli_session_stage", stage=t(f"cli_stage_{key}", env.locale), status=status)
+    else:
+        if not args.yes:
+            raise CliError("session_delete_needs_yes", id=args.id)
+        trashed = store.delete(args.id)
+        env.say("cli_session_deleted_trash" if trashed else "cli_session_deleted_gone", id=args.id)
+
+
 def cmd_diff(env: Env, args: argparse.Namespace) -> None:
     store = env.store(args.campaign)
     if len(args.ids) not in (0, 2):
@@ -450,6 +525,7 @@ HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
     "campaign": cmd_campaign,
     "saves": cmd_saves,
     "snapshot": cmd_snapshot,
+    "session": cmd_session,
     "diff": cmd_diff,
     "export": cmd_export,
 }
@@ -474,7 +550,7 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None,
     except CliError as e:
         print(t(f"cli_error_{e.code}", env.locale, **e.params), file=err)
         return 1
-    except (SnapshotError, ExportError) as e:
+    except (SnapshotError, ExportError, SessionError) as e:
         print(t(f"cli_error_{e.code}", env.locale, **{"error": "", **e.params}), file=err)
         return 1
     except OSError as e:

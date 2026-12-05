@@ -111,6 +111,43 @@ with `"regenerate": true` regenerates the existing snapshot when the save's hash
 store (status `regenerated`) and imports normally otherwise.
 
 
+## Sessions (`bg3chronicles.sessions`, M2-01)
+
+A play session ties together the snapshots before and after an evening of play; the recording,
+its transcript and the journal drafts join it in the next M2 tasks. One folder per session under
+the campaign folder:
+
+```
+sessions/<session id>/session.json   # e.g. sessions/2026-12-03_s04/
+sessions/index.json                  # derived from the session.json files only: rebuildable
+```
+
+`session.json` (`SESSION_SCHEMA_VERSION` 1):
+
+| Key | Meaning |
+|---|---|
+| `schema_version`, `session_id` | the id is `<played_on>_s<number>` (two digits), with `-2`, `-3`... if taken; it stays when the number or the day change |
+| `number` | from 1, unique in the campaign |
+| `label` | optional title, at most 80 characters |
+| `played_on` | day of play, `YYYY-MM-DD`; proposed from the "after" save, where a save made before 06:00 counts for the evening before |
+| `created_at` | UTC, to the second |
+| `snapshot_before`, `snapshot_after` | snapshot ids or null; "before" must not be saved after "after" |
+| `recording`, `transcript` | null until M2-02 and M2-03 |
+| `drafts` | empty until M2-09 |
+
+A new session is proposed with the latest snapshot as "after" and the one just before it as
+"before" when it can be from the same playthrough (same rule as the export: same Honour Mode
+setting, no less play time), the next number (for the first session, the trailing number of the
+latest snapshot's label) and the day of the "after" save. A session points to snapshots and never
+copies them: deleting a snapshot leaves its id in the session, and the API and the CLI report it
+in `missing`. Deleting a session sends its folder to the recycle bin and keeps the snapshots.
+
+`sessions/index.json` (`SESSION_INDEX_SCHEMA_VERSION` 1) holds the keys above but
+`schema_version` and `created_at`, ordered by number. API: `GET/POST /api/sessions`,
+`GET /api/sessions/proposal`, `GET/PATCH/DELETE /api/sessions/{id}`; each session in a response
+also carries `stages` (`snapshots`, `recording`, `transcript`, `drafts`: done or not) and
+`missing`. CLI: `bg3c session list|new|show|delete`.
+
 ## Semantic diff (M1-11)
 
 `bg3chronicles.diff.semantic_diff(before, after, after_text=None)` compares any two `state.json`

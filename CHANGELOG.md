@@ -4,6 +4,15 @@ All notable changes to BG3 Chronicles. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (0.x: anything may still change).
 
+## [Unreleased]
+
+### Added
+
+- **Sessions:** a play session ties together the snapshots before and after an evening of play,
+  proposed from the latest two; number, title and day can be changed, and the session links to
+  the comparison of its snapshots. Recording, transcript and journal will join it in the next
+  versions. Also from the command line: `bg3c session list|new|show|delete`.
+
 ## [0.1.0] - 2026-12-05
 
 First public preview, milestone "Save Insight": read your Baldur's Gate 3 saves, keep a

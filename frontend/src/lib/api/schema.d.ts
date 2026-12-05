@@ -289,6 +289,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sessions
+         * @description Sessions of the open campaign by number.
+         */
+        get: operations["sessions_api_sessions_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proposal
+         * @description What a new session would get: next number, day and snapshots before and after.
+         */
+        get: operations["proposal_api_sessions_proposal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_api_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete
+         * @description Delete a session (to the recycle bin when possible); its snapshots stay.
+         */
+        delete: operations["delete_api_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update */
+        patch: operations["update_api_sessions__session_id__patch"];
+        trace?: never;
+    };
     "/api/setup/complete": {
         parameters: {
             query?: never;
@@ -940,6 +1003,138 @@ export interface components {
              * @description Snapshot of the open campaign holding it
              */
             snapshot_id: string | null;
+        };
+        /** Session */
+        Session: {
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Drafts
+             * @default []
+             */
+            drafts: {
+                [key: string]: unknown;
+            }[];
+            /** Label */
+            label: string | null;
+            /**
+             * Missing
+             * @description Snapshot ids the session points to that are gone
+             */
+            missing: string[];
+            /** Number */
+            number: number;
+            /**
+             * Played On
+             * @description Day of play, YYYY-MM-DD
+             */
+            played_on: string;
+            /** Recording */
+            recording?: {
+                [key: string]: unknown;
+            } | null;
+            /** Session Id */
+            session_id: string;
+            /** Snapshot After */
+            snapshot_after: string | null;
+            /** Snapshot Before */
+            snapshot_before: string | null;
+            stages: components["schemas"]["SessionStages"];
+            /** Transcript */
+            transcript?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * SessionCreate
+         * @description Fields left out are proposed from the snapshots (``GET /api/sessions/proposal``).
+         */
+        SessionCreate: {
+            /** Label */
+            label?: string | null;
+            /** Number */
+            number?: number | null;
+            /** Played On */
+            played_on?: string | null;
+            /** Snapshot After */
+            snapshot_after?: string | null;
+            /** Snapshot Before */
+            snapshot_before?: string | null;
+        };
+        /** SessionDeleted */
+        SessionDeleted: {
+            /** Session Id */
+            session_id: string;
+            /**
+             * Trashed
+             * @description Moved to the recycle bin (false: deleted for good)
+             */
+            trashed: boolean;
+        };
+        /** SessionEntry */
+        SessionEntry: {
+            /** Label */
+            label: string | null;
+            /**
+             * Missing
+             * @description Snapshot ids the session points to that are gone
+             */
+            missing: string[];
+            /** Number */
+            number: number;
+            /**
+             * Played On
+             * @description Day of play, YYYY-MM-DD
+             */
+            played_on: string;
+            /** Session Id */
+            session_id: string;
+            /** Snapshot After */
+            snapshot_after: string | null;
+            /** Snapshot Before */
+            snapshot_before: string | null;
+            stages: components["schemas"]["SessionStages"];
+        };
+        /** SessionProposal */
+        SessionProposal: {
+            /** Number */
+            number: number;
+            /** Played On */
+            played_on: string;
+            /** Snapshot After */
+            snapshot_after: string | null;
+            /** Snapshot Before */
+            snapshot_before: string | null;
+        };
+        /** SessionStages */
+        SessionStages: {
+            /** Drafts */
+            drafts: boolean;
+            /** Recording */
+            recording: boolean;
+            /**
+             * Snapshots
+             * @description Both snapshots chosen and still in the campaign
+             */
+            snapshots: boolean;
+            /** Transcript */
+            transcript: boolean;
+        };
+        /**
+         * SessionUpdate
+         * @description Only the fields sent change; null clears a snapshot or the label.
+         */
+        SessionUpdate: {
+            /** Label */
+            label?: string | null;
+            /** Number */
+            number?: number | null;
+            /** Played On */
+            played_on?: string | null;
+            /** Snapshot After */
+            snapshot_after?: string | null;
+            /** Snapshot Before */
+            snapshot_before?: string | null;
         };
         /** SetupStatus */
         SetupStatus: {
@@ -1671,6 +1866,248 @@ export interface operations {
                 };
                 content: {
                     "image/webp": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    sessions_api_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionEntry"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_api_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    proposal_api_sessions_proposal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionProposal"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_api_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_api_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDeleted"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_api_sessions__session_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
                 };
             };
             /** @description Unauthorized */

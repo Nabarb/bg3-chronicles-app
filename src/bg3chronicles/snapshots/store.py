@@ -91,6 +91,17 @@ def _dump(obj: Any, path: Path) -> None:
     os.replace(tmp, path)
 
 
+def same_run(
+    before: tuple[dict[str, Any], dict[str, Any]], after: tuple[dict[str, Any], dict[str, Any]]
+) -> bool:
+    """Whether the earlier snapshot can be from the same playthrough as the later one: same
+    Honour Mode setting and no less play time. A campaign folder may hold saves of other runs."""
+    (b_meta, b_state), (a_meta, a_state) = before, after
+    return bool(b_meta.get("honour")) == bool(a_meta.get("honour")) and (
+        b_state.get("game_time_s") or 0
+    ) <= (a_state.get("game_time_s") or 0)
+
+
 class SnapshotStore:
     def __init__(self, root: str | os.PathLike[str], campaign_id: str | None = None) -> None:
         self.root = Path(root)

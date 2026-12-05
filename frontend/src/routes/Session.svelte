@@ -1,0 +1,221 @@
+<script lang="ts">
+  // One play session (M2-01): number, title, day, the snapshots before and after (with a link to
+  // their comparison), the stages of the journal and delete. Recording, transcript and drafts
+  // arrive with the next tasks of M2; for now they are shown as still to do.
+  import { api, call, type Schemas } from '../lib/api/client'
+  import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
+  import PageHeader from '../lib/components/PageHeader.svelte'
+  import { pairParam } from '../lib/compare'
+  import { report } from '../lib/errors.svelte'
+  import { i18n, t } from '../lib/i18n.svelte'
+  import { go, href, router } from '../lib/router.svelte'
+  import { playedOn, sessionTitle, stages } from '../lib/session'
+
+  type Session = Schemas['Session']
+  type Snap = Schemas['SnapshotEntry']
+
+  let session = $state<Session | null>(null)
+  let snaps = $state<Snap[]>([])
+  let number = $state(1)
+  let label = $state('')
+  let day = $state('')
+  let before = $state('')
+  let after = $state('')
+  let busy = $state(false)
+  let justSaved = $state(false)
+  let asking = $state(false)
+
+  function fill(s: Session): void {
+    session = s
+    number = s.number
+    label = s.label ?? ''
+    day = s.played_on
+    before = s.snapshot_before ?? ''
+    after = s.snapshot_after ?? ''
+  }
+
+  const dirty = $derived(
+    session !== null &&
+      (number !== session.number ||
+        label.trim() !== (session.label ?? '') ||
+        day !== session.played_on ||
+        before !== (session.snapshot_before ?? '') ||
+        after !== (session.snapshot_after ?? '')),
+  )
+
+  async function load(id: string): Promise<void> {
+    session = null
+    try {
+      const [s, list] = await Promise.all([
+        call(api.GET('/api/sessions/{session_id}', { params: { path: { session_id: id } } })),
+        call(api.GET('/api/snapshots')),
+      ])
+      snaps = list
+      fill(s)
+    } catch (err) {
+      report(err)
+    }
+  }
+
+  $effect(() => {
+    if (router.param) void load(router.param)
+  })
+
+  async function save(e: SubmitEvent): Promise<void> {
+    e.preventDefault()
+    if (!session) return
+    busy = true
+    try {
+      const body = {
+        number,
+        label: label.trim() || null,
+        played_on: day,
+        snapshot_before: before || null,
+        snapshot_after: after || null,
+      }
+      fill(await call(api.PATCH('/api/sessions/{session_id}', { params: { path: { session_id: session.session_id } }, body })))
+      justSaved = true
+      setTimeout(() => (justSaved = false), 2500)
+    } catch (err) {
+      report(err)
+    } finally {
+      busy = false
+    }
+  }
+
+  async function remove(): Promise<void> {
+    if (!session) return
+    try {
+      await call(api.DELETE('/api/sessions/{session_id}', { params: { path: { session_id: session.session_id } } }))
+      go('sessions')
+    } catch (err) {
+      report(err)
+    }
+  }
+
+  function snapLabel(s: Snap): string {
+    const when = s.save_time ? new Date(s.save_time).toLocaleString(i18n.locale, { dateStyle: 'medium', timeStyle: 'short' }) : ''
+    return [s.session_label || s.save_name || s.snapshot_id, when].filter(Boolean).join(' · ')
+  }
+</script>
+
+{#if session}
+  <PageHeader eyebrow={t('nav_sessions')} title={sessionTitle(session)}>
+    <a class="button" href={href('sessions')}>{t('common_back')}</a>
+    <button class="danger" onclick={() => (asking = true)}>{t('session_delete')}</button>
+  </PageHeader>
+  <p class="muted">{playedOn(session.played_on)}</p>
+
+  <form class="card" onsubmit={save}>
+    <h2>{t('session_details')}</h2>
+    <div class="grid">
+      <label class="field">
+        <span class="muted">{t('session_number')}</span>
+        <input type="number" min="1" step="1" bind:value={number} required />
+      </label>
+      <label class="field">
+        <span class="muted">{t('session_played_on')}</span>
+        <input type="date" bind:value={day} required />
+      </label>
+      <label class="field wide">
+        <span class="muted">{t('session_label')}</span>
+        <input bind:value={label} maxlength="80" placeholder={t('session_label_placeholder')} />
+      </label>
+      <label class="field">
+        <span class="muted">{t('session_before')}</span>
+        <select bind:value={before}>
+          <option value="">{t('session_no_snapshot')}</option>
+          {#each snaps as s (s.snapshot_id)}<option value={s.snapshot_id}>{snapLabel(s)}</option>{/each}
+        </select>
+      </label>
+      <label class="field">
+        <span class="muted">{t('session_after')}</span>
+        <select bind:value={after}>
+          <option value="">{t('session_no_snapshot')}</option>
+          {#each snaps as s (s.snapshot_id)}<option value={s.snapshot_id}>{snapLabel(s)}</option>{/each}
+        </select>
+      </label>
+    </div>
+    {#each session.missing as id (id)}
+      <p class="bad" role="alert">{t('session_snapshot_missing', { id })}</p>
+    {/each}
+    <div class="buttons">
+      <button class="primary" type="submit" disabled={!dirty || busy}>{t('session_save')}</button>
+      {#if justSaved}<span class="muted" role="status">{t('session_saved')}</span>{/if}
+      {#if session.snapshot_before && session.snapshot_after && session.stages.snapshots}
+        <a href={href('compare', pairParam(session.snapshot_before, session.snapshot_after))}>{t('session_compare')}</a>
+      {/if}
+    </div>
+  </form>
+
+  <section class="card">
+    <h2>{t('session_stages')}</h2>
+    <ol class="stages">
+      {#each stages as stage (stage)}
+        <li class="row">
+          <span class="pill" class:good={session.stages[stage]}>
+            {t(session.stages[stage] ? 'session_stage_done' : 'session_stage_todo')}
+          </span>
+          <span class="name">{t(`session_stage_${stage}`)}</span>
+          <span class="muted small">{t(`session_stage_${stage}_hint`)}</span>
+        </li>
+      {/each}
+    </ol>
+  </section>
+
+  <ConfirmDialog bind:open={asking} title={t('session_delete_title', { title: sessionTitle(session) })} confirmLabel={t('session_delete')} danger onconfirm={remove}>
+    <p>{t('session_delete_what')}</p>
+    <p class="muted">{t('session_delete_snapshots')}</p>
+  </ConfirmDialog>
+{:else}
+  <p class="muted">{t('common_loading')}</p>
+{/if}
+
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+    margin: 12px 0 16px;
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .buttons {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .stages {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+  }
+  .name {
+    font-weight: 600;
+    min-width: 120px;
+  }
+  .small {
+    font-size: 12px;
+  }
+  .bad {
+    color: var(--bad);
+  }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch);
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: inherit;
+    text-decoration: none;
+  }
+</style>

@@ -69,6 +69,7 @@ bg3c setup --game "C:\Program Files (x86)\Steam\steamapps\common\Baldurs Gate 3"
 bg3c campaign "C:\Users\me\Documents\BG3 campaign"
 bg3c saves --honour
 bg3c snapshot import HonourMode --label "Session 05"
+bg3c session new               # a play session with the last two snapshots
 bg3c diff                      # the last two snapshots
 bg3c export --print            # the note of the latest snapshot
 ```
