@@ -1,19 +1,52 @@
-"""``bg3c``: command line entry point. It provides only ``gui`` for now; M1-12 adds the commands
-for snapshots and diffs. Help texts come from the catalogs in ``bg3chronicles.i18n``, in the
+"""``bg3c``: command line entry point (M1-12). The whole M1 flow runs without the GUI: ``setup``
+(game, texts, lookup tables), ``campaign`` (open a campaign folder), ``saves``, ``snapshot``
+(list, import, regenerate, delete), ``diff`` and ``export``. Every text, help included, comes
+from the catalogs in ``bg3chronicles.i18n``, in the configured interface language or else the
 Windows display language.
 
-Without arguments (the packaged app's shortcut) it opens the GUI.
+Without arguments (the packaged app's shortcut) it opens the GUI. The commands use the core
+only; the API is imported by ``gui`` alone.
 """
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
-from typing import Any
+import datetime
+import json
+import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any, TextIO
 
-from bg3chronicles.i18n import Locale, system_language, t
+from bg3chronicles import config as config_mod
+from bg3chronicles import gamepaths
+from bg3chronicles.campaign import CampaignConfigError
+from bg3chronicles.campaign import load as load_campaign
+from bg3chronicles.diff import semantic_diff
+from bg3chronicles.export import ExportError, render_note, write_note
+from bg3chronicles.i18n import Locale, normalize, system_language, t
+from bg3chronicles.inputs import extraction_inputs
+from bg3chronicles.jobs import ProgressFn
+from bg3chronicles.lookup import build_cache, cache_status, default_root, languages
+from bg3chronicles.migrations import upgrade_state_text
+from bg3chronicles.save import list_saves
+from bg3chronicles.snapshots import SnapshotError, SnapshotStore
+from bg3chronicles.snapshots.store import iso_utc
 
 DEV_PORT = 8765  # same as bg3chronicles.api.gui.DEV_PORT (not imported: the API loads lazily)
+COMMANDS = ("gui", "setup", "campaign", "saves", "snapshot", "diff", "export")
+
+
+class CliError(Exception):
+    """A failure shown as ``cli_error_<code>`` on stderr, exit status 1."""
+
+    def __init__(self, code: str, **params: Any) -> None:
+        super().__init__(code, params)
+        self.code = code
+        self.params = params
+
+
+# ----------------------------------------------------------------------------- parser
 
 
 def _formatter(locale: Locale) -> type[argparse.HelpFormatter]:
@@ -35,27 +68,416 @@ def _localize(p: argparse.ArgumentParser, locale: Locale) -> None:
 def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     loc = locale or system_language()
     fmt = _formatter(loc)
+
+    def command(sub: Any, name: str, key: str) -> argparse.ArgumentParser:
+        p: argparse.ArgumentParser = sub.add_parser(
+            name, help=t(key, loc), description=t(key, loc), formatter_class=fmt, add_help=False
+        )
+        _localize(p, loc)
+        return p
+
+    def campaign_option(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--campaign", metavar=t("cli_folder", loc), help=t("cli_campaign_opt", loc))
+
     p = argparse.ArgumentParser(prog="bg3c", description=t("cli_description", loc),
                                 formatter_class=fmt, add_help=False)  # fmt: skip
     _localize(p, loc)
-    sub = p.add_subparsers(dest="command", metavar="gui")
-    gui = sub.add_parser("gui", help=t("cli_gui", loc), description=t("cli_gui", loc),
-                         formatter_class=fmt, add_help=False)  # fmt: skip
-    _localize(gui, loc)
+    sub = p.add_subparsers(dest="command", metavar="{" + ",".join(COMMANDS) + "}")
+
+    gui = command(sub, "gui", "cli_gui")
     gui.add_argument("--dev", action="store_true", help=t("cli_gui_dev", loc, port=DEV_PORT))
     metavar = t("cli_report", loc)
     gui.add_argument("--selftest", metavar=metavar,
                      help=t("cli_gui_selftest", loc, metavar=metavar))  # fmt: skip
+
+    setup = command(sub, "setup", "cli_setup")
+    setup.add_argument("--game", metavar=t("cli_folder", loc), help=t("cli_setup_game", loc))
+    setup.add_argument("--game-language", metavar=t("cli_language", loc),
+                       help=t("cli_setup_game_language", loc))  # fmt: skip
+    setup.add_argument("--ui-language", choices=("en", "it"), help=t("cli_setup_ui_language", loc))
+    setup.add_argument("--lookup", action="store_true", help=t("cli_setup_lookup", loc))
+
+    camp = command(sub, "campaign", "cli_campaign")
+    camp.add_argument("folder", nargs="?", metavar=t("cli_folder", loc),
+                      help=t("cli_campaign_folder", loc))  # fmt: skip
+
+    saves = command(sub, "saves", "cli_saves")
+    which = saves.add_mutually_exclusive_group()
+    which.add_argument("--honour", action="store_true", help=t("cli_saves_honour", loc))
+    which.add_argument("--normal", action="store_true", help=t("cli_saves_normal", loc))
+    campaign_option(saves)
+
+    snap = command(sub, "snapshot", "cli_snapshot")
+    actions = snap.add_subparsers(dest="action", metavar="{list,import,regenerate,delete}")
+    actions.required = True
+    campaign_option(command(actions, "list", "cli_snapshot_list"))
+    imp = command(actions, "import", "cli_snapshot_import")
+    imp.add_argument("save", metavar=t("cli_save", loc), help=t("cli_snapshot_import_save", loc))
+    imp.add_argument("--label", help=t("cli_snapshot_import_label", loc))
+    imp.add_argument("--regenerate", action="store_true",
+                     help=t("cli_snapshot_import_regenerate", loc))  # fmt: skip
+    campaign_option(imp)
+    regen = command(actions, "regenerate", "cli_snapshot_regenerate")
+    regen.add_argument("ids", nargs="*", metavar=t("cli_snapshot_id", loc),
+                       help=t("cli_snapshot_regenerate_ids", loc))  # fmt: skip
+    regen.add_argument("--all", action="store_true", help=t("cli_snapshot_regenerate_all", loc))
+    campaign_option(regen)
+    delete = command(actions, "delete", "cli_snapshot_delete")
+    delete.add_argument("id", metavar=t("cli_snapshot_id", loc))
+    delete.add_argument("--yes", action="store_true", help=t("cli_snapshot_delete_yes", loc))
+    campaign_option(delete)
+
+    diff = command(sub, "diff", "cli_diff")
+    diff.add_argument("ids", nargs="*", metavar=t("cli_snapshot_id", loc),
+                      help=t("cli_diff_ids", loc))  # fmt: skip
+    diff.add_argument("--json", action="store_true", help=t("cli_diff_json", loc))
+    campaign_option(diff)
+
+    export = command(sub, "export", "cli_export")
+    export.add_argument("id", nargs="?", metavar=t("cli_snapshot_id", loc),
+                        help=t("cli_export_id", loc))  # fmt: skip
+    export.add_argument("--lang", choices=("en", "it"), help=t("cli_export_lang", loc))
+    export.add_argument("--texts", action="store_true", help=t("cli_export_texts", loc))
+    export.add_argument("--overwrite", action="store_true", help=t("cli_export_overwrite", loc))
+    export.add_argument("--print", action="store_true", dest="stdout",
+                        help=t("cli_export_print", loc))  # fmt: skip
+    campaign_option(export)
     return p
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+# ----------------------------------------------------------------------------- environment
+
+
+def locate_game(manual: str | None) -> gamepaths.GameInstall | None:
+    return gamepaths.find_game(manual)  # pragma: no cover - tests replace it
+
+
+def savegames() -> Path | None:
+    return gamepaths.savegames_dir()  # pragma: no cover - tests replace it
+
+
+class Env:
+    """The configuration and what the commands share; ``out`` and ``err`` are the streams."""
+
+    def __init__(self, locale: Locale, out: TextIO, err: TextIO) -> None:
+        self.config_path = config_mod.default_path()
+        self.config = config_mod.load(self.config_path)
+        self.locale = normalize(self.config.ui_language) or locale
+        self.lookup_root = default_root()
+        self.out, self.err = out, err
+
+    def say(self, key: str, **params: Any) -> None:
+        print(t(key, self.locale, **params), file=self.out)
+
+    @property
+    def language(self) -> str:
+        return self.config.game_language or "English"
+
+    def game(self) -> gamepaths.GameInstall | None:
+        return locate_game(self.config.game_path)
+
+    def store(self, folder: str | None) -> SnapshotStore:
+        root = folder or self.config.campaign
+        if not root:
+            raise CliError("no_campaign")
+        if not Path(root).is_dir():
+            raise CliError("campaign_missing", path=root)
+        return SnapshotStore.open(Path(root))
+
+    def inputs(self) -> dict[str, Any]:
+        return extraction_inputs(self.game(), self.language, self.lookup_root)
+
+    def progress(self) -> ProgressFn:
+        """Progress on stderr: one line per phase, rewritten in place until the phase ends."""
+
+        def report(phase: str, done: int, total: int) -> None:
+            key = f"cli_phase_{phase}"
+            name = t(key, self.locale)
+            pct = f" {100 * done // total}%" if total else ""
+            end = "\n" if done >= total else ""
+            print(f"\r{phase if name == key else name}{pct}", end=end, file=self.err, flush=True)
+
+        return report
+
+
+def _when(iso: str | None) -> str:
+    """A snapshot time (UTC) in this computer's time zone."""
+    if not iso:
+        return "—"
+    when = datetime.datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone()
+    return f"{when:%Y-%m-%d %H:%M}"
+
+
+def _table(rows: list[list[str]], out: TextIO) -> None:
+    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    for r in rows:
+        print("  ".join(c.ljust(w) for c, w in zip(r, widths, strict=True)).rstrip(), file=out)
+
+
+# ----------------------------------------------------------------------------- commands
+
+
+def cmd_setup(env: Env, args: argparse.Namespace) -> None:
+    cfg = env.config
+    changed = False
+    if args.game is not None:
+        if args.game and not gamepaths.is_game_dir(Path(args.game)):
+            raise CliError("not_a_game_folder", path=args.game)
+        cfg.game_path = args.game or None
+        changed = True
+    if args.game_language is not None:
+        game = env.game()
+        if args.game_language and (game is None or args.game_language not in languages(game)):
+            raise CliError("language_not_available", language=args.game_language)
+        cfg.game_language = args.game_language or None
+        changed = True
+    if args.ui_language is not None:
+        cfg.ui_language = args.ui_language
+        env.locale = args.ui_language
+        changed = True
+    if changed:
+        config_mod.save(cfg, env.config_path)
+    game = env.game()
+    if game is None:
+        env.say("cli_setup_no_game")
+    else:
+        env.say("cli_setup_game_found", path=game.root, source=game.source,
+                version=game.version or "?")  # fmt: skip
+        env.say("cli_setup_texts", language=env.language,
+                available=", ".join(languages(game)) or "—")  # fmt: skip
+    saves = savegames()
+    env.say("cli_setup_saves", path=saves or t("cli_not_found", env.locale))
+    if args.lookup:
+        if game is None:
+            raise CliError("game_not_found")
+        if env.language not in languages(game):
+            raise CliError("language_not_available", language=env.language)
+        build_cache(game, env.language, env.lookup_root, progress=env.progress())
+    if game is not None:
+        status = cache_status(env.lookup_root, game.version or "unknown", env.language)
+        env.say("cli_setup_lookup_status", status=t(f"cli_lookup_{status}", env.locale))
+    env.say("cli_setup_campaign", path=cfg.campaign or "—")
+    env.say("cli_setup_config", path=env.config_path)
+
+
+def cmd_campaign(env: Env, args: argparse.Namespace) -> None:
+    if args.folder:
+        folder = str(Path(args.folder).resolve())
+        try:
+            SnapshotStore.open(Path(folder))
+        except OSError as err:
+            raise CliError("folder_not_writable", path=folder) from err
+        env.config.remember_campaign(folder)
+        config_mod.save(env.config, env.config_path)
+    store = env.store(None)
+    env.say("cli_campaign_open", path=store.root, count=len(store.snapshots()))
+    try:
+        cfg = load_campaign(store.root)
+    except CampaignConfigError as err:
+        raise CliError(err.code, **err.params) from err
+    if cfg is None:
+        env.say("cli_campaign_no_config", path=store.root / "campaign.toml")
+    else:
+        env.say("cli_campaign_config", players=", ".join(p.nickname for p in cfg.players) or "—",
+                characters=len(cfg.characters), export=cfg.export_dir or "—")  # fmt: skip
+
+
+def _known(store: SnapshotStore | None) -> dict[tuple[Any, Any], str]:
+    if store is None:
+        return {}
+    return {(e["save_name"], e["save_time"]): e["snapshot_id"] for e in store.snapshots()}
+
+
+def cmd_saves(env: Env, args: argparse.Namespace) -> None:
+    folder = savegames()
+    if folder is None:
+        raise CliError("savegames_not_found")
+    try:
+        store: SnapshotStore | None = env.store(args.campaign)
+    except CliError:
+        store = None
+    known = _known(store)
+    rows = [
+        [t(f"cli_col_{c}", env.locale) for c in ("folder", "date", "level", "mode", "snapshot")]
+    ]
+    for s in list_saves(folder):
+        if (args.honour and s.honour is not True) or (args.normal and s.honour is True):
+            continue
+        rows.append([
+            s.folder,
+            _when(iso_utc(s.saved_at)) if s.saved_at else "—",
+            str(s.party_level or "—"),
+            t("cli_honour", env.locale) if s.honour else "",
+            known.get((s.name, iso_utc(s.saved_at)), "") if s.saved_at else "",
+        ])  # fmt: skip
+    if len(rows) == 1:
+        env.say("cli_saves_none")
+        return
+    _table(rows, env.out)
+
+
+def _find_save(name: str) -> Path:
+    """A save folder name in the game's save folder, or a path to a ``.lsv`` or its folder."""
+    path = Path(name)
+    if path.suffix.lower() == ".lsv" and path.is_file():
+        return path
+    candidates = [path] if path.is_dir() else []
+    folder = savegames()
+    if folder is not None and Path(name).name == name:
+        candidates.append(folder / name)
+    for c in candidates:
+        lsvs = sorted(c.glob("*.lsv")) if c.is_dir() else []
+        if lsvs:
+            return lsvs[0]
+    raise CliError("save_not_found", save=name)
+
+
+def cmd_snapshot(env: Env, args: argparse.Namespace) -> None:
+    store = env.store(args.campaign)
+    if args.action == "list":
+        entries = store.snapshots()
+        if not entries:
+            env.say("cli_snapshot_none")
+            return
+        rows = [[t(f"cli_col_{c}", env.locale) for c in ("snapshot", "label", "date", "level")]]
+        for e in entries:
+            rows.append([e["snapshot_id"], e.get("session_label") or e.get("save_name") or "",
+                         _when(e.get("save_time")), str(e.get("party_level") or "—")])  # fmt: skip
+        _table(rows, env.out)
+    elif args.action == "import":
+        res = store.import_save(_find_save(args.save), args.label, regenerate=args.regenerate,
+                                progress=env.progress(), **env.inputs())  # fmt: skip
+        env.say(f"cli_import_{res.status}", id=res.meta["snapshot_id"])
+    elif args.action == "regenerate":
+        if args.all:
+            out = store.regenerate_all(progress=env.progress(), **env.inputs())
+            env.say("cli_regenerated_all", count=out["regenerated"])
+            for f in out["failed"]:
+                print(t(f"cli_error_{f['code']}", env.locale, id=f["snapshot_id"], error=""),
+                      file=env.err)  # fmt: skip
+            if out["failed"]:
+                raise CliError("some_failed", count=len(out["failed"]))
+            return
+        if not args.ids:
+            raise CliError("regenerate_what")
+        inputs = env.inputs()
+        for sid in args.ids:
+            store.regenerate(sid, progress=env.progress(), **inputs)
+            env.say("cli_import_regenerated", id=sid)
+    else:
+        if not args.yes:
+            raise CliError("delete_needs_yes", id=args.id)
+        trashed = store.delete(args.id)
+        env.say("cli_deleted_trash" if trashed else "cli_deleted_gone", id=args.id)
+
+
+def _state(store: SnapshotStore, sid: str) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    if not any(e["snapshot_id"] == sid for e in store.snapshots()):
+        raise CliError("snapshot_not_found", id=sid)
+    folder = store.path(sid)
+    if not (folder / "state.json").is_file():
+        raise CliError("snapshot_not_extracted", id=sid)
+    state = json.loads((folder / "state.json").read_text(encoding="utf-8"))
+    text = folder / "state_text.json"
+    texts = upgrade_state_text(json.loads(text.read_text("utf-8"))) if text.is_file() else None
+    return state, texts
+
+
+def _pick(store: SnapshotStore, ids: list[str], count: int) -> list[str]:
+    """The ids given, or the last ``count`` snapshots."""
+    if ids:
+        return ids
+    entries = [e["snapshot_id"] for e in store.snapshots()]
+    if len(entries) < count:
+        raise CliError("not_enough_snapshots", count=count)
+    return entries[-count:]
+
+
+def cmd_diff(env: Env, args: argparse.Namespace) -> None:
+    store = env.store(args.campaign)
+    if len(args.ids) not in (0, 2):
+        raise CliError("diff_needs_two")
+    a_id, b_id = _pick(store, args.ids, 2)
+    a, a_text = _state(store, a_id)
+    b, b_text = _state(store, b_id)
+    d = semantic_diff(a, b, b_text, a_text)
+    if args.json:
+        print(json.dumps(d, ensure_ascii=False, indent=1), file=env.out)
+        return
+    s = d["summary"]
+    env.say("cli_diff_header", before=a_id, after=b_id)
+    env.say("cli_diff_summary", **s)
+    for q in d["quests"]["completed"]:
+        env.say("cli_diff_quest_completed", quest=q["title"] or q["id"])
+    for q in d["quests"]["new"]:
+        env.say("cli_diff_quest_new", quest=q["title"] or q["id"])
+    for m in d["party"]["changed"]:
+        if "level" in m["changes"]:
+            lv = m["changes"]["level"]
+            env.say("cli_diff_level", name=m["name"], before=lv["before"], after=lv["after"])
+    for m in d["party"]["joined"]:
+        env.say("cli_diff_joined", name=m["name"])
+    for m in d["party"]["left"]:
+        env.say("cli_diff_left", name=m["name"])
+    for ap in d["approval"]:
+        before = ap["before"] if ap["before"] is not None else "—"
+        env.say("cli_diff_approval", companion=ap["companion"], towards=ap["towards"],
+                before=before, after=ap["after"])  # fmt: skip
+    for x in d["deaths"]:
+        env.say("cli_diff_death", name=x["name"] or x["internal"])
+
+
+def cmd_export(env: Env, args: argparse.Namespace) -> None:
+    store = env.store(args.campaign)
+    sid = args.id or _pick(store, [], 1)[0]
+    try:
+        cfg = load_campaign(store.root)
+    except CampaignConfigError as err:
+        raise CliError(err.code, **err.params) from err
+    locale: Locale = args.lang or env.locale
+    if args.stdout:
+        print(render_note(store, sid, cfg, locale, args.texts).markdown, end="", file=env.out)
+        return
+    written = write_note(store, sid, cfg, locale, args.texts, overwrite=args.overwrite)
+    env.say("cli_export_written", note=written["note"], data=written["data"])
+
+
+HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
+    "setup": cmd_setup,
+    "campaign": cmd_campaign,
+    "saves": cmd_saves,
+    "snapshot": cmd_snapshot,
+    "diff": cmd_diff,
+    "export": cmd_export,
+}
+
+
+def main(argv: Sequence[str] | None = None, out: TextIO | None = None,
+         err: TextIO | None = None) -> int:  # fmt: skip
+    out, err = out or sys.stdout, err or sys.stderr
+    for stream in (out, err):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:  # UTF-8 also when redirected to a file (Windows: cp1252)
+            reconfigure(encoding="utf-8", errors="replace")
+    locale = normalize(config_mod.load(config_mod.default_path()).ui_language) or system_language()
+    args = parser(locale).parse_args(argv)
     if args.command in (None, "gui"):
         from bg3chronicles.api.gui import run  # the core never imports the API at load time
 
         return run(dev=getattr(args, "dev", False), selftest=getattr(args, "selftest", None))
-    return 2  # pragma: no cover - argparse rejects unknown commands first
+    env = Env(locale, out, err)
+    try:
+        HANDLERS[args.command](env, args)
+    except CliError as e:
+        print(t(f"cli_error_{e.code}", env.locale, **e.params), file=err)
+        return 1
+    except (SnapshotError, ExportError) as e:
+        print(t(f"cli_error_{e.code}", env.locale, **{"error": "", **e.params}), file=err)
+        return 1
+    except OSError as e:
+        print(t("cli_error_os", env.locale, detail=e), file=err)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":  # pragma: no cover

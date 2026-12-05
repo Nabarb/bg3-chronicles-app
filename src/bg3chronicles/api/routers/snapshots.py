@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
+from bg3chronicles import inputs
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
@@ -24,9 +25,7 @@ from bg3chronicles.api.models import (
     SnapshotFiles,
 )
 from bg3chronicles.api.routers.saves import find_save
-from bg3chronicles.lookup import cache_dir, cache_status
 from bg3chronicles.migrations import upgrade_state_text
-from bg3chronicles.save import load_lookup
 from bg3chronicles.snapshots import ImportResult, SnapshotStore
 from bg3chronicles.snapshots.zipimport import ZipSaveError, import_zip_job, inspect_zip
 
@@ -125,17 +124,7 @@ def regenerate(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
 
 def extraction_inputs(ctx: AppContext) -> dict[str, Any]:
     """Game texts and lookup tables for the extraction, when the game and the cache exist."""
-    game = ctx.find_game()
-    if game is None:
-        return {}
-    out: dict[str, Any] = {}
-    pak = game.localization / f"{ctx.language}.pak"
-    if pak.is_file():
-        out["loca"] = pak
-    version = game.version or "unknown"
-    if cache_status(ctx.lookup_root, version, ctx.language) == "ready":
-        out["lookup"] = load_lookup(cache_dir(ctx.lookup_root, version, ctx.language))
-    return out
+    return inputs.extraction_inputs(ctx.find_game(), ctx.language, ctx.lookup_root)
 
 
 def describe_import(r: ImportResult) -> dict[str, Any]:

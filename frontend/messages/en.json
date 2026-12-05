@@ -376,5 +376,9 @@
   "saves_reimport_new": "If the save changed since then, it becomes a new snapshot.",
   "error_snapshot_copy_missing": "The copy of the save in snapshot {id} is missing: it cannot be regenerated.",
   "error_snapshot_copy_changed": "The copy of the save in snapshot {id} no longer matches its hash: it was not regenerated.",
-  "error_extraction_failed": "Reading the save of snapshot {id} failed; the previous data is kept."
+  "error_extraction_failed": "Reading the save of snapshot {id} failed; the previous data is kept.",
+  "settings_about": "About",
+  "settings_about_version": "BG3 Chronicles {version} · MIT license",
+  "settings_about_trademarks": "Baldur's Gate 3 is a trademark of Larian Studios; Baldur's Gate and Dungeons & Dragons are trademarks of Wizards of the Coast. Game texts and data are read from your own installation and never shipped with the app.",
+  "settings_about_guide": "Quick guide and FAQ: github.com/Nabarb/bg3-chronicles-app, in the docs folder."
 }
