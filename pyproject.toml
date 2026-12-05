@@ -1,6 +1,6 @@
 [project]
 name = "bg3chronicles"
-version = "0.0.1"
+version = "0.1.0"
 description = "Read-only state extraction, snapshots and diffs for Baldur's Gate 3 saves, with a session journal."
 readme = "README.md"
 license = "MIT"

@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to BG3 Chronicles. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/) (0.x: anything may still change).
+
+## [0.1.0] - 2026-12-05
+
+First public preview, milestone "Save Insight": read your Baldur's Gate 3 saves, keep a
+snapshot of each session and see what changed. Tested on game version 4.1.1.
+
+### Added
+
+- **Save browser:** every save of the game, newest first, as a grid or a list, with thumbnail,
+  level, location and Honour Mode marker; filters for Honour Mode and the other modes. A save
+  someone sent you is imported by dropping its zip on the window.
+- **Snapshots:** importing copies the save into the campaign folder (hashed while copying) and
+  extracts from the copy: party with classes, levels, HP and abilities, character portraits,
+  quests, companion approval, inventory, flags, dialogs with their rolls, waypoints, days
+  passed. Snapshots can be regenerated from their copy (for example after building the game
+  tables or after an update of the app), reimported, and deleted to the Recycle Bin.
+- **Compare:** what changed between two snapshots: quests completed and new steps, level-ups,
+  items gained and lost, approval, flags, deaths, days passed; summary on top and a filter.
+- **Obsidian export:** a "Save state" note per snapshot in English or Italian, with front
+  matter, the party (optionally with portraits), notable equipment, what changed since the
+  previous snapshot of the same playthrough, quests, dialog log and approval. Game texts stay
+  out unless asked for.
+- **Campaign settings:** players, their characters and companions, export folder.
+- **First-run wizard:** finds the game on Steam and GOG, picks the language of the game texts,
+  builds the game data tables from the installed game (once per game version) and opens a
+  campaign folder.
+- **Command line** (`bg3c`, from a development checkout): setup, campaign, saves, snapshot
+  import, regenerate and delete, diff and export.
+- **Interface in English and Italian**, switchable in Settings without restarting.
+- **Per-user installer** (no administrator rights) and portable zip. Uninstalling keeps
+  configuration, tables and campaigns.
+- README, quick guide with FAQ in both languages, and an About card with the disclaimer.
+- Logo (light and dark variants in the sidebar) and application icon for the window, the
+  executable, the installer and the page.
+
+### Safety
+
+- Saves and the game installation are only read; everything is extracted from a copy.
+- No network access: the window talks only to a local server on `127.0.0.1` with a token.
+
+[0.1.0]: https://github.com/Nabarb/bg3-chronicles-app/releases/tag/v0.1.0

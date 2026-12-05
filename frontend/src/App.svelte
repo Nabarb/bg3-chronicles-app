@@ -1,4 +1,6 @@
 <script lang="ts">
+  import logoDark from './assets/logo-dark.svg'
+  import logoLight from './assets/logo-light.svg'
   import { ApiError } from './lib/api/client'
   import ErrorBanner from './lib/components/ErrorBanner.svelte'
   import { loadStatus } from './lib/config.svelte'
@@ -82,9 +84,9 @@
 <div class="shell">
   <nav aria-label={t('nav_label')}>
     <div class="brand">
-      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-        <path d="M12 2l9 5v10l-9 5-9-5V7z" /><path d="M12 2l4.5 13h-9z" /><path d="M3 7l4.5 8M21 7l-4.5 8M7.5 15L12 22l4.5-7" />
-      </svg>
+      <!-- the dark variant has the feather's outline in the dark theme's colour, and vice versa -->
+      <img class="logo dark" src={logoDark} alt="" width="64" height="64" />
+      <img class="logo light" src={logoLight} alt="" width="64" height="64" />
       <div>
         <div class="name">{t('app_name')}</div>
         <div class="tag">{t('app_tagline')}</div>
@@ -123,10 +125,18 @@
   }
   .brand {
     display: flex;
-    align-items: center;
-    gap: 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
     padding: 0 10px 24px;
     color: var(--gold);
+  }
+  .logo {
+    flex: none;
+  }
+  :global([data-theme='light']) .logo.dark,
+  :global([data-theme='dark']) .logo.light {
+    display: none;
   }
   .name {
     font-family: var(--font-title);
