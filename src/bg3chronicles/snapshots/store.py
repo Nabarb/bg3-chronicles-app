@@ -7,6 +7,7 @@ Layout under the campaign folder::
     snapshots/<snapshot id>/save/<save>.lsv
     snapshots/<snapshot id>/thumbnail.webp
     snapshots/<snapshot id>/state.json (+ state_text.json, dialogs_text.json, characters.json)
+    snapshots/<snapshot id>/portraits.json, portraits/<template>.webp (M1-28)
     index.json        # derived from the meta.json files only: rebuildable byte for byte
 
 An import works in ``snapshots/.importing-*`` and renames the folder when complete, so a crash
@@ -34,12 +35,20 @@ from typing import Any, Literal
 import send2trash
 
 from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
-from bg3chronicles.save import extract_state, read_summary, read_thumbnail, write_outputs
+from bg3chronicles.save import (
+    PORTRAITS_DIR,
+    PORTRAITS_INDEX,
+    extract_state,
+    read_summary,
+    read_thumbnail,
+    write_outputs,
+)
 from bg3chronicles.schemas import SNAPSHOT_INDEX_SCHEMA_VERSION, SNAPSHOT_META_SCHEMA_VERSION
 
 META = "meta.json"
 INDEX = "index.json"
-OUTPUTS = ("state.json", "state_text.json", "dialogs_text.json", "characters.json")
+OUTPUTS = ("state.json", "state_text.json", "dialogs_text.json", "characters.json", PORTRAITS_INDEX)
+OUTPUT_DIRS = (PORTRAITS_DIR,)
 _WORK = (".importing-", ".regenerating-")  # work folders of interrupted operations
 _CHUNK = 1 << 20
 _INDEX_FIELDS = (
@@ -219,6 +228,10 @@ class SnapshotStore:
                     os.replace(new, folder / name)
                 else:
                     (folder / name).unlink(missing_ok=True)
+            for name in OUTPUT_DIRS:
+                shutil.rmtree(folder / name, ignore_errors=True)
+                if (work / name).is_dir():
+                    os.replace(work / name, folder / name)
             meta["extraction"] = {
                 "status": "done",
                 "texts": ex.dialogs_text is not None,

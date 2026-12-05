@@ -82,19 +82,32 @@ export function isGuid(value: string | null | undefined): boolean {
   return !!value && GUID.test(value)
 }
 
-/** A party member with its ECS sheet (HP, abilities, multiclass), matched by name, or by origin
- * for companions (the legacy `party` gives them no name). */
-export type PartyCard = { member: Member | null; sheet: Sheet | null; name: string }
+/** portraits.json (M1-28): one image per character, by template. */
+export type Portrait = { template: string; name: string | null; internal: string | null; file: string }
+export type Portraits = { portraits?: Portrait[] }
 
-export function partyCards(state: State): PartyCard[] {
+/** A party member with its ECS sheet (HP, abilities, multiclass), matched by name, or by origin
+ * for companions (the legacy `party` gives them no name); `portrait` is the template of its
+ * portrait, matched by the sheet's template, else by name. */
+export type PartyCard = { member: Member | null; sheet: Sheet | null; name: string; portrait: string | null }
+
+export function partyCards(state: State, portraits: Portraits | null = null): PartyCard[] {
   const sheets = [...(state.ecs?.party ?? [])]
+  const images = portraits?.portraits ?? []
+  const portraitOf = (sheet: Sheet | null, name: string): string | null =>
+    (images.find((p) => sheet?.template && p.template === sheet.template) ?? images.find((p) => p.name === name))
+      ?.template ?? null
   const cards: PartyCard[] = (state.party ?? []).map((member) => {
     const key = member.name ?? member.origin
     const i = sheets.findIndex((s) => s.name && s.name === key)
     const sheet = i >= 0 ? sheets.splice(i, 1)[0] : null
-    return { member, sheet, name: member.name ?? sheet?.name ?? member.origin ?? '?' }
+    const name = member.name ?? sheet?.name ?? member.origin ?? '?'
+    return { member, sheet, name, portrait: portraitOf(sheet, name) }
   })
-  for (const sheet of sheets) cards.push({ member: null, sheet, name: sheet.name ?? '?' })
+  for (const sheet of sheets) {
+    const name = sheet.name ?? '?'
+    cards.push({ member: null, sheet, name, portrait: portraitOf(sheet, name) })
+  }
   return cards
 }
 

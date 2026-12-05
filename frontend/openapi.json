@@ -464,6 +464,12 @@
       },
       "ExportRequest": {
         "properties": {
+          "include_portraits": {
+            "default": false,
+            "description": "Copy the party's portraits next to the note and show them",
+            "title": "Include Portraits",
+            "type": "boolean"
+          },
           "include_texts": {
             "default": false,
             "description": "Write quest step texts (game text) into the note",
@@ -550,6 +556,12 @@
       },
       "ExportWrite": {
         "properties": {
+          "include_portraits": {
+            "default": false,
+            "description": "Copy the party's portraits next to the note and show them",
+            "title": "Include Portraits",
+            "type": "boolean"
+          },
           "include_texts": {
             "default": false,
             "description": "Write quest step texts (game text) into the note",
@@ -1238,6 +1250,19 @@
             "additionalProperties": true,
             "title": "Meta",
             "type": "object"
+          },
+          "portraits": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "portraits.json: the character portraits (M1-28)",
+            "title": "Portraits"
           },
           "state": {
             "anyOf": [
@@ -2772,7 +2797,7 @@
     },
     "/api/snapshots/{snapshot_id}/files": {
       "get": {
-        "description": "Everything the snapshot view shows: ``meta.json`` and the extraction outputs\n(``state.json``, ``state_text.json``, ``dialogs_text.json``; null when missing).",
+        "description": "Everything the snapshot view shows: ``meta.json`` and the extraction outputs\n(``state.json``, ``state_text.json``, ``dialogs_text.json``, ``portraits.json``; null when\nmissing).",
         "operationId": "snapshot_files_api_snapshots__snapshot_id__files_get",
         "parameters": [
           {
@@ -2823,6 +2848,69 @@
           }
         ],
         "summary": "Snapshot Files",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/snapshots/{snapshot_id}/portraits/{template}": {
+      "get": {
+        "description": "The portrait of one character (template GUID, as in ``portraits.json``).",
+        "operationId": "portrait_api_snapshots__snapshot_id__portraits__template__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "template",
+            "required": true,
+            "schema": {
+              "title": "Template",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Portrait",
         "tags": [
           "snapshots"
         ]

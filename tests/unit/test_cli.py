@@ -84,7 +84,7 @@ def test_whole_flow_without_gui(
     assert code == 0 and out.startswith(f"From {first} to {later}\nDays: 0 · quests completed: 0")
     assert json.loads(run("diff", later, first, "--json")[1])["schema_version"] == 1
 
-    code, out, _ = run("export", "--print", "--lang", "it")
+    code, out, _ = run("export", "--print", "--lang", "it", "--portraits")
     assert code == 0 and out.startswith("---\ntags: [bg3, campagna") and "Sessione 04" in out
     code, _, err = run("export")
     assert code == 1 and err.startswith("No export folder")

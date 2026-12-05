@@ -12,6 +12,7 @@ and a test.
 | `state_text.json` | quest titles and step texts, item names (game text, local only) | `{"schema_version": 2, "quests": {<quest id>: {...}}, "items": {<item id>: <name>}}` |
 | `dialogs_text.json` | last dialogs with every line and who chose it (game text, local only) | `{"schema_version": 1, "dialogs": [...]}` |
 | `characters.json` | the campaign's characters from the ECS block (M1-15): template GUID, name, `internal`, `kind`, level, classes | `{"schema_version": 1, "characters": [...]}` |
+| `portraits.json` + `portraits/<template>.webp` | character portraits from the ECS block (M1-28): template GUID, name, `internal`, `file` (relative path of the image) | `{"schema_version": 1, "portraits": [...]}` |
 
 Formatting: UTF-8, `indent=1`, `ensure_ascii=False`, LF, no trailing newline (as the legacy tool).
 The two text files were a bare object and a bare list in the legacy tool: the envelope is the
@@ -29,6 +30,15 @@ Withers). `kind` is a proposal: `player` for avatars, `companion` for entities w
 ratings, `hireling` for the rest; the campaign configuration can change it. It is a separate file
 so that `state.json` keeps the legacy shape. Snapshots made before it existed have no
 `characters.json`: the API reads the roster again from the snapshot's copy of the save.
+
+The portraits are the WebP images (300x300 in game 4.1) the game keeps in the ECS component
+`game.icon.v0.CharacterCreationCustomIconComponent`, one per entity: the player characters and
+the companions recruited so far, as the game last rendered them (they change when the
+appearance does). Rows without an image or with data that is not WebP are skipped; when no
+portrait is left neither `portraits.json` nor `portraits/` is written, and a failure there never
+fails the extraction. They are images of the user's characters, not game files, but they stay in
+the campaign folder like the other outputs. Snapshots made before M1-28 get them when
+regenerated.
 
 ### Migrations (`bg3chronicles.migrations`)
 
@@ -64,6 +74,7 @@ or `missing`. Languages are the `Data\Localization\*.pak` files that contain a `
 <campaign>/snapshots/<snapshot id>/save/<save>.lsv      # copy, hashed while copying
 <campaign>/snapshots/<snapshot id>/thumbnail.webp
 <campaign>/snapshots/<snapshot id>/state.json (+ state_text.json, dialogs_text.json, characters.json)
+<campaign>/snapshots/<snapshot id>/portraits.json, portraits/<template>.webp
 <campaign>/index.json
 ```
 

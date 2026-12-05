@@ -9,6 +9,7 @@
 
   let lang = $state<'en' | 'it'>(i18n.locale === 'it' ? 'it' : 'en')
   let includeTexts = $state(false)
+  let includePortraits = $state(true)
   let overwrite = $state(false)
   let preview = $state<Schemas['ExportPreview'] | null>(null)
   let loading = $state(false)
@@ -18,12 +19,12 @@
   const exists = $derived(!!preview && (preview.note.exists || preview.data.exists))
   const canWrite = $derived(!!preview?.export_dir && !writing && (!exists || overwrite))
 
-  async function load(id: string, language: 'en' | 'it', texts: boolean): Promise<void> {
+  async function load(id: string, language: 'en' | 'it', texts: boolean, portraits: boolean): Promise<void> {
     loading = true
     try {
-      const body = { snapshot_id: id, lang: language, include_texts: texts }
+      const body = { snapshot_id: id, lang: language, include_texts: texts, include_portraits: portraits }
       const p = await call(api.POST('/api/export/preview', { body }))
-      if (id === snapshotId && language === lang && texts === includeTexts) preview = p
+      if (id === snapshotId && language === lang && texts === includeTexts && portraits === includePortraits) preview = p
     } catch (err) {
       report(err)
     } finally {
@@ -33,16 +34,22 @@
 
   $effect(() => {
     written = null
-    void load(snapshotId, lang, includeTexts)
+    void load(snapshotId, lang, includeTexts, includePortraits)
   })
 
   async function write(): Promise<void> {
     writing = true
     try {
-      const body = { snapshot_id: snapshotId, lang, include_texts: includeTexts, overwrite }
+      const body = {
+        snapshot_id: snapshotId,
+        lang,
+        include_texts: includeTexts,
+        include_portraits: includePortraits,
+        overwrite,
+      }
       written = await call(api.POST('/api/export', { body }))
       overwrite = false
-      await load(snapshotId, lang, includeTexts)
+      await load(snapshotId, lang, includeTexts, includePortraits)
     } catch (err) {
       report(err)
     } finally {
@@ -62,6 +69,10 @@
   <label class="check">
     <input type="checkbox" bind:checked={includeTexts} />
     <span>{t('export_include_texts')}</span>
+  </label>
+  <label class="check">
+    <input type="checkbox" bind:checked={includePortraits} />
+    <span>{t('export_include_portraits')}</span>
   </label>
 </div>
 <p class="muted small">{t('export_texts_hint')}</p>

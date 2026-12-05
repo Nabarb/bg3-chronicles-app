@@ -23,6 +23,11 @@ Active mods: {{ mods | join(", ") }}.
 
 ## The party
 
+{% if portraits %}
+{% for p in portraits %}![{{ p.name }}|96]({{ p.link }}){{ " " if not loop.last }}{% endfor %}
+
+
+{% endif %}
 | Character | Player | Class | Race | Level | Total XP |
 |---|---|---|---|---|---|
 {% for p in party %}

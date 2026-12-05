@@ -1,0 +1,17 @@
+{
+ "schema_version": 1,
+ "portraits": [
+  {
+   "template": "22222222-0000-4000-8000-000000000006",
+   "name": "Mercenaria",
+   "internal": null,
+   "file": "portraits/22222222-0000-4000-8000-000000000006.webp"
+  },
+  {
+   "template": "22222222-0000-4000-8000-000000000001",
+   "name": "Tav il Grigio",
+   "internal": null,
+   "file": "portraits/22222222-0000-4000-8000-000000000001.webp"
+  }
+ ]
+}

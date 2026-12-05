@@ -12,6 +12,8 @@ titles and item names are short labels that ``state.json`` already holds (``ques
 An export writes two files under the campaign's export folder (``campaign.toml``):
 ``<journal>/<saves>/<date> <note>.md`` and a copy of the snapshot's ``state.json`` in
 ``<journal>/<data>/<snapshot id>/state.json``; the folder names follow the note's language.
+With ``include_portraits`` the party's portraits (M1-28) are copied next to it, in
+``portraits/``, and shown above the party table through relative links.
 """
 
 from __future__ import annotations
@@ -19,12 +21,14 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import posixpath
 import re
 import shutil
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import jinja2
 
@@ -32,6 +36,7 @@ from bg3chronicles.campaign import CampaignConfig
 from bg3chronicles.diff import semantic_diff
 from bg3chronicles.i18n import Locale, format_date, format_number, t
 from bg3chronicles.migrations import upgrade_state_text
+from bg3chronicles.save import PORTRAITS_INDEX
 from bg3chronicles.snapshots import SnapshotStore
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -56,6 +61,8 @@ class Rendered:
     markdown: str
     note: str  # relative to the export folder, "/" separated
     data: str
+    # portraits to copy: (file in the snapshot folder, destination in the export folder)
+    portraits: list[tuple[str, str]] = field(default_factory=list)
 
 
 # ----------------------------------------------------------------------------- paths
@@ -214,6 +221,7 @@ def _party(
                 if isinstance(xp := (sheet or {}).get("xp") or m.get("xp"), int)
                 else "—",
                 "owner": m.get("cls"),
+                "template": template,
             }
         )
     return rows, templates
@@ -331,9 +339,10 @@ def build_context(
     include_texts: bool,
     chronicle: str | None,
     today: datetime.date | None = None,
+    portraits: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Everything the template shows. ``previous`` is (meta, state, texts) of the snapshot saved
-    before this one, for "what changed"."""
+    before this one, for "what changed"; ``portraits`` the party's images (name, link)."""
     names: dict[str, str] = (texts or {}).get("items") or {}
     party, templates = _party(state, cfg, locale)
     label = session_label(meta)
@@ -400,6 +409,7 @@ def build_context(
         "dialogs": len(state.get("dialogs") or []),
         "include_texts": include_texts,
         "has_texts": texts is not None,
+        "portraits": portraits or [],
         "snapshot_id": meta.get("snapshot_id"),
         "today": format_date(today or datetime.date.today(), locale, "long"),
     }
@@ -441,6 +451,7 @@ def render_note(
     locale: Locale,
     include_texts: bool = False,
     today: datetime.date | None = None,
+    include_portraits: bool = False,
 ) -> Rendered:
     """The note of one snapshot and where it would be written."""
     entries = store.snapshots()
@@ -466,6 +477,9 @@ def render_note(
     chronicle = find_chronicle(
         cfg.export_dir if cfg else None, session_label(meta), t("export_folder_saves", locale)
     )
+    shown, copies = (
+        _portraits(folder, state, cfg, locale, note, data) if include_portraits else ([], [])
+    )
     context = build_context(
         meta=meta,
         state=state,
@@ -476,8 +490,36 @@ def render_note(
         include_texts=include_texts,
         chronicle=chronicle,
         today=today,
+        portraits=shown,
     )
-    return Rendered(render(context, locale), note, data)
+    return Rendered(render(context, locale), note, data, copies)
+
+
+def _portraits(
+    folder: Path,
+    state: dict[str, Any],
+    cfg: CampaignConfig | None,
+    locale: Locale,
+    note: str,
+    data: str,
+) -> tuple[list[dict[str, str]], list[tuple[str, str]]]:
+    """The party's portraits in party order, by template, else by name: what the note shows
+    (name, link relative to the note) and the files to copy next to the ``state.json`` copy."""
+    index = _read(folder / PORTRAITS_INDEX) or {}
+    images = [p for p in index.get("portraits") or [] if (folder / str(p.get("file"))).is_file()]
+    shown: list[dict[str, str]] = []
+    copies: list[tuple[str, str]] = []
+    for row in _party(state, cfg, locale)[0]:
+        by_template = (p for p in images if row["template"] and p["template"] == row["template"])
+        by_name = (p for p in images if p.get("name") == row["name"])
+        found = next(by_template, None) or next(by_name, None)
+        if not found or found["file"] in (c[0] for c in copies):
+            continue
+        dest = posixpath.join(posixpath.dirname(data), found["file"])
+        link = posixpath.relpath(dest, posixpath.dirname(note))
+        shown.append({"name": row["name"], "link": quote(link)})
+        copies.append((found["file"], dest))
+    return shown, copies
 
 
 def write_note(
@@ -487,11 +529,15 @@ def write_note(
     locale: Locale,
     include_texts: bool = False,
     overwrite: bool = False,
+    include_portraits: bool = False,
 ) -> dict[str, Path]:
-    """Write the note and the copy of ``state.json`` under the export folder."""
+    """Write the note and the copy of ``state.json`` (and of the portraits) under the export
+    folder."""
     if not cfg or not cfg.export_dir:
         raise ExportError("no_export_dir")
-    rendered = render_note(store, snapshot_id, cfg, locale, include_texts)
+    rendered = render_note(
+        store, snapshot_id, cfg, locale, include_texts, include_portraits=include_portraits
+    )
     root = Path(cfg.export_dir)
     note, data = root / rendered.note, root / rendered.data
     existing = [str(p) for p in (note, data) if p.exists()]
@@ -503,4 +549,7 @@ def write_note(
     tmp.write_bytes(rendered.markdown.encode("utf-8"))
     os.replace(tmp, note)
     shutil.copyfile(store.path(snapshot_id) / "state.json", data)
+    for src, dest in rendered.portraits:
+        (root / dest).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(store.path(snapshot_id) / src, root / dest)
     return {"note": note, "data": data}

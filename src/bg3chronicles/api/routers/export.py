@@ -51,7 +51,14 @@ def preview(req: ExportRequest, ctx: Ctx) -> dict[str, Any]:
     """The note as it would be written, and whether its files already exist."""
     store, cfg, locale = _setup(ctx, req.lang)
     try:
-        rendered = render_note(store, req.snapshot_id, cfg, locale, req.include_texts)
+        rendered = render_note(
+            store,
+            req.snapshot_id,
+            cfg,
+            locale,
+            req.include_texts,
+            include_portraits=req.include_portraits,
+        )
     except ExportError as err:
         raise _fail(err) from err
     root = cfg.export_dir if cfg else None
@@ -69,7 +76,13 @@ def export_markdown(req: ExportWrite, ctx: Ctx) -> dict[str, str]:
     store, cfg, locale = _setup(ctx, req.lang)
     try:
         written = write_note(
-            store, req.snapshot_id, cfg, locale, req.include_texts, overwrite=req.overwrite
+            store,
+            req.snapshot_id,
+            cfg,
+            locale,
+            req.include_texts,
+            overwrite=req.overwrite,
+            include_portraits=req.include_portraits,
         )
     except ExportError as err:
         raise _fail(err) from err

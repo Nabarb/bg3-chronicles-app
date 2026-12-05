@@ -19,7 +19,7 @@ import pytest
 from bg3chronicles.save import extract_state, load_lookup, read_characters, write_outputs
 from tests.golden.compare import assert_port_matches_legacy_files
 from tests.legacy_oracle import legacy_extract
-from tests.synth.save import HANDLES, build_save, write_gamedata
+from tests.synth.save import HANDLES, WEBP_MERC, WEBP_TAV, build_save, write_gamedata
 
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden"
 VARIANTS = ("plain", "full")
@@ -95,7 +95,30 @@ def test_read_characters_equals_extraction(synth: dict[str, Path]) -> None:
 
 def test_outputs_without_text(tmp_path: Path, synth: dict[str, Path]) -> None:
     written = write_outputs(extract_state(synth["lsv"]), tmp_path)
-    assert set(written) == {"state", "characters"}  # the roster needs no game text
+    # the roster and the portraits need no game text
+    assert set(written) == {"state", "characters", "portraits"}
     raw = written["state"].read_bytes()
     assert not raw.endswith(b"\n")
     assert json.loads(raw)["schema_version"] == 1
+    index = json.loads(written["portraits"].read_text(encoding="utf-8"))
+    assert [p["name"] for p in index["portraits"]] == ["Mercenaria", "Tav il Grigio"]
+    images = {p["name"]: (tmp_path / p["file"]).read_bytes() for p in index["portraits"]}
+    assert images == {"Mercenaria": WEBP_MERC, "Tav il Grigio": WEBP_TAV}
+    assert sorted(f.name for f in (tmp_path / "portraits").iterdir()) == [
+        "22222222-0000-4000-8000-000000000001.webp",
+        "22222222-0000-4000-8000-000000000006.webp",
+    ]
+
+
+def test_portraits_are_optional(tmp_path: Path) -> None:
+    """A save whose ECS block has no portrait component (or no readable images) writes none."""
+    from tests.synth.writers import LsmfBuilder
+
+    b = LsmfBuilder()
+    b.component("core.v0.EntityId", [], 16)
+    b.component("core.v0.Level", [bytes(32)], 32)
+    lsv = build_save(tmp_path / "NoPortraits.lsv", newage=b.build())
+    ex = extract_state(lsv)
+    assert ex.portraits is None
+    assert "portraits" not in write_outputs(ex, tmp_path / "out")
+    assert not (tmp_path / "out" / "portraits").exists()

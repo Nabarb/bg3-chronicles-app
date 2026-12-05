@@ -21,7 +21,7 @@ qualsiasi partita.
   indicazione della Modalità Onore. I salvataggi ricevuti da un amico si importano trascinando
   il loro zip sulla finestra.
 - **Snapshot:** importare un salvataggio lo copia nella cartella della campagna e ne estrae lo
-  stato: party (classi, livelli, PF, caratteristiche), missioni, approvazione dei compagni,
+  stato: party (ritratti, classi, livelli, PF, caratteristiche), missioni, approvazione dei compagni,
   inventario, flag, dialoghi con i tiri, punti di viaggio rapido, giorni passati.
 - **Confronto:** cosa è cambiato tra due snapshot, con un riepilogo in alto e un filtro.
 - **Esportazione per Obsidian:** una nota per snapshot, in italiano o in inglese, con front

@@ -29,6 +29,8 @@ from typing import Any
 from bg3chronicles.formats.lsmf import LSMF, NONE
 
 ABILITIES = ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
+PORTRAITS = "game.icon.v0.CharacterCreationCustomIconComponent"
+MAX_PORTRAIT = 4 * 2**20  # real ones are 5-30 KB; anything larger is a misread offset
 
 
 class World:
@@ -175,6 +177,27 @@ class World:
             "days_passed": one("game.calendar.v0.DaysPassedComponent"),
             "camp_supplies": one("game.camp.v0.TotalSuppliesComponent"),
         }
+
+    def portraits(self, lookup: dict[str, Any] | None = None) -> list[tuple[dict[str, Any], bytes]]:
+        """Character portraits (M1-28): the WebP image the game keeps for each player character
+        and recruited companion (300x300 in game 4.1), with the character's template and name.
+
+        Rows without an image, with data that is not WebP and entities without a template are
+        skipped. Sorted by name, then template.
+        """
+        sheet = self._sheet(lookup)
+        out = []
+        for ei, row in self.comp(PORTRAITS).items():
+            s, e = struct.unpack_from("<QQ", row)
+            if s == NONE or not 12 <= e - s <= MAX_PORTRAIT:
+                continue
+            data = self.m.at(s, e - s)
+            who = sheet(ei)
+            if data[:4] != b"RIFF" or data[8:12] != b"WEBP" or who["template"] is None:
+                continue
+            out.append(({k: who[k] for k in ("template", "name", "internal")}, data))
+        out.sort(key=lambda p: (p[0]["name"] or "", p[0]["template"]))
+        return out
 
     def roster(self, lookup: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         """The campaign's characters: player avatars, companions and hirelings (M1-15).

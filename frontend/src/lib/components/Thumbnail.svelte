@@ -1,27 +1,11 @@
 <script lang="ts">
-  // Thumbnails need the token header, so they are fetched as blobs, not loaded by <img src>.
-  import { authHeaders } from '../api/client'
+  import { authImage } from '../auth-image.svelte'
 
   let { save, alt, wide = false }: { save: string; alt: string; wide?: boolean } = $props()
-  let url = $state<string | null>(null)
-
-  $effect(() => {
-    let objectUrl: string | null = null
-    let alive = true
-    fetch(`/api/saves/${encodeURIComponent(save)}/thumbnail`, { headers: authHeaders() })
-      .then((r) => (r.ok ? r.blob() : null))
-      .then((blob) => {
-        if (blob && alive) url = objectUrl = URL.createObjectURL(blob)
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  })
+  const image = authImage(() => `/api/saves/${encodeURIComponent(save)}/thumbnail`)
 </script>
 
-{#if url}<img src={url} {alt} class:wide />{:else}<div class="blank" class:wide></div>{/if}
+{#if image.url}<img src={image.url} {alt} class:wide />{:else}<div class="blank" class:wide></div>{/if}
 
 <style>
   img,
