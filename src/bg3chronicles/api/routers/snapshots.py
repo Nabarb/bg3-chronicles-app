@@ -1,16 +1,17 @@
 """Snapshots of the open campaign: list, metadata, import a save (from the save folder or
 from a zip sent in the request body) as a background job, delete (M1-26), regenerate from the
-snapshot's own copy of the save (M1-27)."""
+snapshot's own copy of the save (M1-27), character portraits (M1-28)."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from bg3chronicles import inputs
@@ -26,10 +27,13 @@ from bg3chronicles.api.models import (
 )
 from bg3chronicles.api.routers.saves import find_save
 from bg3chronicles.migrations import upgrade_state_text
+from bg3chronicles.save import PORTRAITS_DIR, PORTRAITS_INDEX
 from bg3chronicles.snapshots import ImportResult, SnapshotStore
 from bg3chronicles.snapshots.zipimport import ZipSaveError, import_zip_job, inspect_zip
 
 router = APIRouter(prefix="/snapshots", tags=["snapshots"])
+
+GUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 MAX_UPLOAD_BYTES = 2 << 30
 ZIP_BODY = {
@@ -81,7 +85,8 @@ def snapshot_meta(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
 @router.get("/{snapshot_id}/files", response_model=SnapshotFiles)
 def snapshot_files(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
     """Everything the snapshot view shows: ``meta.json`` and the extraction outputs
-    (``state.json``, ``state_text.json``, ``dialogs_text.json``; null when missing)."""
+    (``state.json``, ``state_text.json``, ``dialogs_text.json``, ``portraits.json``; null when
+    missing)."""
     store = campaign_or_409(ctx)
     require_snapshot(store, snapshot_id)
     return {
@@ -89,7 +94,25 @@ def snapshot_files(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
         "state": read_output(store, snapshot_id, "state.json"),
         "texts": read_output(store, snapshot_id, "state_text.json"),
         "dialogs": read_output(store, snapshot_id, "dialogs_text.json"),
+        "portraits": read_output(store, snapshot_id, PORTRAITS_INDEX),
     }
+
+
+@router.get(
+    "/{snapshot_id}/portraits/{template}",
+    response_class=Response,
+    responses={200: {"content": {"image/webp": {}}}},
+)
+def portrait(snapshot_id: str, template: str, ctx: Ctx) -> Response:
+    """The portrait of one character (template GUID, as in ``portraits.json``)."""
+    store = campaign_or_409(ctx)
+    require_snapshot(store, snapshot_id)
+    path = store.path(snapshot_id) / PORTRAITS_DIR / f"{template}.webp"
+    if not GUID.match(template) or not path.is_file():
+        raise ApiError(404, "portrait_not_found", id=snapshot_id, template=template)
+    return Response(
+        path.read_bytes(), media_type="image/webp", headers={"Cache-Control": "max-age=300"}
+    )
 
 
 @router.delete("/{snapshot_id}", response_model=SnapshotDeleted)

@@ -20,13 +20,14 @@
   import { go, href, router } from '../lib/router.svelte'
   import { snapshotJobs } from '../lib/snapshot-actions.svelte'
   import { tab, tabs, type Tab } from '../lib/snapshot-tab.svelte'
-  import type { Dialog, State, Texts } from '../lib/snapshot'
+  import type { Dialog, Portraits, State, Texts } from '../lib/snapshot'
 
   let files = $state<Schemas['SnapshotFiles'] | null>(null)
   let failed = $state(false)
 
   const data = $derived((files?.state ?? null) as State | null)
   const texts = $derived((files?.texts ?? null) as Texts | null)
+  const portraits = $derived((files?.portraits ?? null) as Portraits | null)
   const dialogs = $derived(((files?.dialogs as { dialogs?: Dialog[] } | null)?.dialogs ?? data?.dialogs ?? []) as Dialog[])
   const meta = $derived(files?.meta as Record<string, unknown> | undefined)
 
@@ -128,7 +129,7 @@
 
     <div class="card panel" id="panel" role="tabpanel" aria-labelledby="tab-{tab.current}">
       {#if tab.current === 'party'}
-        <Party save={data} />
+        <Party save={data} snapshot={router.param ?? ''} {portraits} />
       {:else if tab.current === 'quests'}
         <Quests save={data} {texts} />
       {:else if tab.current === 'approval'}

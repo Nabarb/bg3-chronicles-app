@@ -23,7 +23,7 @@ from bg3chronicles.gamepaths import GameInstall
 from bg3chronicles.jobs import Job
 from bg3chronicles.snapshots import SnapshotStore
 from tests.synth.gamedata import write_game
-from tests.synth.save import build_save
+from tests.synth.save import WEBP_TAV, build_save
 
 TOKEN = "test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -553,6 +553,29 @@ def test_snapshot_files(client: TestClient, tmp_path: Path) -> None:
     assert r.status_code == 404 and r.json()["error"]["code"] == "snapshot_not_found"
 
 
+def test_snapshot_portraits(client: TestClient, tmp_path: Path) -> None:
+    client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
+    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
+    index = client.get(f"/api/snapshots/{sid}/files", headers=AUTH).json()["portraits"]
+    assert [p["name"] for p in index["portraits"]] == ["Mercenaria", "Tav il Grigio"]
+    template = index["portraits"][1]["template"]
+    r = client.get(f"/api/snapshots/{sid}/portraits/{template}", headers=AUTH)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+    assert r.content == WEBP_TAV
+    assert client.get(f"/api/snapshots/{sid}/portraits/{template}").status_code == 401
+    for bad in ("33333333-0000-4000-8000-000000000009", "..%2Fstate", "STATE"):
+        r = client.get(f"/api/snapshots/{sid}/portraits/{bad}", headers=AUTH)
+        assert r.status_code == 404, bad
+    assert r.json()["error"]["code"] == "portrait_not_found"
+    r = client.get(f"/api/snapshots/nope/portraits/{template}", headers=AUTH)
+    assert r.json()["error"]["code"] == "snapshot_not_found"
+    # a snapshot without portraits (made before M1-28)
+    folder = tmp_path / "c" / "snapshots" / sid
+    (folder / "portraits.json").unlink()
+    assert client.get(f"/api/snapshots/{sid}/files", headers=AUTH).json()["portraits"] is None
+
+
 # ----------------------------------------------------------------------------- campaign config
 
 
@@ -663,7 +686,7 @@ def test_export_preview_and_write(
         json={"save": "Player__Synthetic", "session_label": "Sessione 03"},
     )  # fmt: skip
     sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
-    body = {"snapshot_id": sid, "lang": "it"}
+    body = {"snapshot_id": sid, "lang": "it", "include_portraits": True}
 
     r = client.post("/api/export/preview", headers=AUTH, json=body).json()
     assert r["markdown"].startswith("---\ntags: [bg3, campagna")

@@ -73,7 +73,8 @@ In **Campagna** imposta una **Cartella di esportazione**, per esempio il tuo vau
 snapshot, la scheda **Esporta** mostra l'anteprima della nota e la scrive con **Scrivi nel
 vault**. I testi del gioco (descrizioni dei passi delle missioni) restano fuori di base, così la
 nota può finire in un vault condiviso; spunta **Includi i testi del gioco** per un vault
-privato.
+privato. Con **Includi i ritratti** (attivo di base) i ritratti dei personaggi del party
+vengono copiati accanto alla nota e mostrati sopra la tabella della compagnia.
 
 ## Domande frequenti
 

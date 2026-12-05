@@ -138,6 +138,7 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
                         help=t("cli_export_id", loc))  # fmt: skip
     export.add_argument("--lang", choices=("en", "it"), help=t("cli_export_lang", loc))
     export.add_argument("--texts", action="store_true", help=t("cli_export_texts", loc))
+    export.add_argument("--portraits", action="store_true", help=t("cli_export_portraits", loc))
     export.add_argument("--overwrite", action="store_true", help=t("cli_export_overwrite", loc))
     export.add_argument("--print", action="store_true", dest="stdout",
                         help=t("cli_export_print", loc))  # fmt: skip
@@ -436,9 +437,11 @@ def cmd_export(env: Env, args: argparse.Namespace) -> None:
         raise CliError(err.code, **err.params) from err
     locale: Locale = args.lang or env.locale
     if args.stdout:
-        print(render_note(store, sid, cfg, locale, args.texts).markdown, end="", file=env.out)
+        note = render_note(store, sid, cfg, locale, args.texts, include_portraits=args.portraits)
+        print(note.markdown, end="", file=env.out)
         return
-    written = write_note(store, sid, cfg, locale, args.texts, overwrite=args.overwrite)
+    written = write_note(store, sid, cfg, locale, args.texts, overwrite=args.overwrite,
+                         include_portraits=args.portraits)  # fmt: skip
     env.say("cli_export_written", note=written["note"], data=written["data"])
 
 

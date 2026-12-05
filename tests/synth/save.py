@@ -51,6 +51,14 @@ F_STORY = "44444444-0000-4000-8000-000000000001"  # named in StorySave.bin
 F_LOOKUP = "44444444-0000-4000-8000-000000000002"  # named only by the flags lookup
 F_UNKNOWN = "44444444-0000-4000-8000-000000000003"
 
+# 2x2 lossless WebP images, the character portraits (M1-28)
+WEBP_TAV = bytes.fromhex(
+    "524946461e000000574542505650384c110000002f014000000750bcd296a7ff8188e87f0000"
+)
+WEBP_MERC = bytes.fromhex(
+    "524946461e000000574542505650384c110000002f014000000750adf214b4ff8188e87f0000"
+)
+
 # party positions, exactly representable in float32
 POS_BARB = [101.25, 7.5, -32.125]
 POS_WIZ = [12.0, 0.5, 4.75]
@@ -270,6 +278,18 @@ def ecs_blob() -> bytes:
         E_OGRE: ratings(None),
     }, 48)  # fmt: skip
     comp("game.death.v4.DeathComponent", {E_OGRE: b"\1"}, 4)
+
+    def image(data: bytes) -> bytes:
+        s = b.put(data)
+        return struct.pack("<QQ", s, s + len(data))
+
+    comp("game.icon.v0.CharacterCreationCustomIconComponent", {
+        E_TAV: image(WEBP_TAV),
+        E_DURGE: struct.pack("<QQ", NONE, NONE),  # no portrait yet
+        E_KAREN: image(b"RIFF\0\0\0\0JPEGnot a webp"),
+        E_STRANGER: image(WEBP_TAV),  # no template: skipped
+        E_MERC: image(WEBP_MERC),
+    }, 16)  # fmt: skip
     # a component with an owner map entry that has no members, and one with no entry at all
     empty = b.component("game.status.v0.EmptyComponent", [], 4)
     owners.append((empty, []))

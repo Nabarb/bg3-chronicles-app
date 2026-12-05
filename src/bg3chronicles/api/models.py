@@ -199,6 +199,9 @@ class SnapshotFiles(BaseModel):
     state: dict[str, Any] | None
     texts: dict[str, Any] | None = Field(description="state_text.json (game text, local only)")
     dialogs: dict[str, Any] | None = Field(description="dialogs_text.json (game text)")
+    portraits: dict[str, Any] | None = Field(
+        default=None, description="portraits.json: the character portraits (M1-28)"
+    )
 
 
 class ImportRequest(BaseModel):
@@ -222,6 +225,9 @@ class ExportRequest(BaseModel):
     )
     include_texts: bool = Field(
         default=False, description="Write quest step texts (game text) into the note"
+    )
+    include_portraits: bool = Field(
+        default=False, description="Copy the party's portraits next to the note and show them"
     )
 
 

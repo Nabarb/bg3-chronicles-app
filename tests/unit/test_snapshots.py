@@ -48,7 +48,7 @@ def test_import_writes_snapshot(save: Path, tmp_path: Path) -> None:
     assert (d / "thumbnail.webp").read_bytes() == WEBP
     assert {p.name for p in d.iterdir()} == {
         "meta.json", "save", "thumbnail.webp", "state.json", "state_text.json",
-        "dialogs_text.json", "characters.json",
+        "dialogs_text.json", "characters.json", "portraits.json", "portraits",
     }  # fmt: skip
     assert json.loads((d / "state.json").read_text(encoding="utf-8"))["leader"] == "Tav il Grigio"
     assert store.meta(sid) == m
@@ -219,6 +219,26 @@ def test_regenerate_with_lookup_tables(save: Path, tmp_path: Path) -> None:
     store.regenerate(sid)
     assert not (store.path(sid) / "dialogs_text.json").exists()
     assert store.meta(sid)["extraction"]["texts"] is False
+
+
+def test_portraits_are_written_and_regenerated(save: Path, tmp_path: Path) -> None:
+    store = SnapshotStore.open(tmp_path / "campaign")
+    sid = store.import_save(save).meta["snapshot_id"]
+    folder = store.path(sid)
+    index = _read(store, sid, "portraits.json")
+    assert [p["name"] for p in index["portraits"]] == ["Mercenaria", "Tav il Grigio"]
+    assert all((folder / p["file"]).is_file() for p in index["portraits"])
+
+    # a snapshot made before M1-28 has neither; regenerating adds them and drops stray files
+    shutil.rmtree(folder / "portraits")
+    (folder / "portraits.json").unlink()
+    store.regenerate(sid)
+    assert _read(store, sid, "portraits.json") == index
+    (folder / "portraits" / "stale.webp").write_bytes(b"old")
+    store.regenerate(sid)
+    assert not (folder / "portraits" / "stale.webp").exists()
+    assert len(list((folder / "portraits").iterdir())) == 2
+    assert not list(store.dir.glob(".regenerating-*"))
 
 
 def test_regenerate_upgrades_old_state_text(save: Path, tmp_path: Path) -> None:

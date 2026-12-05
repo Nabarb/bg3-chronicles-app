@@ -483,9 +483,30 @@ export interface paths {
         /**
          * Snapshot Files
          * @description Everything the snapshot view shows: ``meta.json`` and the extraction outputs
-         *     (``state.json``, ``state_text.json``, ``dialogs_text.json``; null when missing).
+         *     (``state.json``, ``state_text.json``, ``dialogs_text.json``, ``portraits.json``; null when
+         *     missing).
          */
         get: operations["snapshot_files_api_snapshots__snapshot_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/snapshots/{snapshot_id}/portraits/{template}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Portrait
+         * @description The portrait of one character (template GUID, as in ``portraits.json``).
+         */
+        get: operations["portrait_api_snapshots__snapshot_id__portraits__template__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -713,6 +734,12 @@ export interface components {
         /** ExportRequest */
         ExportRequest: {
             /**
+             * Include Portraits
+             * @description Copy the party's portraits next to the note and show them
+             * @default false
+             */
+            include_portraits: boolean;
+            /**
              * Include Texts
              * @description Write quest step texts (game text) into the note
              * @default false
@@ -750,6 +777,12 @@ export interface components {
         };
         /** ExportWrite */
         ExportWrite: {
+            /**
+             * Include Portraits
+             * @description Copy the party's portraits next to the note and show them
+             * @default false
+             */
+            include_portraits: boolean;
             /**
              * Include Texts
              * @description Write quest step texts (game text) into the note
@@ -985,6 +1018,13 @@ export interface components {
             meta: {
                 [key: string]: unknown;
             };
+            /**
+             * Portraits
+             * @description portraits.json: the character portraits (M1-28)
+             */
+            portraits?: {
+                [key: string]: unknown;
+            } | null;
             /** State */
             state: {
                 [key: string]: unknown;
@@ -2075,6 +2115,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotFiles"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    portrait_api_snapshots__snapshot_id__portraits__template__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+                template: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
                 };
             };
             /** @description Unauthorized */

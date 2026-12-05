@@ -152,6 +152,37 @@ def test_write_note(store: SnapshotStore, tmp_path: Path) -> None:
     assert written["note"].read_text(encoding="utf-8") != "old"
 
 
+def test_portraits_in_the_note(store: SnapshotStore, tmp_path: Path) -> None:
+    sid = _sid(store)
+    folder = store.path(sid)
+    (folder / "portraits" / "nab.webp").write_bytes(b"RIFF nab")
+    entries = [
+        {"template": "t-nab", "name": "Nab", "internal": None, "file": "portraits/nab.webp"},
+        {"template": "t-nab2", "name": "Nab", "internal": None, "file": "portraits/nab.webp"},
+        {"template": "t-lae", "name": "Lae'zel", "internal": None, "file": "portraits/gone.webp"},
+    ]
+    (folder / "portraits.json").write_text(
+        json.dumps({"schema_version": 1, "portraits": entries}), encoding="utf-8"
+    )
+    plain = render_note(store, sid, None, "it")
+    assert "![" not in plain.markdown and plain.portraits == []
+    r = render_note(store, sid, None, "it", include_portraits=True)
+    dest = f"Diario campagna/dati/{sid}/portraits/nab.webp"
+    assert r.portraits == [("portraits/nab.webp", dest)]  # once, and only existing files
+    assert f"## La compagnia\n\n![Nab|96](../dati/{sid}/portraits/nab.webp)\n\n| Pers" in r.markdown
+
+    vault = tmp_path / "vault"
+    cfg = CampaignConfig(name="c", export_dir=str(vault))
+    write_note(store, sid, cfg, "en", include_portraits=True)
+    assert (vault / "Campaign journal" / "data" / sid / "portraits" / "nab.webp").read_bytes() == (
+        b"RIFF nab"
+    )
+
+    # no portraits.json (a snapshot made before M1-28): the note is the plain one
+    (folder / "portraits.json").unlink()
+    assert render_note(store, sid, None, "it", include_portraits=True).markdown == plain.markdown
+
+
 def test_errors(store: SnapshotStore) -> None:
     with pytest.raises(ExportError) as err:
         render_note(store, "missing", None, "en")

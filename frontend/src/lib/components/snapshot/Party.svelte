@@ -1,9 +1,10 @@
 <script lang="ts">
   import { i18n, t } from '../../i18n.svelte'
-  import { ABILITIES, abilityName, isGuid, modifier, partyCards, type State } from '../../snapshot'
+  import { ABILITIES, abilityName, isGuid, modifier, partyCards, type Portraits, type State } from '../../snapshot'
+  import Portrait from './Portrait.svelte'
 
-  let { save }: { save: State } = $props()
-  const cards = $derived(partyCards(save))
+  let { save, snapshot, portraits = null }: { save: State; snapshot: string; portraits?: Portraits | null } = $props()
+  const cards = $derived(partyCards(save, portraits))
   const number = $derived(new Intl.NumberFormat(i18n.locale))
 
   function label(value: string | null | undefined): string {
@@ -25,8 +26,11 @@
       {@const s = c.sheet}
       <article class="member">
         <header>
-          <h3>{c.name}</h3>
-          {#if m?.player && m.player !== '?'}<span class="muted">{m.player}</span>{/if}
+          {#if c.portrait}<Portrait {snapshot} template={c.portrait} alt={t('snapshot_portrait_of', { name: c.name })} />{/if}
+          <div class="who">
+            <h3>{c.name}</h3>
+            {#if m?.player && m.player !== '?'}<span class="muted">{m.player}</span>{/if}
+          </div>
         </header>
         <dl>
           {#if m?.race}<dt>{t('snapshot_race')}</dt><dd>{label(m.race)}</dd>{/if}
@@ -88,9 +92,17 @@
   }
   header {
     display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .who {
+    display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    flex: 1;
+    min-width: 0;
   }
   h3 {
     margin: 0;

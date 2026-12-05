@@ -27,6 +27,7 @@ from bg3chronicles.save.legacy_campaign import (
 from bg3chronicles.schemas import (
     CHARACTERS_SCHEMA_VERSION,
     DIALOGS_TEXT_SCHEMA_VERSION,
+    PORTRAITS_SCHEMA_VERSION,
     STATE_SCHEMA_VERSION,
     STATE_TEXT_SCHEMA_VERSION,
 )
@@ -47,6 +48,8 @@ LOOKUP_TABLES = (
     "classes",
     "waypoints",
 )
+PORTRAITS_DIR = "portraits"
+PORTRAITS_INDEX = "portraits.json"
 # Save times are reported in CET, as the legacy tool did.
 _SAVE_TZ = datetime.timezone(datetime.timedelta(hours=1))
 _STORY_NAME = re.compile(
@@ -62,6 +65,8 @@ class Extraction:
     name) and ``dialogs_text`` (dialog lines) contain game text: they stay local and are never
     exported by default. ``characters`` (the ECS roster, :meth:`World.roster`) goes to
     ``characters.json``: kept apart so ``state.json`` stays in the legacy shape (ADR-011).
+    ``portraits`` (:meth:`World.portraits`: character, WebP bytes) go to ``portraits/`` with
+    ``portraits.json`` as index (M1-28).
     """
 
     state: dict[str, Any]
@@ -69,6 +74,7 @@ class Extraction:
     dialogs_text: list[dict[str, Any]] | None = None
     item_names: dict[str, str] | None = None
     characters: list[dict[str, Any]] | None = None
+    portraits: list[tuple[dict[str, Any], bytes]] | None = None
 
 
 def load_lookup(directory: str | os.PathLike[str] | None) -> dict[str, Any]:
@@ -155,13 +161,18 @@ def extract_state(
     st["inventory"] = _inventory(g, party)
 
     # ECS world (NewAge): sheets, approval, deaths, calendar
-    characters = None
+    characters = portraits = None
     try:
         world = World(bytes.fromhex(_top(g, "NewAge")["attrs"]["NewAge"]))
         st["ecs"] = world.decode(lk)
         characters = world.roster(lk)
     except Exception as ex:  # layout may change with patches
         st["ecs"] = {"error": repr(ex)}
+    else:
+        try:  # an optional extra: never fails the extraction
+            portraits = world.portraits(lk) or None
+        except Exception:
+            portraits = None
 
     state_text = None
     item_names: dict[str, str] | None = None
@@ -190,6 +201,7 @@ def extract_state(
         dialogs_text=dtext or None,
         item_names=item_names,
         characters=characters,
+        portraits=portraits,
     )
 
 
@@ -339,8 +351,8 @@ def _dump(obj: Any, path: Path) -> None:
 
 
 def write_outputs(ex: Extraction, outdir: str | os.PathLike[str]) -> dict[str, Path]:
-    """Write ``state.json`` and, when present, ``state_text.json``, ``dialogs_text.json`` and
-    ``characters.json``."""
+    """Write ``state.json`` and, when present, ``state_text.json``, ``dialogs_text.json``,
+    ``characters.json`` and ``portraits.json`` with the images in ``portraits/``."""
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
     written = {"state": out / "state.json"}
@@ -366,5 +378,15 @@ def write_outputs(ex: Extraction, outdir: str | os.PathLike[str]) -> dict[str, P
             {"schema_version": CHARACTERS_SCHEMA_VERSION, "characters": ex.characters},
             written["characters"],
         )
+    if ex.portraits:
+        written["portraits"] = out / PORTRAITS_INDEX
+        (out / PORTRAITS_DIR).mkdir(exist_ok=True)
+        entries = []
+        for who, data in ex.portraits:
+            file = f"{PORTRAITS_DIR}/{who['template']}.webp"
+            (out / file).write_bytes(data)
+            entries.append({**who, "file": file})
+        _dump({"schema_version": PORTRAITS_SCHEMA_VERSION, "portraits": entries},
+              written["portraits"])  # fmt: skip
     _dump(ex.state, written["state"])
     return written

@@ -20,7 +20,7 @@ playthrough.
   Honour Mode marker. Saves received from a friend can be imported by dropping their zip on the
   window.
 - **Snapshots:** importing a save copies it into your campaign folder and extracts its state:
-  party (classes, levels, HP, abilities), quests, companion approval, inventory, flags,
+  party (portraits, classes, levels, HP, abilities), quests, companion approval, inventory, flags,
   dialogs with their rolls, waypoints, days passed.
 - **Compare:** what changed between two snapshots, with a summary on top and a filter.
 - **Obsidian export:** one note per snapshot, in English or Italian, with front matter and a

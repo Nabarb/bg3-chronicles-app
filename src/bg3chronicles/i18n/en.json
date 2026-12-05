@@ -69,6 +69,7 @@
   "cli_export": "write the Obsidian note of a snapshot",
   "cli_export_id": "snapshot to export (default: the latest)",
   "cli_export_lang": "language of the note",
+  "cli_export_portraits": "copy the party's portraits next to the note and show them",
   "cli_export_texts": "include game texts (quest step descriptions)",
   "cli_export_overwrite": "replace files that already exist",
   "cli_export_print": "print the note instead of writing it",

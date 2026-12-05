@@ -68,7 +68,8 @@ That's it. After each session: import the latest save with the session label, th
 In **Campaign** set an **Export folder**, for example your vault. In a snapshot, the
 **Export** tab shows a preview of the note and writes it with **Write to the vault**. Game texts
 (quest step descriptions) are left out by default, so the note can go in a shared vault;
-tick **Include game texts** for a private one.
+tick **Include game texts** for a private one. With **Include the portraits** (on by default)
+the party's portraits are copied next to the note and shown above the party table.
 
 ## FAQ
 
