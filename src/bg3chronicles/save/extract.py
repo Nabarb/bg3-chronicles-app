@@ -52,6 +52,8 @@ PORTRAITS_DIR = "portraits"
 PORTRAITS_INDEX = "portraits.json"
 # Save times are reported in CET, as the legacy tool did.
 _SAVE_TZ = datetime.timezone(datetime.timedelta(hours=1))
+# StorySave.bin is XOR-ed with 0xAD; a translation table decodes it in C (ms instead of seconds)
+_STORY_XOR = bytes(i ^ 0xAD for i in range(256))
 _STORY_NAME = re.compile(
     rb"([A-Za-z0-9_]+?)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
 )
@@ -120,7 +122,7 @@ def extract_state(
         meta = read_lsf(pkg.read("meta.lsf"))[0]["children"][0]
         g = read_lsf(pkg.read("Globals.lsf"))
         story = pkg.read("StorySave.bin")
-    sx = bytes(b ^ 0xAD for b in story)
+    sx = story.translate(_STORY_XOR)
     story_names = {m.group(2).decode(): m.group(1).decode() for m in _STORY_NAME.finditer(sx)}
 
     st: dict[str, Any] = {"schema_version": STATE_SCHEMA_VERSION}
