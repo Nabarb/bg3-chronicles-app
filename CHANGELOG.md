@@ -12,6 +12,12 @@ All notable changes to BG3 Chronicles. The format follows
   proposed from the latest two; number, title and day can be changed, and the session links to
   the comparison of its snapshots. Recording, transcript and journal will join it in the next
   versions. Also from the command line: `bg3c session list|new|show|delete`.
+- **Recording:** import the Craig zip of the voice call into a session, from the session page or
+  by dropping it on the window; the tracks are copied into the campaign folder and each one is
+  matched to its player by Discord name, which you can correct and remember for the next
+  sessions. Also `bg3c session recording` and `bg3c session assign`.
+- Errors of a background job (such as a recording that is already in another session) are now
+  shown with their own message.
 
 ## [0.1.0] - 2026-12-05
 

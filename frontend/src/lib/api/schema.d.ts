@@ -352,6 +352,38 @@ export interface paths {
         patch: operations["update_api_sessions__session_id__patch"];
         trace?: never;
     };
+    "/api/sessions/{session_id}/recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recording
+         * @description ``recording.json`` of the session; 404 ``recording_missing`` when it has none.
+         */
+        get: operations["recording_api_sessions__session_id__recording_get"];
+        put?: never;
+        /**
+         * Import Recording
+         * @description Import a Craig zip (the request body) as the session's recording. The zip is checked at
+         *     once (422 ``not_a_zip``, ``not_a_craig_zip``, ``craig_zip_without_tracks``; 409
+         *     ``recording_exists`` unless ``replace``); copying runs in the job, whose result is
+         *     ``recording.json``. Tracks are matched to players by their Discord name.
+         */
+        post: operations["import_recording_api_sessions__session_id__recording_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Assign Tracks
+         * @description Set who speaks on each track; with ``remember`` also save the Discord names in
+         *     ``campaign.toml``.
+         */
+        patch: operations["assign_tracks_api_sessions__session_id__recording_patch"];
+        trace?: never;
+    };
     "/api/setup/complete": {
         parameters: {
             query?: never;
@@ -920,6 +952,15 @@ export interface components {
         JobView: {
             /** Error */
             error: string | null;
+            /**
+             * Error Code
+             * @description Catalog code of a known error
+             */
+            error_code?: string | null;
+            /** Error Params */
+            error_params?: {
+                [key: string]: unknown;
+            };
             /** Id */
             id: string;
             /** Kind */
@@ -964,6 +1005,82 @@ export interface components {
             checks: {
                 [key: string]: unknown;
             };
+        };
+        /** Recording */
+        Recording: {
+            /** Channel */
+            channel: string | null;
+            /** Guild */
+            guild: string | null;
+            /** Imported At */
+            imported_at: string | null;
+            /** Recording Id */
+            recording_id: string | null;
+            /** Requester */
+            requester: string | null;
+            /** Schema Version */
+            schema_version: number;
+            source: components["schemas"]["RecordingSource"];
+            /**
+             * Start Time
+             * @description Start of every track, ISO 8601 UTC
+             */
+            start_time: string | null;
+            /** Tracks */
+            tracks: components["schemas"]["RecordingTrack"][];
+        };
+        /**
+         * RecordingAssign
+         * @description Players by track number (null clears); with ``remember``, each assigned player's Discord
+         *     name is saved in ``campaign.toml`` so the next recording matches by itself.
+         */
+        RecordingAssign: {
+            /**
+             * Remember
+             * @default false
+             */
+            remember: boolean;
+            /** Tracks */
+            tracks: {
+                [key: string]: string | null;
+            };
+        };
+        /** RecordingSource */
+        RecordingSource: {
+            /** File */
+            file: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size */
+            size: number;
+        };
+        /** RecordingTrack */
+        RecordingTrack: {
+            /** Discord Id */
+            discord_id: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /**
+             * File
+             * @description Path under the recording folder, '/' separated
+             */
+            file: string;
+            /** Format */
+            format: string;
+            /** Number */
+            number: number;
+            /**
+             * Player
+             * @description Nickname of the player speaking on this track
+             */
+            player: string | null;
+            /** Size */
+            size: number;
+            /**
+             * Username
+             * @description Discord name as Craig wrote it
+             */
+            username: string;
         };
         /** SaveItem */
         SaveItem: {
@@ -2108,6 +2225,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    recording_api_sessions__session_id__recording_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recording"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    import_recording_api_sessions__session_id__recording_post: {
+        parameters: {
+            query?: {
+                replace?: boolean;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    assign_tracks_api_sessions__session_id__recording_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordingAssign"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recording"];
                 };
             };
             /** @description Unauthorized */

@@ -95,3 +95,93 @@ def test_errors(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("bg3chronicles.sessions.store.shutil.rmtree", rmtree)
     r = client.delete(f"/api/sessions/{sid}", headers=AUTH)
     assert r.status_code == 422 and r.json()["error"]["code"] == "folder_not_writable"
+
+
+# ----------------------------------------------------------------------------- recording (M2-02)
+
+
+def _session(client: TestClient) -> str:
+    sid: str = client.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    return sid
+
+
+def test_recording_import_and_assign(client: TestClient, tmp_path: Path) -> None:
+    from bg3chronicles import campaign as campaign_cfg
+    from tests.synth.craig import build_craig_zip
+    from tests.unit.test_api import wait
+
+    root = tmp_path / "campaign"
+    campaign_cfg.save(campaign_cfg.CampaignConfig(players=[
+        campaign_cfg.Player("Fede", "Nabarb"), campaign_cfg.Player("Cala"),
+    ]), root)  # fmt: skip
+    sid = _session(client)
+    url = f"/api/sessions/{sid}/recording"
+    r = client.get(url, headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "recording_missing"
+    assert client.get("/api/sessions/nope/recording", headers=AUTH).status_code == 404
+
+    body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
+    r = client.post(url, content=body, headers=AUTH)
+    assert r.status_code == 202
+    job = wait(client, r.json()["id"])
+    assert job["state"] == "done" and job["result"]["tracks"][0]["player"] == "Fede"
+    assert client.get(f"/api/sessions/{sid}", headers=AUTH).json()["recording"]["assigned"] == 1
+    assert client.get(url, headers=AUTH).json()["tracks"][0]["file"] == "tracks/1-nabarb.aac"
+
+    r = client.post(url, content=body, headers=AUTH)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "recording_exists"
+    other = _session(client)
+    r = client.post(f"/api/sessions/{other}/recording", content=body, headers=AUTH)
+    job = wait(client, r.json()["id"])
+    assert job["state"] == "failed" and job["error_code"] == "recording_in_other_session"
+    assert job["error_params"] == {"id": sid}
+
+    r = client.patch(url, json={"tracks": {"2": "Cala", "1": None}, "remember": True},
+                     headers=AUTH)  # fmt: skip
+    assert r.status_code == 200
+    assert [t["player"] for t in r.json()["tracks"]] == [None, "Cala", None]
+    cfg = campaign_cfg.load(root)
+    assert cfg is not None and [p.discord for p in cfg.players] == ["Nabarb", "calcalaida"]
+    r = client.patch(url, json={"tracks": {"9": "Cala"}}, headers=AUTH)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "track_not_found"
+    r = client.patch(url, json={"tracks": {"1": "Who"}}, headers=AUTH)
+    assert r.json()["error"]["code"] == "player_not_found"
+    r = client.patch(f"/api/sessions/{other}/recording", json={"tracks": {}}, headers=AUTH)
+    assert r.status_code == 404
+
+    r = client.post(url, params={"replace": "true"}, content=body, headers=AUTH)
+    assert wait(client, r.json()["id"])["state"] == "done"
+
+
+def test_recording_bad_zip(client: TestClient, tmp_path: Path) -> None:
+    from tests.synth.craig import build_craig_zip
+
+    sid = _session(client)
+    url = f"/api/sessions/{sid}/recording"
+    r = client.post(url, content=b"nope", headers=AUTH)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "not_a_zip"
+    body = build_craig_zip(tmp_path / "x.zip", with_info=False).read_bytes()
+    assert client.post(url, content=body, headers=AUTH).json()["error"]["code"] == (
+        "not_a_craig_zip"
+    )
+    assert (
+        client.post("/api/sessions/nope/recording", content=body, headers=AUTH).status_code == 404
+    )
+
+
+def test_recording_bad_campaign_toml(client: TestClient, tmp_path: Path) -> None:
+    (tmp_path / "campaign" / "campaign.toml").write_text("players = 3", encoding="utf-8")
+    sid = _session(client)
+    r = client.patch(f"/api/sessions/{sid}/recording", json={"tracks": {}}, headers=AUTH)
+    assert r.status_code == 422
+
+
+def test_recording_too_large(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bg3chronicles.api.routers import sessions
+
+    monkeypatch.setattr(sessions, "MAX_RECORDING_BYTES", 2 << 30)
+    sid = _session(client)
+    monkeypatch.setattr(sessions, "MAX_RECORDING_BYTES", 10)
+    r = client.post(f"/api/sessions/{sid}/recording", content=b"x" * 100, headers=AUTH)
+    assert r.status_code == 413 and r.json()["error"] == {"code": "zip_too_large",
+                                                          "params": {"max_gb": 0}}  # fmt: skip

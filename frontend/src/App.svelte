@@ -1,12 +1,13 @@
 <script lang="ts">
   import logoDark from './assets/logo-dark.svg'
   import logoLight from './assets/logo-light.svg'
-  import { ApiError } from './lib/api/client'
   import ErrorBanner from './lib/components/ErrorBanner.svelte'
   import { loadStatus } from './lib/config.svelte'
   import { report } from './lib/errors.svelte'
   import { t } from './lib/i18n.svelte'
   import { importZip, zipsIn } from './lib/imports.svelte'
+  import { api, ApiError, call } from './lib/api/client'
+  import { dropped, isCraigZip } from './lib/recording.svelte'
   import { go, href, router, type Route } from './lib/router.svelte'
   import Campaign from './routes/Campaign.svelte'
   import Compare from './routes/Compare.svelte'
@@ -65,8 +66,33 @@
       report(new ApiError('drop_not_zip'))
       return
     }
-    go('saves')
-    for (const zip of zips) void importZip(zip)
+    void route(zips)
+  }
+
+  // A Craig zip (M2-02) becomes the recording of the session open on screen, else of a new
+  // session; any other zip is a save.
+  async function route(zips: File[]): Promise<void> {
+    const kinds = await Promise.all(zips.map(isCraigZip))
+    const saves = zips.filter((_, i) => !kinds[i])
+    const craig = zips.find((_, i) => kinds[i])
+    if (zips.filter((_, i) => kinds[i]).length > 1) report(new ApiError('drop_many_recordings'))
+    if (craig) {
+      let session = router.route === 'sessions' ? router.param : null
+      const created = !session
+      if (!session) {
+        try {
+          session = (await call(api.POST('/api/sessions', { body: {} }))).session_id
+        } catch (err) {
+          report(err)
+          return
+        }
+      }
+      dropped.set(session, craig, created)
+      go('sessions', session)
+    } else if (saves.length) {
+      go('saves')
+    }
+    for (const zip of saves) void importZip(zip)
   }
 </script>
 
@@ -76,6 +102,7 @@
   <div class="drop" aria-hidden="true">
     <div>{t('drop_zip_title')}</div>
     <div class="muted">{t('drop_zip_hint')}</div>
+    <div class="muted">{t('drop_zip_craig')}</div>
   </div>
 {/if}
 

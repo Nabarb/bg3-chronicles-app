@@ -302,3 +302,45 @@ def test_sessions(saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr("send2trash.send2trash", lambda p: shutil.rmtree(p))
     code, out, _ = run("session", "delete", "2026-12-10_s05", "--yes")
     assert code == 0 and out == "Session 2026-12-10_s05 moved to the recycle bin.\n"
+
+
+def test_session_recording(saves: Path, tmp_path: Path) -> None:
+    from bg3chronicles import campaign as campaign_cfg
+    from tests.synth.craig import build_craig_zip
+
+    run("setup", "--ui-language", "en")
+    camp = tmp_path / "Onore"
+    run("campaign", str(camp))
+    campaign_cfg.save(campaign_cfg.CampaignConfig(players=[
+        campaign_cfg.Player("Fede", "nabarb"), campaign_cfg.Player("Cala"),
+    ]), camp)  # fmt: skip
+    sid = run("session", "new", "--date", "2026-12-03")[1].split(" as ")[1].split()[0]
+    rec = build_craig_zip(tmp_path / "craig.zip")
+
+    code, out, err = run("session", "recording", sid, str(rec))
+    assert code == 0, err
+    lines = out.splitlines()
+    assert lines[0].startswith("Reminder:")
+    assert lines[1] == f"Recording of {sid}: 3 tracks, about 0 minutes."
+    assert lines[2:] == ["  1. nabarb#0 → Fede", "  2. calcalaida#0 → nobody yet",
+                         "  3. elven91#0 → nobody yet"]  # fmt: skip
+    assert "Copying the tracks" in err
+    code, _, err = run("session", "recording", sid, str(rec))
+    assert code == 1 and "--replace" in err
+    assert run("session", "recording", sid, str(rec), "--replace")[0] == 0
+    (tmp_path / "bad.zip").write_bytes(b"x")
+    assert run("session", "recording", sid, str(tmp_path / "bad.zip"), "--replace")[2] == (
+        "The file is not a valid zip.\n"
+    )
+
+    code, out, _ = run("session", "assign", sid, "2=Cala", "1=", "--remember")
+    assert code == 0 and "Discord names saved in campaign.toml." in out
+    assert "  2. calcalaida#0 → Cala" in out and "  1. nabarb#0 → nobody yet" in out
+    cfg = campaign_cfg.load(camp)
+    assert cfg is not None and cfg.players[1].discord == "calcalaida"
+    assert (
+        run("session", "assign", sid, "two=Cala")[2] == "two=Cala is not TRACK=PLAYER, as 2=Cala.\n"
+    )
+    assert "not a player" in run("session", "assign", sid, "1=Who")[2]
+    (camp / "campaign.toml").write_text("players = 3", encoding="utf-8")
+    assert run("session", "assign", sid)[0] == 1

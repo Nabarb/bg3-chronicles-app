@@ -132,7 +132,8 @@ sessions/index.json                  # derived from the session.json files only:
 | `played_on` | day of play, `YYYY-MM-DD`; proposed from the "after" save, where a save made before 06:00 counts for the evening before |
 | `created_at` | UTC, to the second |
 | `snapshot_before`, `snapshot_after` | snapshot ids or null; "before" must not be saved after "after" |
-| `recording`, `transcript` | null until M2-02 and M2-03 |
+| `recording` | null, or the summary of the recording: `sha256` of the zip, `start_time`, `tracks`, `assigned` (tracks with a player), `duration_s` (longest track) |
+| `transcript` | null until M2-03 |
 | `drafts` | empty until M2-09 |
 
 A new session is proposed with the latest snapshot as "after" and the one just before it as
@@ -147,6 +148,39 @@ in `missing`. Deleting a session sends its folder to the recycle bin and keeps t
 `GET /api/sessions/proposal`, `GET/PATCH/DELETE /api/sessions/{id}`; each session in a response
 also carries `stages` (`snapshots`, `recording`, `transcript`, `drafts`: done or not) and
 `missing`. CLI: `bg3c session list|new|show|delete`.
+
+### Recording (`bg3chronicles.sessions.recording`, M2-02)
+
+The Craig recording of the voice call: the zip from Craig's download page (any format Craig
+offers: AAC, FLAC, Ogg/Opus, WAV), with `info.txt` and one numbered file per speaker. Only
+`info.txt` and the tracks are copied, never Craig's `raw.dat` nor the zip itself; the zip given
+is only read.
+
+```
+sessions/<session id>/recording/recording.json
+sessions/<session id>/recording/info.txt
+sessions/<session id>/recording/tracks/1-nabarb.aac   # names as in the zip
+```
+
+`recording.json` (`RECORDING_SCHEMA_VERSION` 1):
+
+| Key | Meaning |
+|---|---|
+| `source` | `file` (name of the zip), `sha256`, `size`: the same zip cannot be the recording of two sessions |
+| `imported_at` | UTC, to the second |
+| `recording_id`, `guild`, `channel`, `requester` | from `info.txt`, names without the Discord ids |
+| `start_time` | start of every track (Craig pads the silence before someone joins), ISO 8601 UTC to the millisecond |
+| `tracks` | `number`, `file` (under `recording/`), `username` (as in `info.txt`, e.g. `nabarb#0`), `discord_id`, `format`, `size`, `duration_s` (from the container, without decoding; null when unknown), `player` (nickname from `campaign.toml` or null) |
+
+A track gets its player from the Discord names in `campaign.toml` (compared without `@`, the
+`#0` discriminator and case), or, for a player with no Discord name, from the nickname. The
+import works in a hidden folder and swaps it in only when complete; replacing a recording
+replaces the whole folder. API: `POST /api/sessions/{id}/recording` (the zip as the body,
+`?replace=true` to replace; a job whose result is `recording.json`), `GET` and `PATCH` (players
+by track number; `remember` saves each assigned track's Discord name in `campaign.toml`). CLI:
+`bg3c session recording <id> <zip> [--replace]` and `bg3c session assign <id> 2=Cala
+[--remember]`. In the GUI, a Craig zip dropped on the window goes into the session open on
+screen, or into a new one.
 
 ## Semantic diff (M1-11)
 

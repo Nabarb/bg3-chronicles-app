@@ -1,15 +1,21 @@
-"""Play sessions of the open campaign (M2-01): list, propose, create, edit, delete."""
+"""Play sessions of the open campaign (M2-01): list, propose, create, edit, delete; their
+Craig recording (M2-02): import a zip as a job, read it, assign tracks to players."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from starlette.concurrency import run_in_threadpool
 
+from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
+    JobView,
+    Recording,
+    RecordingAssign,
     Session,
     SessionCreate,
     SessionDeleted,
@@ -17,7 +23,13 @@ from bg3chronicles.api.models import (
     SessionProposal,
     SessionUpdate,
 )
+from bg3chronicles.api.routers.snapshots import ZIP_BODY, receive_zip
+from bg3chronicles.audio import craig
+from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.sessions import SessionError, SessionStore
+from bg3chronicles.sessions import recording as rec_mod
+
+MAX_RECORDING_BYTES = 16 << 30  # four hours of FLAC from a big group fit
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -26,9 +38,24 @@ def sessions_or_409(ctx: AppContext) -> SessionStore:
     return SessionStore.open(campaign_or_409(ctx))
 
 
+_STATUS = {
+    "session_not_found": 404,
+    "recording_missing": 404,
+    "recording_exists": 409,
+    "recording_in_other_session": 409,
+}
+
+
 def _error(err: SessionError) -> ApiError:
-    status = 404 if err.code == "session_not_found" else 422
-    return ApiError(status, err.code, **err.params)
+    return ApiError(_STATUS.get(err.code, 422), err.code, **err.params)
+
+
+def _players(store: SessionStore) -> list[campaign_cfg.Player]:
+    try:
+        cfg = campaign_cfg.load(store.root)
+    except campaign_cfg.CampaignConfigError as err:
+        raise ApiError(422, err.code, **err.params) from err
+    return cfg.players if cfg else []
 
 
 @router.get("", response_model=list[SessionEntry])
@@ -95,3 +122,64 @@ def delete(session_id: str, ctx: Ctx) -> dict[str, Any]:
             422, "folder_not_writable", path=str(store.path(session_id)), detail=repr(err)
         ) from err
     return {"session_id": session_id, "trashed": trashed}
+
+
+@router.get("/{session_id}/recording", response_model=Recording)
+def recording(session_id: str, ctx: Ctx) -> dict[str, Any]:
+    """``recording.json`` of the session; 404 ``recording_missing`` when it has none."""
+    store = sessions_or_409(ctx)
+    try:
+        data = rec_mod.read(store, session_id)
+    except SessionError as err:
+        raise _error(err) from err
+    if data is None:
+        raise ApiError(404, "recording_missing", id=session_id)
+    return data
+
+
+@router.post(
+    "/{session_id}/recording", response_model=JobView, status_code=202, openapi_extra=ZIP_BODY
+)
+async def import_recording(
+    session_id: str, request: Request, ctx: Ctx, replace: bool = False
+) -> dict[str, Any]:
+    """Import a Craig zip (the request body) as the session's recording. The zip is checked at
+    once (422 ``not_a_zip``, ``not_a_craig_zip``, ``craig_zip_without_tracks``; 409
+    ``recording_exists`` unless ``replace``); copying runs in the job, whose result is
+    ``recording.json``. Tracks are matched to players by their Discord name."""
+    store = sessions_or_409(ctx)
+    try:
+        session = store.get(session_id)
+    except SessionError as err:
+        raise _error(err) from err
+    if session["recording"] is not None and not replace:
+        raise ApiError(409, "recording_exists", id=session_id)
+    players = _players(store)
+    path = await receive_zip(request, MAX_RECORDING_BYTES)
+    try:
+        await run_in_threadpool(craig.inspect, path)
+    except CraigZipError as err:
+        path.unlink(missing_ok=True)
+        raise ApiError(422, err.code, **err.params) from err
+    job = rec_mod.import_job(store, session_id, path, delete_zip=True, players=players,
+                             replace=replace)  # fmt: skip
+    ctx.jobs.add(job, describe=lambda r: r)
+    return ctx.jobs.view(job)
+
+
+@router.patch("/{session_id}/recording", response_model=Recording)
+def assign_tracks(session_id: str, req: RecordingAssign, ctx: Ctx) -> dict[str, Any]:
+    """Set who speaks on each track; with ``remember`` also save the Discord names in
+    ``campaign.toml``."""
+    store = sessions_or_409(ctx)
+    players = _players(store)
+    try:
+        data = rec_mod.assign(store, session_id, req.tracks, players)
+    except SessionError as err:
+        raise _error(err) from err
+    if req.remember:
+        cfg = campaign_cfg.load(store.root)
+        if cfg is not None:
+            cfg.players = rec_mod.remember_discord(cfg.players, data)
+            campaign_cfg.save(cfg, store.root)
+    return data

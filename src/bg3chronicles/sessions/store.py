@@ -289,6 +289,18 @@ class SessionStore:
         self._write_index(self._sessions())
         return self.get(session_id)
 
+    def set_stage(self, session_id: str, key: str, value: Any) -> dict[str, Any]:
+        """Record the result of a later stage (``recording``, ``transcript``, ``drafts``) in
+        ``session.json``; used by the stage modules, not by the API directly."""
+        if key not in ("recording", "transcript", "drafts"):
+            raise ValueError(key)
+        current = self.get(session_id)
+        data = {k: v for k, v in current.items() if k not in ("stages", "missing")}
+        data[key] = value
+        _dump(data, self.path(session_id) / SESSION)
+        self._write_index(self._sessions())
+        return self.get(session_id)
+
     def delete(self, session_id: str) -> bool:
         """Remove a session folder (to the recycle bin when possible); True if it was moved to
         the recycle bin. The snapshots it points to are kept."""

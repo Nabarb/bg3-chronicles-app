@@ -45,6 +45,8 @@ class JobView(BaseModel):
     state: Literal["pending", "running", "done", "failed", "cancelled"]
     progress: JobProgress | None
     error: str | None
+    error_code: str | None = Field(default=None, description="Catalog code of a known error")
+    error_params: dict[str, Any] = Field(default_factory=dict)
     result: dict[str, Any] | None = None
 
 
@@ -308,3 +310,40 @@ class SessionUpdate(BaseModel):
 class SessionDeleted(BaseModel):
     session_id: str
     trashed: bool = Field(description="Moved to the recycle bin (false: deleted for good)")
+
+
+class RecordingTrack(BaseModel):
+    number: int
+    file: str = Field(description="Path under the recording folder, '/' separated")
+    username: str = Field(description="Discord name as Craig wrote it")
+    discord_id: str | None
+    format: str
+    size: int
+    duration_s: float | None
+    player: str | None = Field(description="Nickname of the player speaking on this track")
+
+
+class RecordingSource(BaseModel):
+    file: str
+    sha256: str
+    size: int
+
+
+class Recording(BaseModel):
+    schema_version: int
+    source: RecordingSource
+    imported_at: str | None
+    recording_id: str | None
+    guild: str | None
+    channel: str | None
+    requester: str | None
+    start_time: str | None = Field(description="Start of every track, ISO 8601 UTC")
+    tracks: list[RecordingTrack]
+
+
+class RecordingAssign(BaseModel):
+    """Players by track number (null clears); with ``remember``, each assigned player's Discord
+    name is saved in ``campaign.toml`` so the next recording matches by itself."""
+
+    tracks: dict[int, str | None]
+    remember: bool = False
