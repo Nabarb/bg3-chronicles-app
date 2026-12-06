@@ -20,6 +20,7 @@ from bg3chronicles.schemas import CONFIG_SCHEMA_VERSION
 FILENAME = "config.toml"
 MAX_RECENT = 8
 DEVICES = ("auto", "cuda", "cpu")
+LLM_PROVIDERS = ("anthropic", "openai", "ollama", "export")
 LANGUAGE = re.compile(r"^[a-z]{2,3}$")
 
 
@@ -41,6 +42,10 @@ class Config:
     transcription_model: str | None = None
     transcription_device: str | None = None  # "auto", "cuda" or "cpu"
     audio_language: str | None = None  # ISO 639-1 code, e.g. "it"
+    # writing (M2-08): None means the defaults (anthropic, its default model, local Ollama)
+    llm_provider: str | None = None  # "anthropic", "openai", "ollama" or "export"
+    llm_model: str | None = None
+    ollama_url: str | None = None
 
     def remember_campaign(self, folder: str) -> None:
         self.campaign = folder
@@ -74,6 +79,9 @@ def load(path: Path) -> Config:
         audio_language=data["audio_language"]
         if isinstance(data.get("audio_language"), str) and LANGUAGE.match(data["audio_language"])
         else None,
+        llm_provider=data["llm_provider"] if data.get("llm_provider") in LLM_PROVIDERS else None,
+        llm_model=_str(data.get("llm_model")),
+        ollama_url=_str(data.get("ollama_url")),
     )
 
 

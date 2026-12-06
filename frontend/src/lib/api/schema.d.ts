@@ -231,6 +231,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/llm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_llm_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/llm/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description Try the key, the address and the model without paying for a reply: Anthropic counts the
+         *     tokens of a word, OpenAI reads the model, Ollama lists its models.
+         */
+        post: operations["check_api_llm_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/llm/keys/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Key
+         * @description Store the API key of a provider in the Credential Manager; it is never sent back.
+         */
+        put: operations["put_key_api_llm_keys__provider__put"];
+        post?: never;
+        /** Delete Key */
+        delete: operations["delete_key_api_llm_keys__provider__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/llm/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Settings */
+        put: operations["update_settings_api_llm_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/page-ready": {
         parameters: {
             query?: never;
@@ -1231,6 +1307,100 @@ export interface components {
              * @enum {string}
              */
             state: "pending" | "running" | "done" | "failed" | "cancelled";
+        };
+        /** LlmCheck */
+        LlmCheck: {
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+        };
+        /** LlmKey */
+        LlmKey: {
+            /** Key */
+            key: string;
+        };
+        /** LlmModel */
+        LlmModel: {
+            /** Default */
+            default: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Input
+             * @description US dollars per million input tokens
+             */
+            input: number | null;
+            /**
+             * Long From
+             * @description Above this many input tokens the long prices apply
+             */
+            long_from: number | null;
+            /** Long Input */
+            long_input: number | null;
+            /** Long Output */
+            long_output: number | null;
+            /**
+             * Output
+             * @description US dollars per million output tokens
+             */
+            output: number | null;
+        };
+        /** LlmProvider */
+        LlmProvider: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "anthropic" | "openai" | "ollama" | "export";
+            /** Key Stored */
+            key_stored: boolean;
+            /** Models */
+            models: components["schemas"]["LlmModel"][];
+            /** Needs Key */
+            needs_key: boolean;
+            /** Pricing Url */
+            pricing_url: string | null;
+        };
+        /** LlmSettings */
+        LlmSettings: {
+            /** Model */
+            model: string | null;
+            /** Ollama Url */
+            ollama_url: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "anthropic" | "openai" | "ollama" | "export";
+        };
+        /**
+         * LlmSettingsUpdate
+         * @description Only the fields sent change; ``null`` resets one to its default.
+         */
+        LlmSettingsUpdate: {
+            /** Model */
+            model?: string | null;
+            /** Ollama Url */
+            ollama_url?: string | null;
+            /** Provider */
+            provider?: ("anthropic" | "openai" | "ollama" | "export") | null;
+        };
+        /**
+         * LlmStatus
+         * @description Which language model writes the journal (M2-08); keys are never returned, only whether
+         *     one is stored in the Windows Credential Manager.
+         */
+        LlmStatus: {
+            /** Prices Checked */
+            prices_checked: string;
+            /** Providers */
+            providers: components["schemas"]["LlmProvider"][];
+            settings: components["schemas"]["LlmSettings"];
         };
         /** LookupInfo */
         LookupInfo: {
@@ -2394,6 +2564,208 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    status_api_llm_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    check_api_llm_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_key_api_llm_keys__provider__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_key_api_llm_keys__provider__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_settings_api_llm_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmStatus"];
                 };
             };
             /** @description Unauthorized */

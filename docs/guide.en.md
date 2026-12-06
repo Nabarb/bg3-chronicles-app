@@ -88,8 +88,21 @@ copy to the Recycle Bin and leaves the original save alone.
 No. There is no account and no telemetry. The app goes online in one case only, when you ask
 it to: turning transcription on downloads the speech recognition engine from PyPI (about 90 MB),
 the Whisper model from Hugging Face (1.6 GB for the default model) and, on an NVIDIA graphics
-card, NVIDIA's cuBLAS library from PyPI (530 MB), once. Recordings and transcripts never leave your PC. The window talks only
-to a server inside the app, on `127.0.0.1`, protected by a token.
+card, NVIDIA's cuBLAS library from PyPI (530 MB), once. Recordings and transcripts never leave
+your PC, unless you choose Claude or OpenAI to write the journal: then, when you ask for a
+journal, the session's material goes to them. The window talks only to a server inside the app,
+on `127.0.0.1`, protected by a token.
+
+**Which language model should write the journal?**
+**Settings → Writing the journal** offers four choices. **Claude** (Anthropic) and **OpenAI**
+write the best text and cost a little per session: the settings show the price per million
+tokens, and before sending the app tells you how much it may cost. They need an API key: from
+the Claude Console (platform.claude.com) or platform.openai.com; paste it in the settings, it is
+kept in the Windows Credential Manager and never shown again. **Ollama** runs a model on your PC
+(install it from ollama.com, then `ollama pull` a model and write its name): free and private, but
+slower and less fluent. **Prompt package** needs nothing: the app writes the instructions and the
+material into a folder, you paste them into the chat you prefer and paste the reply back.
+**Test the connection** checks the key or the address without paying for anything.
 
 **How do I transcribe a session?**
 Record the voice call with the Craig bot on Discord, download its zip (any format) and drop it

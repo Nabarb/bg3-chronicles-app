@@ -460,3 +460,50 @@ def test_session_transcript_text(
     assert code == 0 and out.splitlines()[0] == "[0:00:00]   Fede: 1-nabarb 0"
     code, out, _ = run("session", "timeline", sid, "--json")
     assert code == 0 and json.loads(out)["events"][0]["source"] == {"transcript": "L0001"}
+
+
+def test_llm(saves: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bg3chronicles.write import keys, llm
+    from tests.unit.test_llm import FakeStore
+
+    store = FakeStore()
+    monkeypatch.setattr(keys, "_store", store)
+    code, out, _ = run("llm", "status")
+    assert code == 0 and "claude-opus-5-5" in out
+    code, _, err = run("llm", "check")
+    assert code != 0 and err
+
+    monkeypatch.setattr(cli.sys, "stdin", io.StringIO("sk-ant-1\n"))
+    assert run("llm", "key", "anthropic")[0] == 0
+    assert store.data == {("BG3Chronicles", "anthropic"): "sk-ant-1"}
+    code, out, _ = run("llm", "status")
+    assert code == 0 and "sk-ant-1" not in out
+    assert run("llm", "key", "anthropic", "--remove")[0] == 0
+    assert run("llm", "key", "anthropic", "--remove")[0] == 0 and not store.data
+    monkeypatch.setattr(cli.sys, "stdin", io.StringIO("two words\n"))
+    assert run("llm", "key", "openai")[0] != 0
+
+    assert run("llm", "use", "ollama", "--model", "qwen3", "--url", "http://pc:11434")[0] == 0
+    code, out, _ = run("llm", "status")
+    assert "qwen3" in out and "http://pc:11434" in out
+    assert run("llm", "use", "ollama")[0] == 0
+    assert "qwen3" in run("llm", "status")[1]  # same provider: the model stays
+    assert run("llm", "use", "openai")[0] == 0
+    assert "gpt-6.2-sol" in run("llm", "status")[1]
+    assert run("llm", "use", "openai", "--model", "bad model")[0] != 0
+
+    class Fake:
+        provider = "openai"
+
+        def check(self) -> llm.Check:
+            return llm.Check("gpt-6.2-sol")
+
+    monkeypatch.setattr(llm, "from_config", lambda cfg: Fake())
+    code, out, _ = run("llm", "check")
+    assert code == 0 and "gpt-6.2-sol" in out
+
+    store.broken = True
+    assert run("llm", "status")[0] != 0
+    assert run("llm", "use", "export")[0] == 0
+    code, out, _ = run("llm", "status")
+    assert code == 0 and out

@@ -59,8 +59,11 @@ with an FAQ.
   start or Settings) or ask for another model. It then downloads the speech recognition engine
   (about 90 MB of Python packages from PyPI), the Whisper model from Hugging Face and, on NVIDIA
   graphics cards, the cuBLAS library from PyPI, all pinned to a version and checked by SHA-256.
-  Recordings and transcripts stay local. Its window talks only to a local server bound to `127.0.0.1` and
-  protected by a token.
+  Recordings and transcripts stay local. The journal (coming next) is written by the language
+  model you choose: with Claude or OpenAI the session's material goes to them, and only when you
+  ask for a journal; with Ollama it stays on your PC; or the app writes a prompt package you paste
+  into any chat. API keys stay in the Windows Credential Manager. The window talks only to a
+  local server bound to `127.0.0.1` and protected by a token.
 - Deleting a snapshot sends its files to the Recycle Bin; the original save is never touched.
 
 ## Command line
@@ -79,6 +82,9 @@ bg3c engine install                               # turn transcription on (engin
 bg3c session transcribe 2026-12-03_s04            # transcribed on this PC (Whisper)
 bg3c session transcript 2026-12-03_s04            # the whole conversation, in time order
 bg3c session timeline 2026-12-03_s04              # with the saves and the game's dialogs
+bg3c llm use anthropic                            # who writes the journal
+bg3c llm key anthropic                            # API key, into the Credential Manager
+bg3c llm check                                    # free connection test
 bg3c diff                      # the last two snapshots
 bg3c export --print            # the note of the latest snapshot
 ```

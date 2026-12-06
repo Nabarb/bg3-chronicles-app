@@ -194,6 +194,19 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     einst.add_argument("--engine-only", action="store_true", help=t("cli_engine_only", loc))
     command(eactions, "remove", "cli_engine_remove")
 
+    llm_cmd = command(sub, "llm", "cli_llm")
+    lactions = llm_cmd.add_subparsers(dest="action", metavar="{status,use,key,check}")
+    lactions.required = True
+    command(lactions, "status", "cli_llm_status")
+    luse = command(lactions, "use", "cli_llm_use")
+    luse.add_argument("provider", choices=["anthropic", "openai", "ollama", "export"])
+    luse.add_argument("--model", help=t("cli_llm_model", loc))
+    luse.add_argument("--url", help=t("cli_llm_url", loc))
+    lkey = command(lactions, "key", "cli_llm_key")
+    lkey.add_argument("provider", choices=["anthropic", "openai"])
+    lkey.add_argument("--remove", action="store_true", help=t("cli_llm_key_remove", loc))
+    command(lactions, "check", "cli_llm_check")
+
     diff = command(sub, "diff", "cli_diff")
     diff.add_argument("ids", nargs="*", metavar=t("cli_snapshot_id", loc),
                       help=t("cli_diff_ids", loc))  # fmt: skip
@@ -652,6 +665,57 @@ def cmd_engine(env: Env, args: argparse.Namespace) -> None:
                 path=runtime.engine_dir())  # fmt: skip
 
 
+def cmd_llm(env: Env, args: argparse.Namespace) -> None:
+    """The language model that writes the journal (M2-08); keys in the Credential Manager."""
+    from bg3chronicles.write import keys, llm  # the SDKs are slow to import
+
+    cfg = env.config
+    try:
+        if args.action == "use":
+            if args.model is not None:
+                cfg.llm_model = llm.valid_model(args.model)
+            elif args.provider != cfg.llm_provider:
+                cfg.llm_model = None  # another provider's model makes no sense
+            cfg.llm_provider = args.provider
+            if args.url is not None:
+                cfg.ollama_url = llm.valid_url(args.url)
+            config_mod.save(cfg, env.config_path)
+        elif args.action == "key" and args.remove:
+            gone = keys.delete(args.provider)
+            env.say("cli_llm_key_removed" if gone else "cli_llm_key_none", provider=args.provider)
+            return
+        elif args.action == "key":
+            if sys.stdin.isatty():  # pragma: no cover - interactive
+                import getpass
+
+                key = getpass.getpass(t("cli_llm_key_prompt", env.locale, provider=args.provider))
+            else:
+                key = sys.stdin.readline()
+            keys.put(args.provider, key)
+            env.say("cli_llm_key_stored", provider=args.provider)
+            return
+        elif args.action == "check":
+            backend = llm.from_config(cfg)
+            result = backend.check()
+            env.say("cli_llm_check_ok", provider=backend.provider, model=result.model)
+            return
+    except (llm.LLMError, keys.SecretError) as err:
+        raise CliError(err.code, **err.params) from err
+    provider, model, url = llm.chosen(cfg)
+    if provider == "export":
+        env.say("cli_llm_export")
+        return
+    env.say("cli_llm_current", provider=provider, model=model or "-")
+    if provider == "ollama":
+        env.say("cli_llm_ollama_at", url=url)
+    else:
+        try:
+            stored = keys.has(provider)
+        except keys.SecretError as err:
+            raise CliError(err.code, **err.params) from err
+        env.say("cli_llm_key_here" if stored else "cli_llm_key_none", provider=provider)
+
+
 def cmd_export(env: Env, args: argparse.Namespace) -> None:
     store = env.store(args.campaign)
     sid = args.id or _pick(store, [], 1)[0]
@@ -676,6 +740,7 @@ HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
     "snapshot": cmd_snapshot,
     "session": cmd_session,
     "engine": cmd_engine,
+    "llm": cmd_llm,
     "diff": cmd_diff,
     "export": cmd_export,
 }
