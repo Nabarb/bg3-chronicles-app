@@ -209,11 +209,23 @@ only, `small`) are downloaded from Hugging Face at a pinned revision into
 `%LOCALAPPDATA%\BG3Chronicles\models\<name>\`; on an NVIDIA GPU the two cuBLAS DLLs of the
 `nvidia-cublas-cu12` wheel (pinned version and SHA-256) go into `%LOCALAPPDATA%\BG3Chronicles\cuda\`.
 Downloads resume after an interruption and are checked by SHA-256. Global settings in
+The engine (faster-whisper and the packages it needs, M2-17, ADR-013) is not in the app package:
+turning transcription on downloads its wheels for CPython 3.12 on 64-bit Windows, pinned in
+`bg3chronicles/transcribe/engine_lock.py` (generated from `uv.lock` by
+`scripts/gen_engine_lock.py`), and unpacks them into
+`%LOCALAPPDATA%\BG3Chronicles\engine\<VERSION>\` with a `_complete.json` marker; the folder is
+appended to `sys.path`. At start the app deletes engine folders of other versions. Removing
+transcription deletes `engine`, `models` and `cuda`; folders in use are listed in
+`%LOCALAPPDATA%\BG3Chronicles\_remove.json` and deleted at the next start.
+
 `config.toml`: `transcription_model`, `transcription_device` (`auto`, `cuda`, `cpu`),
 `audio_language`. API: `GET /api/transcription`, `PUT /api/transcription/settings`,
-`POST /api/transcription/models/{name}`, `GET/POST /api/sessions/{id}/transcript`,
+`POST /api/transcription/models/{name}`, `POST /api/transcription/engine` (job `engine`: engine,
+cuBLAS on a GPU, model), `DELETE /api/transcription/engine`, `GET/POST /api/sessions/{id}/transcript`
+(409 `engine_missing` without the engine),
 `GET /api/sessions/{id}/transcript/{number}`; one transcription or download at a time (409
-`transcription_running`). CLI: `bg3c session transcribe <id> [--model --device --language --redo]`.
+`transcription_running`). CLI: `bg3c session transcribe <id> [--model --device --language --redo]`,
+`bg3c engine status|install [--engine-only]|remove`.
 
 ## Semantic diff (M1-11)
 

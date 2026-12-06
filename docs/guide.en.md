@@ -86,17 +86,25 @@ copy to the Recycle Bin and leaves the original save alone.
 
 **Does it send anything over the internet?**
 No. There is no account and no telemetry. The app goes online in one case only, when you ask
-it to: the first time you transcribe a recording it downloads the Whisper model from Hugging
-Face (1.6 GB for the default model) and, on an NVIDIA graphics card, NVIDIA's cuBLAS library
-from PyPI (530 MB), once. Recordings and transcripts never leave your PC. The window talks only
+it to: turning transcription on downloads the speech recognition engine from PyPI (about 90 MB),
+the Whisper model from Hugging Face (1.6 GB for the default model) and, on an NVIDIA graphics
+card, NVIDIA's cuBLAS library from PyPI (530 MB), once. Recordings and transcripts never leave your PC. The window talks only
 to a server inside the app, on `127.0.0.1`, protected by a token.
 
 **How do I transcribe a session?**
 Record the voice call with the Craig bot on Discord, download its zip (any format) and drop it
 on the window, or import it from the session page. Say which player speaks on each track, then
-press **Transcribe**. With an NVIDIA graphics card a 3.5-hour session takes about a quarter of an
+press **Transcribe**. The first time, turn transcription on (in the first-run wizard, in
+**Settings** or right there on the session page): it downloads what it needs once. With an NVIDIA
+graphics card a 3.5-hour session takes about a quarter of an
 hour; on the processor alone, a couple of hours. You can stop and continue later: finished
 tracks are kept. Model, device and audio language are in **Settings**.
+
+**How do I free the space taken by transcription?**
+**Settings → Transcription → Remove transcription** deletes the engine, the models and the
+NVIDIA libraries (about 2 GB with the default model, more with a GPU). Transcripts already made
+stay in the campaign folder. Uninstalling the app keeps the engine and the models, like the game
+tables: remove transcription first if you want the space back.
 
 **The game was patched. What now?**
 **Settings** shows the tables as *Built for an older game version*. Press **Build tables**,

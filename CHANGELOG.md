@@ -21,6 +21,11 @@ All notable changes to BG3 Chronicles. The format follows
   default) and, for NVIDIA cards, the cuBLAS library are downloaded once, the first time; the app
   goes online only then. A stopped transcription continues where it was. Model, device and audio
   language are in Settings; also `bg3c session transcribe`.
+- **Optional transcription:** the speech recognition engine is no longer in the installer, which
+  stays as small as before (about 70 MB installed instead of 310). Turn transcription on in the
+  first-run wizard, in Settings or on a session page: the engine (about 90 MB), the model and,
+  for NVIDIA cards, cuBLAS are downloaded in one go; **Remove transcription** deletes them all.
+  Also `bg3c engine install|remove|status`.
 - Errors of a background job (such as a recording that is already in another session) are now
   shown with their own message.
 

@@ -33,6 +33,7 @@ from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.sessions import SessionError, SessionStore
 from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions import transcript as tr_mod
+from bg3chronicles.transcribe import runtime
 
 MAX_RECORDING_BYTES = 16 << 30  # four hours of FLAC from a big group fit
 
@@ -233,6 +234,8 @@ def transcribe(session_id: str, ctx: Ctx, redo: bool = False) -> dict[str, Any]:
         raise ApiError(404, "recording_missing", id=session_id)
     if running(ctx):
         raise ApiError(409, "transcription_running")
+    if not runtime.ready(ctx.data_root):
+        raise ApiError(409, "engine_missing")
     try:
         campaign = campaign_cfg.load(store.root)
     except campaign_cfg.CampaignConfigError:

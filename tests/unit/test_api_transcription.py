@@ -147,3 +147,83 @@ def test_default_transcriber(tmp_path: Path) -> None:
 
     _, ctx = make(tmp_path)
     assert isinstance(ctx.transcriber, WhisperTranscriber) and ctx.transcriber is ctx.transcriber
+
+
+def test_engine_status_enable_remove(
+    app: tuple[TestClient, AppContext], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bg3chronicles.api.routers import transcription as tx
+    from bg3chronicles.transcribe import runtime
+
+    c, ctx = app
+    s = c.get("/api/transcription", headers=AUTH).json()
+    assert s["engine"]["ready"] and not s["engine"]["installed"]  # dev environment
+    assert s["engine"]["size"] == runtime.size() and not s["engine"]["restart_needed"]
+
+    state = {"ready": False}
+    monkeypatch.setattr(tx.runtime, "ready", lambda root=None: state["ready"])
+    s = c.get("/api/transcription", headers=AUTH).json()
+    assert not s["engine"]["ready"] and s["gpus"] == 0
+
+    got: list[tuple[object, ...]] = []
+
+    def enable(root: object, model: str, device: str, report: object, token: object,
+               gpus: object = None) -> dict[str, object]:  # fmt: skip
+        got.append((root, model, device))
+        state["ready"] = True
+        return {"engine": "v", "cuda": False, "model": model}
+
+    monkeypatch.setattr(tx.runtime, "enable", enable)
+    r = c.post("/api/transcription/engine", headers=AUTH)
+    assert r.status_code == 202
+    job = wait(c, r.json()["id"])
+    assert job["state"] == "done" and job["result"]["model"] == "large-v3-turbo"
+    assert got == [(ctx.data_root, "large-v3-turbo", "auto")]
+    assert c.get("/api/transcription", headers=AUTH).json()["engine"]["ready"]
+
+    def remove(root: object) -> bool:
+        runtime._write_pending(Path(str(root)), ["engine"])
+        return False
+
+    ctx.data_root.mkdir(parents=True, exist_ok=True)  # type: ignore[union-attr]
+    monkeypatch.setattr(tx.runtime, "remove", remove)
+    s = c.delete("/api/transcription/engine", headers=AUTH).json()
+    assert s["engine"]["restart_needed"]
+    assert isinstance(ctx.transcriber, FakeTranscriber)  # only a real model is unloaded
+
+
+def test_unload_drops_whisper(tmp_path: Path) -> None:
+    from bg3chronicles.transcribe import WhisperTranscriber
+
+    _, ctx = make(tmp_path)
+    first = ctx.transcriber
+    assert isinstance(first, WhisperTranscriber)
+    ctx.unload()
+    assert ctx.transcriber is not first
+
+
+def test_engine_busy_and_missing(
+    app: tuple[TestClient, AppContext], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    from bg3chronicles.api.routers import sessions as sess
+
+    c, ctx = app
+    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
+    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    monkeypatch.setattr(sess.runtime, "ready", lambda root=None: False)
+    r = c.post(f"/api/sessions/{sid}/transcript", headers=AUTH)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "engine_missing"
+
+    gate = threading.Event()
+    blocker = Job("engine", lambda report, token: gate.wait(10))
+    ctx.jobs.add(blocker)
+    try:
+        for method in (c.post, c.delete):
+            r = method("/api/transcription/engine", headers=AUTH)
+            assert r.status_code == 409 and r.json()["error"]["code"] == "transcription_running"
+    finally:
+        gate.set()
+        blocker.wait(10)

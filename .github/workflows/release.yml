@@ -40,6 +40,18 @@ jobs:
           uv sync --no-dev --group packaging
           uv run --no-sync python packaging/build.py --skip-web
 
+      # The transcription engine is downloaded when the user turns it on (ADR-013): never in the
+      # package. The self-test downloads it (without a model) and checks the app can import it.
+      - name: No transcription engine in the package
+        run: |
+          $internal = "build/app/dist/BG3Chronicles/_internal"
+          foreach ($m in "faster_whisper", "ctranslate2", "numpy", "onnxruntime", "av") {
+            if (Test-Path (Join-Path $internal $m)) { throw "$m is in the package" }
+          }
+          $exe = "./build/app/dist/BG3Chronicles/BG3Chronicles.exe"
+          & $exe engine install --engine-only | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "engine install failed ($LASTEXITCODE)" }
+
       # The hosted runner is a fresh VM: the clean-machine check of the packaged app.
       - name: Self-test of the packaged app
         run: |

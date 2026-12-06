@@ -9,7 +9,7 @@
   const running = $derived(!TERMINAL.has(job.state))
   const tone = $derived(job.state === 'done' ? 'good' : job.state === 'failed' ? 'bad' : '')
   // phases counted in bytes (downloads, copies) read better in MB with a percentage
-  const BYTES = new Set(['model', 'cuda', 'zip_hash', 'tracks'])
+  const BYTES = new Set(['engine', 'model', 'cuda', 'zip_hash', 'tracks'])
   const amount = $derived.by(() => {
     if (!p) return ''
     if (!BYTES.has(p.phase) || !p.total) return t('job_amount', { done: p.done, total: p.total })

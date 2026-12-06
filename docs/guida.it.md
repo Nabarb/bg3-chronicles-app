@@ -90,19 +90,27 @@ tutto si legge dalla copia; l'app non scrive mai nelle cartelle del gioco. Elimi
 snapshot ne manda la copia nel Cestino e lascia stare il salvataggio originale.
 
 **Manda qualcosa su internet?**
-No. Non c'è un account né telemetria. L'app va in rete in un solo caso, quando glielo chiedi: la
-prima volta che trascrivi una registrazione scarica il modello Whisper da Hugging Face (1,6 GB
-per il modello predefinito) e, con una scheda video NVIDIA, la libreria cuBLAS di NVIDIA da PyPI
-(530 MB), una volta sola. Registrazioni e trascrizioni non lasciano mai il tuo PC. La finestra
+No. Non c'è un account né telemetria. L'app va in rete in un solo caso, quando glielo chiedi:
+attivare la trascrizione scarica il motore di riconoscimento vocale da PyPI (circa 90 MB), il
+modello Whisper da Hugging Face (1,6 GB per il modello predefinito) e, con una scheda video
+NVIDIA, la libreria cuBLAS di NVIDIA da PyPI (530 MB), una volta sola. Registrazioni e trascrizioni non lasciano mai il tuo PC. La finestra
 parla solo con un server interno all'app, su `127.0.0.1`, protetto da un token.
 
 **Come trascrivo una sessione?**
 Registra la chiamata con il bot Craig su Discord, scarica il suo zip (qualsiasi formato) e
 trascinalo sulla finestra, o importalo dalla pagina della sessione. Indica quale giocatore parla
-su ogni traccia, poi premi **Trascrivi**. Con una scheda video NVIDIA una sessione di 3 ore e
+su ogni traccia, poi premi **Trascrivi**. La prima volta attiva la trascrizione (nella
+configurazione iniziale, in **Impostazioni** o direttamente nella pagina della sessione): scarica
+una volta sola quello che serve. Con una scheda video NVIDIA una sessione di 3 ore e
 mezza richiede circa un quarto d'ora; con il solo processore, un paio d'ore. Puoi interrompere e
 continuare più tardi: le tracce finite restano. Modello, dispositivo e lingua dell'audio sono in
 **Impostazioni**.
+
+**Come libero lo spazio occupato dalla trascrizione?**
+**Impostazioni → Trascrizione → Rimuovi la trascrizione** cancella il motore, i modelli e le
+librerie NVIDIA (circa 2 GB con il modello predefinito, di più con una GPU). Le trascrizioni già
+fatte restano nella cartella della campagna. Disinstallare l'app lascia motore e modelli, come le
+tabelle del gioco: rimuovi prima la trascrizione se vuoi liberare lo spazio.
 
 **È uscita una patch del gioco. E adesso?**
 In **Impostazioni** le tabelle risultano *Costruite per una versione precedente del gioco*.
