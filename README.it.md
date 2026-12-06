@@ -56,9 +56,14 @@ con le domande frequenti.
 
 - Salvataggi e installazione del gioco sono **solo letti**. Un salvataggio viene copiato nella
   cartella della campagna prima di essere aperto, e tutto si estrae dalla copia.
-- **Tutto resta sul tuo PC.** L'app non fa richieste in rete: niente account, niente
-  telemetria, nessun controllo degli aggiornamenti in background. La finestra parla solo con un
-  server locale su `127.0.0.1`, protetto da un token.
+- **Tutto resta sul tuo PC.** Niente account, niente telemetria, nessun controllo degli
+  aggiornamenti in background. L'app va in rete solo quando glielo chiedi: per attivare la
+  trascrizione (motore da PyPI, modello Whisper da Hugging Face, cuBLAS per le schede NVIDIA, tutto
+  con versione fissa e SHA-256 controllato) e, con il diario (in arrivo), per mandare il materiale
+  della sessione a Claude o OpenAI se hai scelto uno dei due. Con Ollama resta sul PC; oppure
+  l'app scrive un pacchetto di prompt da incollare in qualsiasi chat. Le chiavi API stanno nel
+  Gestore credenziali di Windows. La finestra parla solo con un server locale su `127.0.0.1`,
+  protetto da un token.
 - Eliminare uno snapshot ne manda i file nel Cestino; il salvataggio originale non viene mai
   toccato.
 
@@ -78,6 +83,9 @@ bg3c engine install                               # attiva la trascrizione (moto
 bg3c session transcribe 2026-12-03_s04            # trascritta su questo PC (Whisper)
 bg3c session transcript 2026-12-03_s04            # tutta la conversazione, in ordine di tempo
 bg3c session timeline 2026-12-03_s04              # con i salvataggi e i dialoghi del gioco
+bg3c llm use anthropic                            # chi scrive il diario
+bg3c llm key anthropic                            # chiave API, nel Gestore credenziali
+bg3c llm check                                    # prova della connessione, gratuita
 bg3c diff                      # gli ultimi due snapshot
 bg3c export --print            # la nota dell'ultimo snapshot
 ```

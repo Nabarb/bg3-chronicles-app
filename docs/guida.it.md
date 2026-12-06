@@ -93,8 +93,22 @@ snapshot ne manda la copia nel Cestino e lascia stare il salvataggio originale.
 No. Non c'è un account né telemetria. L'app va in rete in un solo caso, quando glielo chiedi:
 attivare la trascrizione scarica il motore di riconoscimento vocale da PyPI (circa 90 MB), il
 modello Whisper da Hugging Face (1,6 GB per il modello predefinito) e, con una scheda video
-NVIDIA, la libreria cuBLAS di NVIDIA da PyPI (530 MB), una volta sola. Registrazioni e trascrizioni non lasciano mai il tuo PC. La finestra
-parla solo con un server interno all'app, su `127.0.0.1`, protetto da un token.
+NVIDIA, la libreria cuBLAS di NVIDIA da PyPI (530 MB), una volta sola. Registrazioni e
+trascrizioni non lasciano mai il tuo PC, a meno che tu non scelga Claude o OpenAI per scrivere il
+diario: allora, quando chiedi un diario, il materiale della sessione va a loro. La finestra parla
+solo con un server interno all'app, su `127.0.0.1`, protetto da un token.
+
+**Quale modello linguistico deve scrivere il diario?**
+**Impostazioni → Scrittura del diario** offre quattro scelte. **Claude** (Anthropic) e **OpenAI**
+scrivono il testo migliore e costano poco a sessione: le impostazioni mostrano il prezzo per
+milione di token, e prima di inviare l'app ti dice quanto può costare. Serve una chiave API: dalla
+Claude Console (platform.claude.com) o da platform.openai.com; incollala nelle impostazioni, resta
+nel Gestore credenziali di Windows e non viene più mostrata. **Ollama** fa girare un modello sul
+tuo PC (installalo da ollama.com, poi scarica un modello con `ollama pull` e scrivine il nome):
+gratis e privato, ma più lento e meno scorrevole. **Pacchetto prompt** non richiede nulla: l'app
+scrive istruzioni e materiale in una cartella, tu li incolli nella chat che preferisci e incolli
+indietro la risposta. **Prova la connessione** controlla la chiave o l'indirizzo senza spendere
+nulla.
 
 **Come trascrivo una sessione?**
 Registra la chiamata con il bot Craig su Discord, scarica il suo zip (qualsiasi formato) e

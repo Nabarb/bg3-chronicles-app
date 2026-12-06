@@ -70,3 +70,18 @@ def test_transcription_settings(tmp_path: Path) -> None:
     path.write_text('transcription_device = "tpu"\naudio_language = "Italian"\n', encoding="utf-8")
     got = config.load(path)
     assert got.transcription_device is None and got.audio_language is None
+
+
+def test_llm_settings(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    config.save(Config(llm_provider="ollama", llm_model="qwen3:8b",
+                       ollama_url="http://pc:11434"), path)  # fmt: skip
+    got = config.load(path)
+    assert (got.llm_provider, got.llm_model, got.ollama_url) == (
+        "ollama",
+        "qwen3:8b",
+        "http://pc:11434",
+    )
+    path.write_text('llm_provider = "gemini"\nllm_model = 3\n', encoding="utf-8")
+    got = config.load(path)
+    assert got.llm_provider is None and got.llm_model is None

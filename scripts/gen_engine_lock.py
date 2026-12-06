@@ -133,7 +133,9 @@ def render() -> str:
         "# fmt: on",
         "# packages the engine needs that the app already has: packaging/build.py bundles them",
         "# whole, so the engine finds every submodule",
-        "SHARED_MODULES = (" + ", ".join(f'"{m}"' for m in modules(shared)) + ")",
+        "SHARED_MODULES = (",
+        *(f'    "{m}",' for m in modules(shared)),
+        ")",
         "",
     ]
     return "\n".join(lines)

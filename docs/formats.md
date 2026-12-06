@@ -295,6 +295,41 @@ a dialog 2.5 hours before it about 45 minutes late. The order of the dialogs is 
 API: `GET /api/sessions/{id}/timeline` (404 `recording_missing`); CLI:
 `bg3c session timeline <id> [--json]`.
 
+## Language model (`bg3chronicles.write`, M2-08)
+
+The journal is written by a language model behind one interface, `LLMBackend`
+(`write(prompt, on_text, token) -> Reply`, streamed; `check() -> Check`). A `Prompt` is
+`system`, `user` and `attachments`; each attachment is sent before the request in a
+`<document name="...">` block. Every failure is an `LLMError` with a code (`llm_auth`,
+`llm_rate_limit`, `llm_refused`, ...) the interface translates.
+
+| Provider | How | Default model | Connection test |
+|---|---|---|---|
+| `anthropic` | official `anthropic` SDK, Messages API, streamed; server-side fallback for refusals on Opus 5.5, Sonnet 5.5 and Fable | `claude-opus-5-5` | counts the tokens of one word (free) |
+| `openai` | official `openai` SDK, Responses API, streamed | `gpt-6.2-sol` | reads the model |
+| `ollama` | `POST /api/chat` on the local server, newline-delimited JSON | none: the user names one | lists the installed models |
+| `export` | no backend: a prompt package (below) | - | - |
+
+**Keys** are in the Windows Credential Manager (ADR-007): service `BG3Chronicles`, user name the
+provider. They never go into `config.toml`, the logs or an API response, which only says whether
+one is stored (`bg3chronicles.write.keys`).
+
+**Prices** (`bg3chronicles.write.pricing`) are a table in the code with the date they were checked
+(`PRICES_CHECKED`) and the providers' pricing pages. `estimate(provider, model, text,
+max_output)` gives the input tokens (characters / 3.5), the reply's token limit and the most the
+request can cost in US dollars; Anthropic can also count the exact input tokens for free.
+Local and exported prompts cost nothing.
+
+**Prompt package** (`bg3chronicles.write.package`): a folder with `LEGGIMI.md` or `README.md`
+(what to do, in the interface language), `istruzioni.md` (system prompt, `---`, request), each
+attachment as its own file and an empty `risposta.md`, where the user pastes the reply;
+`read_reply` reads it back. The file names do not change with the language.
+
+API: `GET /api/llm` (settings, providers with models, prices and whether a key is stored),
+`PUT /api/llm/settings` (only the fields sent change; another provider resets the model),
+`PUT|DELETE /api/llm/keys/{provider}`, `POST /api/llm/check` (409 for a missing key or model,
+502 for the provider's errors). CLI: `bg3c llm status|use|key|check`.
+
 ## Semantic diff (M1-11)
 
 `bg3chronicles.diff.semantic_diff(before, after, after_text=None)` compares any two `state.json`
@@ -336,6 +371,11 @@ unreadable file gives the defaults, so the first-run wizard starts; unknown keys
 | `transcription_model` | `large-v3-turbo` (absent: default), `large-v3` or `small` (M2-03) |
 | `transcription_device` | `cuda` or `cpu`; absent: `auto` (the NVIDIA GPU if ctranslate2 sees one) |
 | `audio_language` | ISO 639-1 code of the recordings; absent: detected per track |
+| `llm_provider` | who writes the journal: `anthropic` (absent: default), `openai`, `ollama` or `export` (M2-08) |
+| `llm_model` | model id as the provider spells it; absent: the provider's default (none for Ollama) |
+| `ollama_url` | address of the Ollama server; absent: `http://localhost:11434` |
+
+API keys are never in this file: see the language model section below.
 
 The API exposes it through `GET /api/setup/status`, `PUT /api/setup/config` (only the fields
 sent change, `null` resets one) and `POST /api/setup/complete`.

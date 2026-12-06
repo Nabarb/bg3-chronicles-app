@@ -6,7 +6,7 @@ from bg3chronicles.transcribe.download import Pinned
 
 PLATFORM = "cp312-win_amd64"
 # changes whenever a wheel changes: the engine folder is engine/<VERSION>
-VERSION = "59ef01866749"
+VERSION = "3cc9a8133e28"
 # name, version, file, (url, size, sha256)
 # fmt: off
 WHEELS: tuple[tuple[str, str, str, Pinned], ...] = (
@@ -37,14 +37,6 @@ WHEELS: tuple[tuple[str, str, str, Pinned], ...] = (
     ("fsspec", "2026.9.0", "fsspec-2026.9.0-py3-none-any.whl", Pinned(
         "https://files.pythonhosted.org/packages/6c/c0/a98505f18594f1bce828bb159cec0fcf9860562f1a2c85913409fc8f3d9e/fsspec-2026.9.0-py3-none-any.whl",
         221738, "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f",
-    )),
-    ("httpcore2", "2.18.0", "httpcore2-2.18.0-py3-none-any.whl", Pinned(
-        "https://files.pythonhosted.org/packages/66/7c/20362d5cb203f5be2b182128967b5fb77dbeb159a5bcda4402468c9b24b0/httpcore2-2.18.0-py3-none-any.whl",
-        87148, "6e41b9eb2ab5ec4a295cdb5aafe829bc927870fea18c08b68a59e38401727486",
-    )),
-    ("httpx2", "2.18.0", "httpx2-2.18.0-py3-none-any.whl", Pinned(
-        "https://files.pythonhosted.org/packages/a8/a5/fe74fb4529649e553510ab82feb8108e2994935b52ff7e6afe7188d895ed/httpx2-2.18.0-py3-none-any.whl",
-        99738, "38208e71fc37da11d103abdcfa47811d3c18eb0f4d1bcab87c7734fc8857e9bf",
     )),
     ("huggingface-hub", "2.6.0", "huggingface_hub-2.6.0-py3-none-any.whl", Pinned(
         "https://files.pythonhosted.org/packages/c1/ef/3987f7d9ac4af5b5c2b357af7b3a8c3fb5e54a06f41969faf2270737c992/huggingface_hub-2.6.0-py3-none-any.whl",
@@ -78,12 +70,17 @@ WHEELS: tuple[tuple[str, str, str, Pinned], ...] = (
         "https://files.pythonhosted.org/packages/a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl",
         80199, "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73",
     )),
-    ("truststore", "0.10.5", "truststore-0.10.5-py3-none-any.whl", Pinned(
-        "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl",
-        19017, "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c",
-    )),
 )
 # fmt: on
 # packages the engine needs that the app already has: packaging/build.py bundles them
 # whole, so the engine finds every submodule
-SHARED_MODULES = ("anyio", "click", "h11", "idna", "typing_extensions")
+SHARED_MODULES = (
+    "anyio",
+    "click",
+    "h11",
+    "httpcore2",
+    "httpx2",
+    "idna",
+    "truststore",
+    "typing_extensions",
+)
