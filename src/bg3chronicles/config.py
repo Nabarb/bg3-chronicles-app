@@ -8,6 +8,7 @@ and replaced atomically. A missing or unreadable file gives the defaults: the wi
 from __future__ import annotations
 
 import os
+import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
@@ -18,6 +19,8 @@ from bg3chronicles.schemas import CONFIG_SCHEMA_VERSION
 
 FILENAME = "config.toml"
 MAX_RECENT = 8
+DEVICES = ("auto", "cuda", "cpu")
+LANGUAGE = re.compile(r"^[a-z]{2,3}$")
 
 
 def default_path(env: Mapping[str, str] = os.environ) -> Path:
@@ -34,6 +37,10 @@ class Config:
     campaign: str | None = None  # campaign folder opened last
     recent_campaigns: list[str] = field(default_factory=list)
     setup_done: bool = False
+    # transcription (M2-03): None means the default (large-v3-turbo, auto, detected per track)
+    transcription_model: str | None = None
+    transcription_device: str | None = None  # "auto", "cuda" or "cpu"
+    audio_language: str | None = None  # ISO 639-1 code, e.g. "it"
 
     def remember_campaign(self, folder: str) -> None:
         self.campaign = folder
@@ -60,6 +67,13 @@ def load(path: Path) -> Config:
         if isinstance(recent, list)
         else [],
         setup_done=data.get("setup_done") is True,
+        transcription_model=_str(data.get("transcription_model")),
+        transcription_device=data["transcription_device"]
+        if data.get("transcription_device") in DEVICES
+        else None,
+        audio_language=data["audio_language"]
+        if isinstance(data.get("audio_language"), str) and LANGUAGE.match(data["audio_language"])
+        else None,
     )
 
 

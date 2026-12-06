@@ -212,5 +212,21 @@
   "cli_error_player_not_found": "{player} is not a player of the campaign (campaign.toml).",
   "cli_error_not_a_zip": "The file is not a valid zip.",
   "cli_error_not_a_craig_zip": "The zip is not a Craig recording: info.txt with the start time is missing.",
-  "cli_error_craig_zip_without_tracks": "The Craig zip has no audio tracks."
+  "cli_error_craig_zip_without_tracks": "The Craig zip has no audio tracks.",
+  "cli_session_transcribe": "transcribe the recording on this PC (Whisper)",
+  "cli_transcribe_model": "Whisper model (default from the settings, else large-v3-turbo)",
+  "cli_transcribe_device": "where to run it: auto (the NVIDIA GPU if there is one), cuda or cpu",
+  "cli_transcribe_language": "language of the audio as a two-letter code; detected if left out",
+  "cli_transcribe_redo": "transcribe again the tracks already done",
+  "cli_transcribe_download_note": "First use of {model}: about {size} GB are downloaded from Hugging Face, once.",
+  "cli_phase_model": "Downloading the model",
+  "cli_phase_cuda": "Downloading the GPU libraries",
+  "cli_phase_transcribe": "Transcribing",
+  "cli_transcript_summary": "Transcript of {id}: {tracks} tracks, {segments} segments ({model} on {devices}).",
+  "cli_transcript_cuda_failed": "The GPU did not work, so the CPU was used: check the NVIDIA driver.",
+  "cli_error_unknown_model": "{model} is not a model on offer.",
+  "cli_error_no_gpu": "No NVIDIA GPU found: use --device cpu or auto.",
+  "cli_error_model_needs_gpu": "{model} needs an NVIDIA GPU: on the CPU use large-v3-turbo or small.",
+  "cli_error_download_failed": "The download did not work ({detail}): check the connection and try again; it resumes where it stopped.",
+  "cli_error_download_corrupt": "The downloaded file is damaged: try again."
 }

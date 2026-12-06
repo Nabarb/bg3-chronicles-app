@@ -54,9 +54,12 @@ with an FAQ.
 
 - Saves and the game installation are **only read**. A save is copied into the campaign folder
   before it is opened, and everything is extracted from the copy.
-- **Everything stays on your PC.** The app makes no network requests: no account, no telemetry,
-  no updates checked in the background. Its window talks only to a local server bound to
-  `127.0.0.1` and protected by a token.
+- **Everything stays on your PC.** No account, no telemetry, no updates checked in the
+  background. The app goes online only when you ask it to transcribe a recording for the first
+  time: it downloads the Whisper model from Hugging Face and, on NVIDIA graphics cards, the
+  cuBLAS library from PyPI, both pinned to a version and checked by SHA-256. Recordings and
+  transcripts stay local. Its window talks only to a local server bound to `127.0.0.1` and
+  protected by a token.
 - Deleting a snapshot sends its files to the Recycle Bin; the original save is never touched.
 
 ## Command line
@@ -71,6 +74,7 @@ bg3c saves --honour
 bg3c snapshot import HonourMode --label "Session 05"
 bg3c session new               # a play session with the last two snapshots
 bg3c session recording 2026-12-03_s04 craig.zip   # its Craig recording
+bg3c session transcribe 2026-12-03_s04            # transcribed on this PC (Whisper)
 bg3c diff                      # the last two snapshots
 bg3c export --print            # the note of the latest snapshot
 ```

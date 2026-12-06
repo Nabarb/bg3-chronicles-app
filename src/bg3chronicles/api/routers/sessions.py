@@ -1,5 +1,6 @@
 """Play sessions of the open campaign (M2-01): list, propose, create, edit, delete; their
-Craig recording (M2-02): import a zip as a job, read it, assign tracks to players."""
+Craig recording (M2-02): import a zip as a job, read it, assign tracks to players; its
+transcript (M2-03): transcribe as a job, the state of each track, one track's text."""
 
 from __future__ import annotations
 
@@ -22,12 +23,16 @@ from bg3chronicles.api.models import (
     SessionEntry,
     SessionProposal,
     SessionUpdate,
+    TrackTranscript,
+    TranscriptStatus,
 )
 from bg3chronicles.api.routers.snapshots import ZIP_BODY, receive_zip
+from bg3chronicles.api.routers.transcription import running
 from bg3chronicles.audio import craig
 from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.sessions import SessionError, SessionStore
 from bg3chronicles.sessions import recording as rec_mod
+from bg3chronicles.sessions import transcript as tr_mod
 
 MAX_RECORDING_BYTES = 16 << 30  # four hours of FLAC from a big group fit
 
@@ -183,3 +188,56 @@ def assign_tracks(session_id: str, req: RecordingAssign, ctx: Ctx) -> dict[str, 
             cfg.players = rec_mod.remember_discord(cfg.players, data)
             campaign_cfg.save(cfg, store.root)
     return data
+
+
+@router.get("/{session_id}/transcript", response_model=TranscriptStatus)
+def transcript(session_id: str, ctx: Ctx) -> dict[str, Any]:
+    """Each track of the recording with its transcript state; the summary once all are done."""
+    store = sessions_or_409(ctx)
+    try:
+        return tr_mod.status(store, session_id)
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.get("/{session_id}/transcript/{number}", response_model=TrackTranscript)
+def track_transcript(session_id: str, number: int, ctx: Ctx) -> dict[str, Any]:
+    """The transcript of one track, with its segments."""
+    store = sessions_or_409(ctx)
+    try:
+        rec = rec_mod.read(store, session_id)
+    except SessionError as err:
+        raise _error(err) from err
+    if rec is None:
+        raise ApiError(404, "recording_missing", id=session_id)
+    track = next((t for t in rec["tracks"] if t["number"] == number), None)
+    if track is None:
+        raise ApiError(404, "track_not_found", number=number)
+    data = tr_mod.read_track(store, session_id, track)
+    if data is None:
+        raise ApiError(404, "transcript_missing", number=number)
+    return data
+
+
+@router.post("/{session_id}/transcript", response_model=JobView, status_code=202)
+def transcribe(session_id: str, ctx: Ctx, redo: bool = False) -> dict[str, Any]:
+    """Transcribe the tracks not done yet (all with ``redo``) with the settings of
+    ``/api/transcription``; the model and, on an NVIDIA GPU, cuBLAS are downloaded first if
+    missing. 409 ``transcription_running`` while another transcription or download runs."""
+    store = sessions_or_409(ctx)
+    try:
+        session = store.get(session_id)
+    except SessionError as err:
+        raise _error(err) from err
+    if session["recording"] is None:
+        raise ApiError(404, "recording_missing", id=session_id)
+    if running(ctx):
+        raise ApiError(409, "transcription_running")
+    try:
+        campaign = campaign_cfg.load(store.root)
+    except campaign_cfg.CampaignConfigError:
+        campaign = None  # the names are a help, not a need
+    options = tr_mod.options_for(ctx.config, campaign)
+    job = tr_mod.transcribe_job(store, session_id, ctx.transcriber, options, redo=redo)
+    ctx.jobs.add(job, describe=lambda r: r)
+    return ctx.jobs.view(job)

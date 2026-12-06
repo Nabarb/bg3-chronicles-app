@@ -6,6 +6,7 @@
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import RecordingCard from '../lib/components/RecordingCard.svelte'
+  import TranscriptCard from '../lib/components/TranscriptCard.svelte'
   import { pairParam } from '../lib/compare'
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
@@ -160,7 +161,10 @@
     </div>
   </form>
 
-  {#key session.session_id}<RecordingCard {session} onchange={refresh} />{/key}
+  {#key session.session_id}
+    <RecordingCard {session} onchange={refresh} />
+    <TranscriptCard {session} onchange={refresh} />
+  {/key}
 
   <section class="card">
     <h2>{t('session_stages')}</h2>

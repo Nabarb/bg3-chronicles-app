@@ -16,6 +16,7 @@ from bg3chronicles.gamepaths import GameInstall
 from bg3chronicles.jobs import Job
 from bg3chronicles.lookup import default_root
 from bg3chronicles.snapshots import SnapshotStore
+from bg3chronicles.transcribe.engine import Transcriber, WhisperTranscriber, gpu_count
 
 Describe = Callable[[Any], dict[str, Any] | None]
 
@@ -81,6 +82,21 @@ class AppContext:
     web_dir: Path | None = None
     dev: bool = False
     on_page_ready: Callable[[dict[str, Any]], None] | None = None
+    # transcription (M2-03): models and cuBLAS under ``data_root`` (None: %LOCALAPPDATA%)
+    data_root: Path | None = None
+    gpus: Callable[[], int] = gpu_count
+    _transcriber: Transcriber | None = None
+
+    @property
+    def transcriber(self) -> Transcriber:
+        """One for the app, so a loaded model serves the next session too."""
+        if self._transcriber is None:
+            self._transcriber = WhisperTranscriber(self.data_root)
+        return self._transcriber
+
+    @transcriber.setter
+    def transcriber(self, value: Transcriber) -> None:
+        self._transcriber = value
 
     def find_game(self) -> GameInstall | None:
         """The folder chosen in the wizard if it is still a game folder, else Steam or GOG."""

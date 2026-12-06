@@ -384,6 +384,52 @@ export interface paths {
         patch: operations["assign_tracks_api_sessions__session_id__recording_patch"];
         trace?: never;
     };
+    "/api/sessions/{session_id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transcript
+         * @description Each track of the recording with its transcript state; the summary once all are done.
+         */
+        get: operations["transcript_api_sessions__session_id__transcript_get"];
+        put?: never;
+        /**
+         * Transcribe
+         * @description Transcribe the tracks not done yet (all with ``redo``) with the settings of
+         *     ``/api/transcription``; the model and, on an NVIDIA GPU, cuBLAS are downloaded first if
+         *     missing. 409 ``transcription_running`` while another transcription or download runs.
+         */
+        post: operations["transcribe_api_sessions__session_id__transcript_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/transcript/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Track Transcript
+         * @description The transcript of one track, with its segments.
+         */
+        get: operations["track_transcript_api_sessions__session_id__transcript__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/complete": {
         parameters: {
             query?: never;
@@ -626,6 +672,60 @@ export interface paths {
          *     copy is gone.
          */
         post: operations["regenerate_api_snapshots__snapshot_id__regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transcription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_transcription_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transcription/models/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download Model
+         * @description Download a model now (job ``model``), so the first transcription starts at once.
+         */
+        post: operations["download_model_api_transcription_models__name__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transcription/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Settings */
+        put: operations["update_settings_api_transcription_settings_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1348,6 +1448,148 @@ export interface components {
             texts: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** TrackTranscript */
+        TrackTranscript: {
+            /** Created At */
+            created_at: string;
+            /** Device */
+            device: string;
+            /** Duration S */
+            duration_s: number;
+            /** Language */
+            language: string;
+            /** Model */
+            model: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Segments */
+            segments: components["schemas"]["TranscriptSegment"][];
+            /** Track */
+            track: {
+                [key: string]: unknown;
+            };
+            /** Warnings */
+            warnings: string[];
+        };
+        /** TranscriptSegment */
+        TranscriptSegment: {
+            /** Confidence */
+            confidence: number;
+            /** End */
+            end: number;
+            /** No Speech */
+            no_speech: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+        };
+        /** TranscriptStatus */
+        TranscriptStatus: {
+            summary: components["schemas"]["TranscriptSummary"] | null;
+            /** Tracks */
+            tracks: components["schemas"]["TranscriptTrack"][];
+        };
+        /** TranscriptSummary */
+        TranscriptSummary: {
+            /** Devices */
+            devices: string[];
+            /** Finished At */
+            finished_at: string;
+            /** Languages */
+            languages: string[];
+            /** Model */
+            model: string;
+            /** Segments */
+            segments: number;
+            /** Tracks */
+            tracks: number;
+            /**
+             * Warnings
+             * @description cuda_failed: the GPU did not work, the CPU was used
+             */
+            warnings: string[];
+        };
+        /** TranscriptTrack */
+        TranscriptTrack: {
+            /** Done */
+            done: boolean;
+            /** Duration S */
+            duration_s: number | null;
+            /** Language */
+            language: string | null;
+            /** Model */
+            model: string | null;
+            /** Number */
+            number: number;
+            /** Player */
+            player: string | null;
+            /** Segments */
+            segments: number;
+            /** Username */
+            username: string;
+        };
+        /** TranscriptionModel */
+        TranscriptionModel: {
+            /** Default */
+            default: boolean;
+            /**
+             * Gpu Only
+             * @description Offered only with an NVIDIA GPU (too slow on CPU)
+             */
+            gpu_only: boolean;
+            /** Installed */
+            installed: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Size
+             * @description Download size in bytes
+             */
+            size: number;
+        };
+        /** TranscriptionSettings */
+        TranscriptionSettings: {
+            /**
+             * Device
+             * @enum {string}
+             */
+            device: "auto" | "cuda" | "cpu";
+            /**
+             * Language
+             * @description ISO 639-1 code of the audio; null: detected
+             */
+            language: string | null;
+            /** Model */
+            model: string;
+        };
+        /**
+         * TranscriptionSettingsUpdate
+         * @description Only the fields sent change; ``null`` resets one to its default.
+         */
+        TranscriptionSettingsUpdate: {
+            /** Device */
+            device?: ("auto" | "cuda" | "cpu") | null;
+            /** Language */
+            language?: string | null;
+            /** Model */
+            model?: string | null;
+        };
+        /** TranscriptionStatus */
+        TranscriptionStatus: {
+            /** Cublas Installed */
+            cublas_installed: boolean;
+            /** Cublas Size */
+            cublas_size: number;
+            /**
+             * Gpus
+             * @description NVIDIA GPUs usable for transcription
+             */
+            gpus: number;
+            /** Models */
+            models: components["schemas"]["TranscriptionModel"][];
+            settings: components["schemas"]["TranscriptionSettings"];
         };
     };
     responses: never;
@@ -2377,6 +2619,129 @@ export interface operations {
             };
         };
     };
+    transcript_api_sessions__session_id__transcript_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    transcribe_api_sessions__session_id__transcript_post: {
+        parameters: {
+            query?: {
+                redo?: boolean;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    track_transcript_api_sessions__session_id__transcript__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackTranscript"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     complete_api_setup_complete_post: {
         parameters: {
             query?: never;
@@ -2880,6 +3245,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    status_api_transcription_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    download_model_api_transcription_models__name__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_settings_api_transcription_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranscriptionSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionStatus"];
                 };
             };
             /** @description Unauthorized */

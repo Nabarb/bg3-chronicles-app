@@ -56,6 +56,8 @@ def make(tmp_path: Path, **kw: Any) -> tuple[TestClient, AppContext]:
         "locate_game": lambda _m: None,
         "savegames": lambda: None,
         "lookup_root": tmp_path / "lookup",
+        "data_root": tmp_path / "data",
+        "gpus": lambda: 0,
     }
     ctx = AppContext(**{**defaults, **kw})
     return TestClient(create_app(ctx)), ctx

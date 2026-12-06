@@ -135,6 +135,9 @@ def run(dev: bool = False, selftest: str | None = None) -> int:
         report["timed_out"] = not ok
         report["unauthorized_status"] = status_without_token(base)
         report["frozen"] = bool(getattr(sys, "frozen", False))
+        from bg3chronicles.transcribe.engine import self_check
+
+        report["engine"] = self_check()
         assert selftest is not None
         Path(selftest).write_text(json.dumps(report, indent=2), encoding="utf-8")
         if window is not None:

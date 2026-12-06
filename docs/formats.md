@@ -133,7 +133,7 @@ sessions/index.json                  # derived from the session.json files only:
 | `created_at` | UTC, to the second |
 | `snapshot_before`, `snapshot_after` | snapshot ids or null; "before" must not be saved after "after" |
 | `recording` | null, or the summary of the recording: `sha256` of the zip, `start_time`, `tracks`, `assigned` (tracks with a player), `duration_s` (longest track) |
-| `transcript` | null until M2-03 |
+| `transcript` | null, or once every track is transcribed: `model`, `tracks`, `segments`, `languages`, `devices`, `warnings` (`cuda_failed`: the GPU did not work and the CPU was used), `finished_at` |
 | `drafts` | empty until M2-09 |
 
 A new session is proposed with the latest snapshot as "after" and the one just before it as
@@ -182,6 +182,39 @@ by track number; `remember` saves each assigned track's Discord name in `campaig
 [--remember]`. In the GUI, a Craig zip dropped on the window goes into the session open on
 screen, or into a new one.
 
+### Transcript (`bg3chronicles.sessions.transcript`, M2-03, ADR-012)
+
+Each track of the recording, transcribed on this PC by faster-whisper:
+
+```
+sessions/<session id>/transcript/1-nabarb.json   # named after the track file, not the player
+sessions/<session id>/transcript/1-nabarb.srt
+```
+
+The track JSON (`TRACK_TRANSCRIPT_SCHEMA_VERSION` 1):
+
+| Key | Meaning |
+|---|---|
+| `track` | `number`, `file`, `username`, `player` at transcription time (`recording.json` stays the reference for players) |
+| `source.recording_sha256` | the recording it was made from: a new recording makes it stale |
+| `model`, `device`, `compute` | e.g. `large-v3-turbo`, `cuda`, `float16` (`cpu`: `int8`) |
+| `language`, `initial_prompt` | language given or detected; the names from `campaign.toml` passed to Whisper |
+| `duration_s`, `created_at`, `warnings` | |
+| `segments` | `start`, `end` (seconds from the start of the track, so from the recording's `start_time`), `text`, `confidence` (exp of the mean log-probability), `no_speech` |
+
+Settings: beam 5, Silero VAD (minimum silence 500 ms), no conditioning on the previous text.
+A track already transcribed from the same recording with the same model is kept, so a stopped
+job continues; `redo` transcribes everything again. Models (`large-v3-turbo`, `large-v3` GPU
+only, `small`) are downloaded from Hugging Face at a pinned revision into
+`%LOCALAPPDATA%\BG3Chronicles\models\<name>\`; on an NVIDIA GPU the two cuBLAS DLLs of the
+`nvidia-cublas-cu12` wheel (pinned version and SHA-256) go into `%LOCALAPPDATA%\BG3Chronicles\cuda\`.
+Downloads resume after an interruption and are checked by SHA-256. Global settings in
+`config.toml`: `transcription_model`, `transcription_device` (`auto`, `cuda`, `cpu`),
+`audio_language`. API: `GET /api/transcription`, `PUT /api/transcription/settings`,
+`POST /api/transcription/models/{name}`, `GET/POST /api/sessions/{id}/transcript`,
+`GET /api/sessions/{id}/transcript/{number}`; one transcription or download at a time (409
+`transcription_running`). CLI: `bg3c session transcribe <id> [--model --device --language --redo]`.
+
 ## Semantic diff (M1-11)
 
 `bg3chronicles.diff.semantic_diff(before, after, after_text=None)` compares any two `state.json`
@@ -220,6 +253,9 @@ unreadable file gives the defaults, so the first-run wizard starts; unknown keys
 | `campaign` | campaign folder opened last, reopened at start |
 | `recent_campaigns` | up to 8 folders, newest first |
 | `setup_done` | the wizard reached its end |
+| `transcription_model` | `large-v3-turbo` (absent: default), `large-v3` or `small` (M2-03) |
+| `transcription_device` | `cuda` or `cpu`; absent: `auto` (the NVIDIA GPU if ctranslate2 sees one) |
+| `audio_language` | ISO 639-1 code of the recordings; absent: detected per track |
 
 The API exposes it through `GET /api/setup/status`, `PUT /api/setup/config` (only the fields
 sent change, `null` resets one) and `POST /api/setup/complete`.

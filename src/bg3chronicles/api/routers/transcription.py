@@ -1,0 +1,87 @@
+"""Transcription settings and models (M2-03, ADR-012): which Whisper model, device and audio
+language; which models are on this PC; download a model ahead of the first transcription."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter
+from starlette.concurrency import run_in_threadpool
+
+from bg3chronicles.api.deps import Ctx
+from bg3chronicles.api.errors import ApiError
+from bg3chronicles.api.models import (
+    JobView,
+    TranscriptionSettingsUpdate,
+    TranscriptionStatus,
+)
+from bg3chronicles.jobs import CancelToken, Job, ProgressFn
+from bg3chronicles.transcribe import models
+
+router = APIRouter(prefix="/transcription", tags=["transcription"])
+
+
+def settings(ctx: Ctx) -> dict[str, Any]:
+    cfg = ctx.config
+    return {
+        "model": cfg.transcription_model if cfg.transcription_model in models.MODELS
+        else models.DEFAULT_MODEL,
+        "device": cfg.transcription_device or "auto",
+        "language": cfg.audio_language,
+    }  # fmt: skip
+
+
+def running(ctx: Ctx) -> bool:
+    """A transcription or a model download is under way: only one at a time (memory, GPU)."""
+    return any(j.kind in ("transcript", "model") and j.finished is None for j in ctx.jobs.all())
+
+
+@router.get("", response_model=TranscriptionStatus)
+async def status(ctx: Ctx) -> dict[str, Any]:
+    gpus = await run_in_threadpool(ctx.gpus)
+    return {
+        "settings": settings(ctx),
+        "models": [
+            {"name": m.name, "size": m.size,
+             "installed": models.model_installed(m.name, ctx.data_root),
+             "gpu_only": m.gpu_only, "default": m.name == models.DEFAULT_MODEL}
+            for m in models.MODELS.values()
+        ],
+        "gpus": gpus,
+        "cublas_installed": models.cublas_installed(ctx.data_root),
+        "cublas_size": models.CUBLAS.size,
+    }  # fmt: skip
+
+
+@router.put("/settings", response_model=TranscriptionStatus)
+async def update_settings(req: TranscriptionSettingsUpdate, ctx: Ctx) -> dict[str, Any]:
+    cfg = ctx.config
+    sent = req.model_fields_set
+    if "model" in sent:
+        if req.model is not None and req.model not in models.MODELS:
+            raise ApiError(422, "unknown_model", model=req.model)
+        cfg.transcription_model = req.model
+    if "device" in sent:
+        cfg.transcription_device = None if req.device in (None, "auto") else req.device
+    if "language" in sent:
+        cfg.audio_language = req.language
+    ctx.save_config()
+    return await status(ctx)
+
+
+@router.post("/models/{name}", response_model=JobView, status_code=202)
+def download_model(name: str, ctx: Ctx) -> dict[str, Any]:
+    """Download a model now (job ``model``), so the first transcription starts at once."""
+    if name not in models.MODELS:
+        raise ApiError(404, "unknown_model", model=name)
+    if running(ctx):
+        raise ApiError(409, "transcription_running")
+    root = ctx.data_root
+
+    def body(report: ProgressFn, token: CancelToken) -> dict[str, Any]:
+        folder = models.download_model(name, root, report, token)
+        return {"model": name, "path": str(folder)}
+
+    job = Job("model", body)
+    ctx.jobs.add(job, describe=lambda r: r)
+    return ctx.jobs.view(job)
