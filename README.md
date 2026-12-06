@@ -1,4 +1,4 @@
-<img src="docs/img/icon.png" alt="" width="96" align="right">
+<img src="packaging/icon/bg3c_icon.svg" alt="" width="96" align="right">
 
 # BG3 Chronicles
 
