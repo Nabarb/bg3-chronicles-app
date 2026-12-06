@@ -168,11 +168,12 @@ def test_resolve_device() -> None:
 def test_add_cuda_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     added: list[str] = []
     monkeypatch.setattr(engine.os, "add_dll_directory", added.append, raising=False)
-    monkeypatch.setenv("PATH", "C:/bin")
+    other = str(tmp_path / "bin")  # no drive letter: ":" separates PATH entries on Linux
+    monkeypatch.setenv("PATH", other)
     engine.add_cuda_path(tmp_path)
     engine.add_cuda_path(tmp_path)
     assert added == [str(tmp_path)] * 2
-    assert engine.os.environ["PATH"].split(engine.os.pathsep) == [str(tmp_path), "C:/bin"]
+    assert engine.os.environ["PATH"].split(engine.os.pathsep) == [str(tmp_path), other]
 
 
 def test_physical_cores() -> None:
