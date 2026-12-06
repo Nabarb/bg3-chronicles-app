@@ -48,6 +48,36 @@ def build_web() -> None:
     subprocess.run([npm, "run", "build"], cwd=FRONTEND, check=True, shell=win)
 
 
+# stdlib modules the downloaded engine may import although the app does not (ADR-013); these
+# are never needed by it
+STDLIB_SKIP = {
+    "antigravity", "this", "idlelib", "tkinter", "turtle", "turtledemo", "test", "ensurepip",
+    "lib2to3", "pydoc_data", "venv", "msilib", "curses", "_tkinter", "_curses",
+    "_curses_panel", "readline", "_testcapi", "_testinternalcapi", "_testbuffer",
+    "_testimportmultiple", "_testmultiphase", "_testsinglephase", "_xxtestfuzz",
+    "_testclinic", "_testconsole",
+}  # fmt: skip
+
+
+def engine_imports() -> list[str]:
+    import importlib.util
+
+    from bg3chronicles.transcribe.engine_lock import SHARED_MODULES
+
+    args = []
+    for module in SHARED_MODULES:
+        args += ["--collect-submodules", module]
+    for name in sorted(sys.stdlib_module_names - STDLIB_SKIP):
+        try:
+            spec = importlib.util.find_spec(name)
+        except (ImportError, ValueError):
+            spec = None
+        if spec is not None:  # packages whole: the engine may use any submodule
+            whole = spec.submodule_search_locations is not None
+            args += ["--collect-submodules" if whole else "--hidden-import", name]
+    return args
+
+
 def pyinstaller() -> Path:
     if not (WEB / "index.html").is_file():
         sys.exit(f"{WEB / 'index.html'} is missing: build the page first (npm run build)")
@@ -64,12 +94,9 @@ def pyinstaller() -> Path:
             "--add-data", f"{I18N}{os.pathsep}bg3chronicles/i18n",
             "--add-data", f"{TEMPLATES}{os.pathsep}bg3chronicles/export/templates",
             "--add-data", f"{ASSETS}{os.pathsep}bg3chronicles/assets",
-            # transcription (ADR-012): the Silero VAD model and ctranslate2's DLLs (cuDNN
-            # included); cuBLAS is downloaded on first GPU use, never bundled
-            "--collect-data", "faster_whisper",
-            "--collect-binaries", "ctranslate2",
-            "--exclude-module", "nvidia",
-            "--exclude-module", "onnxruntime.training",
+            # the transcription engine is downloaded when the user turns it on (ADR-013): it
+            # imports from the package what the app has (shared packages, whole) and the stdlib
+            *engine_imports(),
             "--distpath", str(OUT / "dist"),
             "--workpath", str(OUT / "work"),
             "--specpath", str(OUT),

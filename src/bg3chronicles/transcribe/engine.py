@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol
 
 from bg3chronicles.jobs import CancelToken, ProgressFn, no_progress
-from bg3chronicles.transcribe import models
+from bg3chronicles.transcribe import models, runtime
 from bg3chronicles.transcribe.download import Opener
 from bg3chronicles.transcribe.models import TranscribeError
 
@@ -97,7 +97,9 @@ def physical_cores() -> int:
 
 
 def gpu_count() -> int:
-    """NVIDIA GPUs ctranslate2 can use (0 without a driver)."""
+    """NVIDIA GPUs ctranslate2 can use (0 without a driver or without the engine)."""
+    if not runtime.activate():
+        return 0
     try:
         import ctranslate2  # type: ignore[import-untyped]
 
@@ -136,6 +138,8 @@ class WhisperTranscriber:  # pragma: no cover - needs the model; see the private
 
     def prepare(self, options: Options, progress: ProgressFn = no_progress,
                 cancel: CancelToken | None = None) -> list[str]:  # fmt: skip
+        if not runtime.activate(self.root):
+            raise TranscribeError("engine_missing")
         spec = models.spec(options.model)
         device = resolve_device(options.device)
         if device == "cpu" and spec.gpu_only:
@@ -190,15 +194,16 @@ class WhisperTranscriber:  # pragma: no cover - needs the model; see the private
             return result
 
 
-def self_check() -> dict[str, Any]:
+def self_check(root: Path | None = None) -> dict[str, Any]:
     """What the packaged app needs to transcribe, short of a model: faster-whisper and
-    ctranslate2 import, PyAV decodes audio, the Silero VAD runs. For ``gui --selftest``."""
+    ctranslate2 import (from the engine folder in the packaged app), PyAV decodes audio, the
+    Silero VAD runs. For ``gui --selftest``."""
     import io
     import struct
     import time
 
     t0 = time.perf_counter()
-    out: dict[str, Any] = {"ok": False}
+    out: dict[str, Any] = {"ok": False, "installed": runtime.activate(root)}
     try:
         import ctranslate2
         import faster_whisper

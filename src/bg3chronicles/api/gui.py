@@ -27,6 +27,7 @@ from bg3chronicles.api.app import create_app
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.lookup import cache
 from bg3chronicles.snapshots import SnapshotStore
+from bg3chronicles.transcribe import runtime
 
 DEV_PORT = 8765
 VITE_URL = "http://localhost:5173"
@@ -112,6 +113,7 @@ def run(dev: bool = False, selftest: str | None = None) -> int:
     ctx = make_context(token, config_path(), web_dir=None if dev else web_dir(), dev=dev,
                        on_page_ready=on_page_ready)  # fmt: skip
     cache.clean(ctx.lookup_root)
+    runtime.cleanup(ctx.data_root)  # old engine versions, a removal to finish (ADR-013)
     port = DEV_PORT if dev else free_port()
     # log_config=None: a windowed build has no sys.stdout and uvicorn's logging would crash.
     server = uvicorn.Server(
@@ -137,7 +139,7 @@ def run(dev: bool = False, selftest: str | None = None) -> int:
         report["frozen"] = bool(getattr(sys, "frozen", False))
         from bg3chronicles.transcribe.engine import self_check
 
-        report["engine"] = self_check()
+        report["engine"] = self_check(ctx.data_root)
         assert selftest is not None
         Path(selftest).write_text(json.dumps(report, indent=2), encoding="utf-8")
         if window is not None:

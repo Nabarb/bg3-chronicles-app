@@ -695,6 +695,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transcription/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable
+         * @description Turn transcription on (job ``engine``): download the engine, cuBLAS when an NVIDIA GPU
+         *     will be used, and the chosen model.
+         */
+        post: operations["enable_api_transcription_engine_post"];
+        /**
+         * Remove
+         * @description Remove the engine, the models and cuBLAS; files in use go when the app restarts.
+         */
+        delete: operations["remove_api_transcription_engine_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transcription/models/{name}": {
         parameters: {
             query?: never;
@@ -900,6 +925,32 @@ export interface components {
              * @default 20
              */
             steps: number;
+        };
+        /**
+         * EngineStatus
+         * @description The transcription engine (ADR-013): downloaded when the user turns transcription on.
+         */
+        EngineStatus: {
+            /**
+             * Installed
+             * @description The downloaded engine is on this PC (false when it comes with the environment, as in development)
+             */
+            installed: boolean;
+            /**
+             * Ready
+             * @description Transcription can start (the engine can be imported)
+             */
+            ready: boolean;
+            /**
+             * Restart Needed
+             * @description A removal finishes when the app restarts
+             */
+            restart_needed: boolean;
+            /**
+             * Size
+             * @description Download size of the engine in bytes
+             */
+            size: number;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -1582,6 +1633,7 @@ export interface components {
             cublas_installed: boolean;
             /** Cublas Size */
             cublas_size: number;
+            engine: components["schemas"]["EngineStatus"];
             /**
              * Gpus
              * @description NVIDIA GPUs usable for transcription
@@ -3268,6 +3320,82 @@ export interface operations {
         };
     };
     status_api_transcription_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    enable_api_transcription_engine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_api_transcription_engine_delete: {
         parameters: {
             query?: never;
             header?: never;

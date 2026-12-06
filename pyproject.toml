@@ -7,10 +7,8 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "av>=16,<17",
     "babel>=2.16",
     "fastapi>=0.165.1",
-    "faster-whisper>=1.2.1,<1.3",
     "jinja2>=3.1",
     "lz4>=4.4.5",
     "pywebview>=6.2.1",
@@ -32,6 +30,10 @@ dev = [
     # Node.js and npm for the frontend, installed inside the project venv (no system install).
     "nodejs-wheel>=22",
     "httpx>=0.29.0",
+    # the transcription engine (ADR-013): not in the app package, downloaded when the user
+    # turns transcription on (scripts/gen_engine_lock.py lists its wheels from uv.lock)
+    "faster-whisper>=1.2.1,<1.3",
+    "av>=16,<17",
 ]
 packaging = [
     "pyinstaller>=6.22.3",

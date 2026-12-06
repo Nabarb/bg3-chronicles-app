@@ -1,13 +1,15 @@
 <script lang="ts">
   // The transcript of a session's recording (M2-03): each track's state, transcribe the tracks
   // not done yet (a stopped job resumes where it was), the text of one track. The full reading
-  // and correction view comes with M2-06.
+  // and correction view comes with M2-06. Without the engine it offers to turn transcription on
+  // (M2-17).
   import { api, ApiError, call, type JobView, type Schemas } from '../api/client'
   import { report } from '../errors.svelte'
   import { t } from '../i18n.svelte'
   import { jobs, track } from '../jobs.svelte'
   import { href } from '../router.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
+  import EngineCard from './EngineCard.svelte'
   import JobCard from './JobCard.svelte'
 
   type Status = Schemas['TranscriptStatus']
@@ -42,6 +44,7 @@
   const done = $derived(status?.tracks.filter((tr) => tr.done).length ?? 0)
   const total = $derived(status?.tracks.length ?? 0)
   const model = $derived(settings?.models.find((m) => m.name === settings?.settings.model))
+  const ready = $derived(settings?.engine.ready ?? false)
 
   async function start(redo: boolean): Promise<void> {
     let view: JobView
@@ -90,7 +93,9 @@
   <section class="card">
     <div class="head">
       <h2>{t('transcript_title')}</h2>
-      {#if done < total}
+      {#if !ready}
+        <!-- turned on below -->
+      {:else if done < total}
         <button class="primary" disabled={running} onclick={() => start(false)}>
           {t(done ? 'transcript_resume' : 'transcript_start')}
         </button>
@@ -98,7 +103,9 @@
         <button disabled={running} onclick={() => (askRedo = true)}>{t('transcript_redo')}</button>
       {/if}
     </div>
-    {#if settings && model}
+    {#if settings && !ready}
+      <EngineCard status={settings} onchange={(s) => (s ? (settings = s) : load(session.session_id))} />
+    {:else if settings && model}
       <p class="muted">
         {t('transcript_with', { model: t(`transcription_model_${model.name.replaceAll('-', '_')}`), device: t(`transcription_device_${settings.settings.device}`) })}
         · <a href={href('settings')}>{t('transcript_change_settings')}</a>

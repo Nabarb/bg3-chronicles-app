@@ -1,10 +1,12 @@
 <script lang="ts">
-  // Transcription settings (M2-03, ADR-012): Whisper model, device and audio language, which
-  // models are on this PC, and a download ahead of the first transcription.
+  // Transcription settings (M2-03, ADR-012): turn transcription on or off (M2-17, ADR-013),
+  // Whisper model, device and audio language, which models are on this PC, and a download ahead
+  // of the first transcription.
   import { api, call, type JobView, type Schemas } from '../api/client'
   import { report } from '../errors.svelte'
   import { t } from '../i18n.svelte'
   import { jobs, track } from '../jobs.svelte'
+  import EngineCard from './EngineCard.svelte'
   import JobCard from './JobCard.svelte'
   import { ApiError } from '../api/client'
 
@@ -63,6 +65,7 @@
   <h2>{t('settings_transcription')}</h2>
   {#if status}
     <p class="muted">{t('transcription_intro')}</p>
+    <div class="engine"><EngineCard {status} removable onchange={(s) => (s ? (status = s) : load())} /></div>
     <div class="row">
       <label class="label" for="tx-model">{t('transcription_model')}</label>
       <select id="tx-model" value={status.settings.model} onchange={(e) => change({ model: e.currentTarget.value })}>
@@ -75,11 +78,11 @@
           </option>
         {/each}
       </select>
-      {#if current && !current.installed}
+      {#if current && !current.installed && status.engine.ready}
         <button disabled={busy} onclick={() => download(current.name)}>{t('transcription_download', { size: gb(current.size) })}</button>
       {/if}
     </div>
-    {#if current?.gpu_only && cpuOnly}
+    {#if current?.gpu_only && cpuOnly && status.engine.ready}
       <p class="warn" role="alert">{t('transcription_needs_gpu')}</p>
     {/if}
     <div class="row">
@@ -88,8 +91,8 @@
         {#each devices as d (d)}<option value={d}>{t(`transcription_device_${d}`)}</option>{/each}
       </select>
       <span class="muted">
-        {status.gpus > 0 ? t('transcription_gpu_found') : t('transcription_gpu_none')}
-        {#if status.gpus > 0 && !status.cublas_installed && status.settings.device !== 'cpu'}
+        {#if !status.engine.ready}{t('engine_gpu_later')}{:else}{status.gpus > 0 ? t('transcription_gpu_found') : t('transcription_gpu_none')}{/if}
+        {#if status.engine.ready && status.gpus > 0 && !status.cublas_installed && status.settings.device !== 'cpu'}
           · {t('transcription_cublas_note', { size: gb(status.cublas_size) })}
         {/if}
       </span>
@@ -125,5 +128,8 @@
   }
   .job {
     margin-top: 12px;
+  }
+  .engine {
+    margin: 12px 0 16px;
   }
 </style>

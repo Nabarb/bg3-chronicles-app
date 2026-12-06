@@ -1,8 +1,9 @@
 <script lang="ts">
   // First-run wizard (M1-14): language and disclaimer, game folder, language of the game texts,
-  // lookup tables, campaign folder. Every choice is saved as soon as it is made, so closing the
+  // lookup tables, campaign folder, transcription (optional download, M2-17). Every choice is saved as soon as it is made, so closing the
   // window halfway loses nothing; Settings reopens it.
   import { api, ApiError, call, type JobView, type Schemas } from '../lib/api/client'
+  import EngineCard from '../lib/components/EngineCard.svelte'
   import JobCard from '../lib/components/JobCard.svelte'
   import { completeSetup, loadStatus, setLanguage, setup, updateConfig } from '../lib/config.svelte'
   import { report } from '../lib/errors.svelte'
@@ -11,7 +12,7 @@
   import { native, pickFolder } from '../lib/native.svelte'
   import { go } from '../lib/router.svelte'
 
-  const steps = ['welcome', 'game', 'texts', 'lookup', 'campaign', 'done'] as const
+  const steps = ['welcome', 'game', 'texts', 'lookup', 'campaign', 'transcription', 'done'] as const
   type Step = (typeof steps)[number]
   const locales: Locale[] = ['it', 'en']
 
@@ -21,6 +22,7 @@
   let campaignPath = $state('')
   let campaign = $state<Schemas['CampaignInfo'] | null>(null)
   let lookupJob = $state<string>()
+  let transcription = $state<Schemas['TranscriptionStatus'] | null>(null)
 
   const status = $derived(setup.status)
   const index = $derived(steps.indexOf(step))
@@ -58,6 +60,15 @@
 
   function move(delta: number): void {
     step = steps[Math.min(steps.length - 1, Math.max(0, index + delta))]
+    if (step === 'transcription' || step === 'done') void loadTranscription()
+  }
+
+  async function loadTranscription(): Promise<void> {
+    try {
+      transcription = await call(api.GET('/api/transcription'))
+    } catch (err) {
+      report(err)
+    }
   }
 
   async function saveGamePath(): Promise<void> {
@@ -225,6 +236,14 @@
       {#if campaign}
         <p class="opened"><span class="pill good">{t('setup_campaign_open')}</span> {campaign.root} · {t('setup_campaign_snapshots', { count: campaign.snapshots })}</p>
       {/if}
+    {:else if step === 'transcription'}
+      <p>{t('setup_transcription_intro')}</p>
+      {#if transcription}
+        <EngineCard status={transcription} onchange={(s) => (s ? (transcription = s) : loadTranscription())} />
+        {#if !transcription.engine.ready}<p class="muted">{t('setup_transcription_later')}</p>{/if}
+      {:else}
+        <p class="muted">{t('common_loading')}</p>
+      {/if}
     {:else}
       <p>{t('setup_done_intro')}</p>
       <dl>
@@ -233,6 +252,7 @@
         <dt>{t('setup_texts_short')}</dt><dd>{status.game_language}</dd>
         <dt>{t('settings_lookup')}</dt><dd>{status.lookup ? t(`lookup_status_${status.lookup.status}`) : '—'}</dd>
         <dt>{t('campaign_folder')}</dt><dd>{campaign?.root ?? '—'}</dd>
+        <dt>{t('settings_transcription')}</dt><dd>{transcription ? t(transcription.engine.ready ? 'engine_on' : 'engine_off') : '—'}</dd>
       </dl>
     {/if}
   </section>

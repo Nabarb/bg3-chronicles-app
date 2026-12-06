@@ -366,8 +366,21 @@ class TranscriptionSettings(BaseModel):
     language: str | None = Field(description="ISO 639-1 code of the audio; null: detected")
 
 
+class EngineStatus(BaseModel):
+    """The transcription engine (ADR-013): downloaded when the user turns transcription on."""
+
+    ready: bool = Field(description="Transcription can start (the engine can be imported)")
+    installed: bool = Field(
+        description="The downloaded engine is on this PC (false when it "
+        "comes with the environment, as in development)"
+    )
+    size: int = Field(description="Download size of the engine in bytes")
+    restart_needed: bool = Field(description="A removal finishes when the app restarts")
+
+
 class TranscriptionStatus(BaseModel):
     settings: TranscriptionSettings
+    engine: EngineStatus
     models: list[TranscriptionModel]
     gpus: int = Field(description="NVIDIA GPUs usable for transcription")
     cublas_installed: bool

@@ -98,6 +98,11 @@ class AppContext:
     def transcriber(self, value: Transcriber) -> None:
         self._transcriber = value
 
+    def unload(self) -> None:
+        """Forget a loaded Whisper model (before removing the engine)."""
+        if isinstance(self._transcriber, WhisperTranscriber):
+            self._transcriber = None
+
     def find_game(self) -> GameInstall | None:
         """The folder chosen in the wizard if it is still a game folder, else Steam or GOG."""
         return self.locate_game(self.config.game_path)

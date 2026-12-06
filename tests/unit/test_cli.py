@@ -375,3 +375,60 @@ def test_session_transcribe(saves: Path, tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(fake, "prepare", no_gpu)
     code, _, err = run("session", "transcribe", sid, "--device", "cuda")
     assert code == 1 and err == "No NVIDIA GPU found: use --device cpu or auto.\n"
+
+
+def test_engine_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bg3chronicles.transcribe import runtime
+
+    run("setup", "--ui-language", "en")
+    code, out, _ = run("engine", "status")
+    assert code == 0 and out.startswith("Transcription is on (engine from the Python")
+
+    monkeypatch.setattr(runtime, "ready", lambda root=None: False)
+    code, out, _ = run("engine", "status")
+    assert out.startswith("Transcription is off: bg3c engine install downloads the engine (about")
+
+    got: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        runtime,
+        "enable",
+        lambda root, model, device, progress: (
+            got.append((model, device)) or {"engine": "v", "cuda": True, "model": model}
+        ),
+    )
+    code, out, _ = run("engine", "install")
+    assert code == 0 and out == "Transcription is on: model large-v3-turbo, runs on cuda.\n"
+    assert got == [("large-v3-turbo", "auto")]
+    monkeypatch.setattr(
+        runtime,
+        "enable",
+        lambda root, model, device, progress: ({"engine": "v", "cuda": False, "model": None}),
+    )
+    assert run("engine", "install")[1] == "Transcription is on: model —, runs on cpu.\n"
+    monkeypatch.setattr(runtime, "install", lambda root, progress: tmp_path / "eng")
+    code, out, _ = run("engine", "install", "--engine-only")
+    assert out == f"Transcription is on (engine in {tmp_path / 'eng'}).\n"
+
+    monkeypatch.setattr(runtime, "ready", lambda root=None: True)
+    monkeypatch.setattr(runtime, "installed", lambda root=None: True)
+    assert run("engine", "status")[1].startswith("Transcription is on (engine in ")
+
+    monkeypatch.setattr(runtime, "remove", lambda root=None: True)
+    assert run("engine", "remove")[1].startswith("Transcription removed: engine, models")
+    monkeypatch.setattr(runtime, "remove", lambda root=None: False)
+    assert "when it restarts" in run("engine", "remove")[1]
+
+
+def test_transcribe_without_engine(
+    saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bg3chronicles.transcribe import runtime
+    from tests.synth.craig import build_craig_zip
+
+    run("setup", "--ui-language", "en")
+    run("campaign", str(tmp_path / "Onore"))
+    sid = run("session", "new", "--date", "2026-12-03")[1].split(" as ")[1].split()[0]
+    run("session", "recording", sid, str(build_craig_zip(tmp_path / "craig.zip")))
+    monkeypatch.setattr(runtime, "ready", lambda root=None: False)
+    code, _, err = run("session", "transcribe", sid)
+    assert code == 1 and err.startswith("Transcription is off: run bg3c engine install first")

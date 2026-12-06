@@ -398,6 +398,39 @@
         "title": "DemoRequest",
         "type": "object"
       },
+      "EngineStatus": {
+        "description": "The transcription engine (ADR-013): downloaded when the user turns transcription on.",
+        "properties": {
+          "installed": {
+            "description": "The downloaded engine is on this PC (false when it comes with the environment, as in development)",
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "ready": {
+            "description": "Transcription can start (the engine can be imported)",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "restart_needed": {
+            "description": "A removal finishes when the app restarts",
+            "title": "Restart Needed",
+            "type": "boolean"
+          },
+          "size": {
+            "description": "Download size of the engine in bytes",
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ready",
+          "installed",
+          "size",
+          "restart_needed"
+        ],
+        "title": "EngineStatus",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "error": {
@@ -2324,6 +2357,9 @@
             "title": "Cublas Size",
             "type": "integer"
           },
+          "engine": {
+            "$ref": "#/components/schemas/EngineStatus"
+          },
           "gpus": {
             "description": "NVIDIA GPUs usable for transcription",
             "title": "Gpus",
@@ -2342,6 +2378,7 @@
         },
         "required": [
           "settings",
+          "engine",
           "models",
           "gpus",
           "cublas_installed",
@@ -4788,6 +4825,98 @@
           }
         ],
         "summary": "Status",
+        "tags": [
+          "transcription"
+        ]
+      }
+    },
+    "/api/transcription/engine": {
+      "delete": {
+        "description": "Remove the engine, the models and cuBLAS; files in use go when the app restarts.",
+        "operationId": "remove_api_transcription_engine_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove",
+        "tags": [
+          "transcription"
+        ]
+      },
+      "post": {
+        "description": "Turn transcription on (job ``engine``): download the engine, cuBLAS when an NVIDIA GPU\nwill be used, and the chosen model.",
+        "operationId": "enable_api_transcription_engine_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Enable",
         "tags": [
           "transcription"
         ]

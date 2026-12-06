@@ -38,9 +38,9 @@ from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.snapshots import SnapshotError, SnapshotStore
 from bg3chronicles.snapshots.store import iso_utc
-from bg3chronicles.transcribe import DownloadError, TranscribeError, WhisperTranscriber
+from bg3chronicles.transcribe import DownloadError, TranscribeError, WhisperTranscriber, runtime
 from bg3chronicles.transcribe.engine import DEVICES
-from bg3chronicles.transcribe.models import MODELS, model_installed
+from bg3chronicles.transcribe.models import DEFAULT_MODEL, MODELS, model_installed
 
 DEV_PORT = 8765  # same as bg3chronicles.api.gui.DEV_PORT (not imported: the API loads lazily)
 COMMANDS = ("gui", "setup", "campaign", "saves", "snapshot", "session", "diff", "export")
@@ -176,6 +176,14 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     stx.add_argument("--language", metavar="it", help=t("cli_transcribe_language", loc))
     stx.add_argument("--redo", action="store_true", help=t("cli_transcribe_redo", loc))
     campaign_option(stx)
+
+    eng = command(sub, "engine", "cli_engine")
+    eactions = eng.add_subparsers(dest="action", metavar="{status,install,remove}")
+    eactions.required = True
+    command(eactions, "status", "cli_engine_status")
+    einst = command(eactions, "install", "cli_engine_install")
+    einst.add_argument("--engine-only", action="store_true", help=t("cli_engine_only", loc))
+    command(eactions, "remove", "cli_engine_remove")
 
     diff = command(sub, "diff", "cli_diff")
     diff.add_argument("ids", nargs="*", metavar=t("cli_snapshot_id", loc),
@@ -491,6 +499,8 @@ def _transcribe(env: Env, store: SessionStore, args: argparse.Namespace) -> None
         device=args.device or options.device,
         language=args.language or options.language,
     )
+    if not runtime.ready():
+        raise CliError("engine_missing", size=f"{runtime.size() / 1e6:.0f}")
     if not model_installed(options.model):
         size = MODELS[options.model].size / 1e9
         env.say("cli_transcribe_download_note", model=options.model, size=f"{size:.1f}")
@@ -597,6 +607,26 @@ def cmd_diff(env: Env, args: argparse.Namespace) -> None:
         env.say("cli_diff_death", name=x["name"] or x["internal"])
 
 
+def cmd_engine(env: Env, args: argparse.Namespace) -> None:
+    """The optional transcription engine (M2-17, ADR-013), under %LOCALAPPDATA%\\BG3Chronicles."""
+    runtime.cleanup()
+    if args.action == "install" and args.engine_only:
+        env.say("cli_engine_installed_here", path=runtime.install(None, env.progress()))
+    elif args.action == "install":
+        cfg = env.config
+        model = cfg.transcription_model if cfg.transcription_model in MODELS else DEFAULT_MODEL
+        out = runtime.enable(None, model, cfg.transcription_device or "auto", env.progress())
+        env.say("cli_engine_installed", model=out["model"] or "—",
+                device="cuda" if out["cuda"] else "cpu")  # fmt: skip
+    elif args.action == "remove":
+        env.say("cli_engine_removed" if runtime.remove() else "cli_engine_removed_restart")
+    else:
+        ready, installed = runtime.ready(), runtime.installed()
+        key = "cli_engine_installed_here" if installed else "cli_engine_bundled"
+        env.say(key if ready else "cli_engine_missing", size=f"{runtime.size() / 1e6:.0f}",
+                path=runtime.engine_dir())  # fmt: skip
+
+
 def cmd_export(env: Env, args: argparse.Namespace) -> None:
     store = env.store(args.campaign)
     sid = args.id or _pick(store, [], 1)[0]
@@ -620,6 +650,7 @@ HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
     "saves": cmd_saves,
     "snapshot": cmd_snapshot,
     "session": cmd_session,
+    "engine": cmd_engine,
     "diff": cmd_diff,
     "export": cmd_export,
 }

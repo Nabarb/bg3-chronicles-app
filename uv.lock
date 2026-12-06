@@ -115,10 +115,8 @@ name = "bg3chronicles"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "av" },
     { name = "babel" },
     { name = "fastapi" },
-    { name = "faster-whisper" },
     { name = "jinja2" },
     { name = "lz4" },
     { name = "pywebview" },
@@ -129,6 +127,8 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "av" },
+    { name = "faster-whisper" },
     { name = "httpx" },
     { name = "mypy" },
     { name = "nodejs-wheel" },
@@ -143,10 +143,8 @@ packaging = [
 
 [package.metadata]
 requires-dist = [
-    { name = "av", specifier = ">=16,<17" },
     { name = "babel", specifier = ">=2.16" },
     { name = "fastapi", specifier = ">=0.165.1" },
-    { name = "faster-whisper", specifier = ">=1.2.1,<1.3" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "lz4", specifier = ">=4.4.5" },
     { name = "pywebview", specifier = ">=6.2.1" },
@@ -157,6 +155,8 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "av", specifier = ">=16,<17" },
+    { name = "faster-whisper", specifier = ">=1.2.1,<1.3" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "nodejs-wheel", specifier = ">=22" },
