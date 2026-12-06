@@ -510,7 +510,10 @@ def test_llm(saves: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_session_journal(saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from bg3chronicles.write import llm, package
+    from bg3chronicles.write import keys, llm, package
+    from tests.unit.test_api_llm import FakeStore
+
+    monkeypatch.setattr(keys, "_store", FakeStore())  # never the real Credential Manager
     from tests.unit.test_journal import FakeBackend, campaign, session
 
     store, sid = session(tmp_path / "j")

@@ -11,14 +11,16 @@ from fastapi.testclient import TestClient
 
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.jobs import CancelToken
-from bg3chronicles.write import llm, package
+from bg3chronicles.write import keys, llm, package
 from bg3chronicles.write.llm import Prompt, Reply
 from tests.unit.test_api import AUTH, make, wait
+from tests.unit.test_api_llm import FakeStore
 from tests.unit.test_journal import FakeBackend, campaign, session
 
 
 @pytest.fixture
-def app(tmp_path: Path) -> tuple[TestClient, AppContext, str]:
+def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, AppContext, str]:
+    monkeypatch.setattr(keys, "_store", FakeStore())  # never the real Credential Manager
     store, sid = session(tmp_path)
     campaign(store.root)
     c, ctx = make(tmp_path, campaign=store.snapshots, config_path=tmp_path / "cfg" / "c.toml")
