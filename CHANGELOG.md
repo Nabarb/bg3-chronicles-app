@@ -36,6 +36,12 @@ All notable changes to BG3 Chronicles. The format follows
 - **Transcription glossary:** Whisper receives the names of players, characters and the
   people and places met in the game, so it spells them better; on the campaign page you can
   add names or leave some out.
+- **Who writes the journal:** Settings → Writing the journal chooses the language model that
+  will write the session journal: Claude (Anthropic), OpenAI, a model on your PC with Ollama, or
+  a prompt package to paste into any chat. API keys go into the Windows Credential Manager;
+  prices per million tokens are shown with the date they were checked, and **Test the connection**
+  checks the key or the address for free. The app goes online for this only when you ask for a
+  journal. Also `bg3c llm status|use|key|check`.
 - Errors of a background job (such as a recording that is already in another session) are now
   shown with their own message.
 

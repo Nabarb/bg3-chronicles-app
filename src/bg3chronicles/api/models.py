@@ -416,6 +416,57 @@ class TranscriptionSettingsUpdate(BaseModel):
     language: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
 
 
+class LlmModel(BaseModel):
+    id: str
+    input: float | None = Field(description="US dollars per million input tokens")
+    output: float | None = Field(description="US dollars per million output tokens")
+    long_from: int | None = Field(description="Above this many input tokens the long prices apply")
+    long_input: float | None
+    long_output: float | None
+    default: bool
+
+
+class LlmProvider(BaseModel):
+    id: Literal["anthropic", "openai", "ollama", "export"]
+    models: list[LlmModel]
+    needs_key: bool
+    key_stored: bool
+    pricing_url: str | None
+
+
+class LlmSettings(BaseModel):
+    provider: Literal["anthropic", "openai", "ollama", "export"]
+    model: str | None
+    ollama_url: str
+
+
+class LlmStatus(BaseModel):
+    """Which language model writes the journal (M2-08); keys are never returned, only whether
+    one is stored in the Windows Credential Manager."""
+
+    settings: LlmSettings
+    providers: list[LlmProvider]
+    prices_checked: str
+
+
+class LlmSettingsUpdate(BaseModel):
+    """Only the fields sent change; ``null`` resets one to its default."""
+
+    provider: Literal["anthropic", "openai", "ollama", "export"] | None = None
+    model: str | None = Field(default=None, max_length=100)
+    ollama_url: str | None = Field(default=None, max_length=300)
+
+
+class LlmKey(BaseModel):
+    key: str = Field(min_length=1, max_length=512)
+
+
+class LlmCheck(BaseModel):
+    provider: str
+    model: str
+    detail: dict[str, Any]
+
+
 class TranscriptTrack(BaseModel):
     number: int
     player: str | None

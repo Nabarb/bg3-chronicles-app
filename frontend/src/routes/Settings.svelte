@@ -2,6 +2,7 @@
   import { api, ApiError, call, type JobView, type Schemas } from '../lib/api/client'
   import JobCard from '../lib/components/JobCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import LlmSettings from '../lib/components/LlmSettings.svelte'
   import TranscriptionSettings from '../lib/components/TranscriptionSettings.svelte'
   import { setLanguage } from '../lib/config.svelte'
   import { report } from '../lib/errors.svelte'
@@ -107,6 +108,8 @@
 </section>
 
 <TranscriptionSettings />
+
+<LlmSettings />
 
 <section class="card">
   <h2>{t('settings_diagnostics')}</h2>
