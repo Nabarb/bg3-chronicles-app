@@ -98,7 +98,9 @@ def test_transcribe_session(app: tuple[TestClient, AppContext], tmp_path: Path) 
     job = wait(c, r.json()["id"])
     assert job["state"] == "done" and job["result"]["tracks"] == 3
     fake = ctx.transcriber
-    assert isinstance(fake, FakeTranscriber) and fake.prepared[0].initial_prompt == "Condorello"
+    assert isinstance(fake, FakeTranscriber) and fake.prepared[0].initial_prompt == (
+        "A game of Baldur's Gate 3 among friends, with Condorello."
+    )
     st = c.get(url, headers=AUTH).json()
     assert all(t["done"] for t in st["tracks"]) and st["summary"]["model"] == "large-v3-turbo"
     seg = c.get(f"{url}/2", headers=AUTH).json()
@@ -227,3 +229,42 @@ def test_engine_busy_and_missing(
     finally:
         gate.set()
         blocker.wait(10)
+
+
+def test_merged_transcript(app: tuple[TestClient, AppContext], tmp_path: Path) -> None:
+    c, _ = app
+    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
+    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    url = f"/api/sessions/{sid}/transcript/merged"
+    r = c.get(url, headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "merged_missing"
+    wait(c, c.post(f"/api/sessions/{sid}/transcript", headers=AUTH).json()["id"])
+    m = c.get(url, headers=AUTH).json()
+    assert m["lines"][0]["id"] == "L0001" and m["dropped"] == []
+    assert len(m["lines"]) == sum(1 for _ in m["lines"])
+    # assigning a player rewrites the merged file with the name
+    cfg = campaign_cfg.CampaignConfig(players=[campaign_cfg.Player("Cala")])
+    campaign_cfg.save(cfg, tmp_path / "campaign")
+    r = c.patch(f"/api/sessions/{sid}/recording", json={"tracks": {"2": "Cala"}}, headers=AUTH)
+    assert r.status_code == 200, r.text
+    m = c.get(url, headers=AUTH).json()
+    assert {ln["player"] for ln in m["lines"] if ln["track"] == 2} == {"Cala"}
+    (tmp_path / "campaign" / "sessions" / sid / "transcript" / "transcript.json").unlink()
+    assert c.get(url, headers=AUTH).status_code == 200  # rebuilt on demand
+    assert c.get("/api/sessions/nope/transcript/merged", headers=AUTH).status_code == 404
+
+
+def test_campaign_glossary(app: tuple[TestClient, AppContext]) -> None:
+    c, _ = app
+    v = c.get("/api/campaign/config", headers=AUTH).json()
+    assert v["glossary"]["terms"] == [] and v["glossary"]["prompt"] is None
+    body = {"name": "x", "players": [{"nickname": "Fede", "discord": ""}],
+            "glossary": ["Ketheric"], "glossary_exclude": ["Fede"]}  # fmt: skip
+    v = c.put("/api/campaign/config", json=body, headers=AUTH).json()
+    assert v["settings"]["glossary"] == ["Ketheric"]
+    assert (
+        v["glossary"]["prompt"].endswith("with Ketheric.") and v["glossary"]["terms"][0]["excluded"]
+    )
+    r = c.put("/api/campaign/config", json={**body, "glossary": ["x" * 81]}, headers=AUTH)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "glossary_term_too_long"

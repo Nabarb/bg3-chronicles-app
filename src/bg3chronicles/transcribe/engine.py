@@ -30,6 +30,11 @@ COMPUTE = {"cuda": "float16", "cpu": "int8"}
 # settings of the M2-15 spike (and of bg3-whisper before it)
 BEAM_SIZE = 5
 VAD = {"min_silence_duration_ms": 500}
+# A Whisper segment can bracket utterances minutes apart once VAD has cut the silence out (seen
+# on Session 04: 170 s for 47 words); with word timestamps a segment is split where two words
+# are further apart than this (M2-05), so the merged transcript keeps the order of speech.
+SPLIT_GAP = 3.0
+Word = tuple[float, float, str]  # start, end, text with its leading space
 
 
 @dataclass(frozen=True)
@@ -69,6 +74,23 @@ class Transcriber(Protocol):
 
     def transcribe(self, audio: Path, options: Options, done: SecondsFn,
                    cancel: CancelToken) -> Result: ...  # fmt: skip
+
+
+def split_words(words: list[Word], gap: float = SPLIT_GAP) -> list[tuple[float, float, str]]:
+    """Group a segment's words where the pause between two words exceeds ``gap``: each group
+    becomes (start of its first word, end of its last, text)."""
+    groups: list[list[Word]] = []
+    for w in words:
+        if groups and w[0] - groups[-1][-1][1] <= gap:
+            groups[-1].append(w)
+        else:
+            groups.append([w])
+    out = []
+    for g in groups:
+        text = "".join(w[2] for w in g).strip()
+        if text:
+            out.append((round(g[0][0], 2), round(g[-1][1], 2), text))
+    return out
 
 
 def physical_cores() -> int:
@@ -168,14 +190,17 @@ class WhisperTranscriber:  # pragma: no cover - needs the model; see the private
         segments, info = model.transcribe(
             str(audio), language=options.language, initial_prompt=options.initial_prompt,
             beam_size=BEAM_SIZE, vad_filter=True, vad_parameters=VAD,
-            condition_on_previous_text=False,
+            condition_on_previous_text=False, word_timestamps=True,
         )  # fmt: skip
         out = []
         for s in segments:
             cancel.check()
             confidence = round(math.exp(s.avg_logprob), 3)
-            out.append(Segment(round(s.start, 2), round(s.end, 2), s.text.strip(), confidence,
-                               round(s.no_speech_prob, 3)))  # fmt: skip
+            words = [(w.start, w.end, w.word) for w in s.words or []]
+            parts = split_words(words, SPLIT_GAP) if words else [(s.start, s.end, s.text.strip())]
+            for start, end, text in parts:
+                out.append(Segment(round(start, 2), round(end, 2), text, confidence,
+                                   round(s.no_speech_prob, 3)))  # fmt: skip
             done(s.end)
         return Result(out, info.language, round(info.duration, 2), device, COMPUTE[device])
 

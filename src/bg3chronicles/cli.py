@@ -138,7 +138,7 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
 
     sess = command(sub, "session", "cli_session")
     sactions = sess.add_subparsers(
-        dest="action", metavar="{list,new,show,delete,recording,assign,transcribe}"
+        dest="action", metavar="{list,new,show,delete,recording,assign,transcribe,transcript}"
     )
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
@@ -176,6 +176,9 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     stx.add_argument("--language", metavar="it", help=t("cli_transcribe_language", loc))
     stx.add_argument("--redo", action="store_true", help=t("cli_transcribe_redo", loc))
     campaign_option(stx)
+    stt = command(sactions, "transcript", "cli_session_transcript")
+    stt.add_argument("id", metavar=t("cli_session_id", loc))
+    campaign_option(stt)
 
     eng = command(sub, "engine", "cli_engine")
     eactions = eng.add_subparsers(dest="action", metavar="{status,install,remove}")
@@ -492,7 +495,7 @@ def _transcribe(env: Env, store: SessionStore, args: argparse.Namespace) -> None
         campaign = load_campaign(store.root)
     except CampaignConfigError:
         campaign = None  # the names are a help, not a need
-    options = tr_mod.options_for(env.config, campaign)
+    options = tr_mod.options_for(env.config, campaign, store, args.id)
     options = dataclasses.replace(
         options,
         model=args.model or options.model,
@@ -563,9 +566,15 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
             cfg.players = rec_mod.remember_discord(cfg.players, rec)
             campaign_cfg.save(cfg, store.root)
             env.say("cli_recording_remembered")
+        tr_mod.write_merged(store, args.id)
         _tracks(env, args.id, rec)
     elif args.action == "transcribe":
         _transcribe(env, store, args)
+    elif args.action == "transcript":
+        merged = tr_mod.read_merged(store, args.id) or tr_mod.write_merged(store, args.id)
+        if merged is None:
+            raise CliError("merged_missing", id=args.id)
+        print(tr_mod.merged_text(merged), end="", file=env.out)
     else:
         if not args.yes:
             raise CliError("session_delete_needs_yes", id=args.id)

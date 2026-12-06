@@ -22,10 +22,12 @@ from bg3chronicles.api.models import (
     CampaignSettings,
 )
 from bg3chronicles.api.routers.snapshots import extraction_inputs
+from bg3chronicles.campaign import glossary
 from bg3chronicles.export import note_paths
 from bg3chronicles.i18n import normalize, system_language
 from bg3chronicles.save import read_characters
 from bg3chronicles.schemas import CHARACTERS_SCHEMA_VERSION
+from bg3chronicles.sessions.transcript import prompt_frame
 from bg3chronicles.snapshots import SnapshotStore
 
 log = logging.getLogger(__name__)
@@ -105,6 +107,10 @@ def _view(
         "settings": dataclasses.asdict(settings),
         "candidates": campaign_cfg.candidates(cfg, roster),
         "snapshot_id": sid,
+        "glossary": glossary.view(
+            glossary.terms(cfg, glossary.snapshot_terms(store.path(sid) if sid else None)),
+            prompt_frame(ctx.config),
+        ),
         "export_preview": list(
             note_paths(latest or {"snapshot_id": "…", "session_label": "…"}, locale)
         ),
@@ -132,6 +138,8 @@ def put_config(
             campaign_cfg.Character(c.template, c.name, c.kind, c.player) for c in req.characters
         ],
         export_dir=req.export_dir,
+        glossary=req.glossary,
+        glossary_exclude=req.glossary_exclude,
     )
     try:
         written = campaign_cfg.save(cfg, store.root)

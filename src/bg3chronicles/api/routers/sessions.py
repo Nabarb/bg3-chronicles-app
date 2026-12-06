@@ -15,6 +15,7 @@ from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
     JobView,
+    MergedTranscript,
     Recording,
     RecordingAssign,
     Session,
@@ -188,6 +189,7 @@ def assign_tracks(session_id: str, req: RecordingAssign, ctx: Ctx) -> dict[str, 
         if cfg is not None:
             cfg.players = rec_mod.remember_discord(cfg.players, data)
             campaign_cfg.save(cfg, store.root)
+    tr_mod.write_merged(store, session_id)  # the merged transcript names the players
     return data
 
 
@@ -199,6 +201,19 @@ def transcript(session_id: str, ctx: Ctx) -> dict[str, Any]:
         return tr_mod.status(store, session_id)
     except SessionError as err:
         raise _error(err) from err
+
+
+@router.get("/{session_id}/transcript/merged", response_model=MergedTranscript)
+def merged_transcript(session_id: str, ctx: Ctx) -> dict[str, Any]:
+    """Every track merged in time (M2-05); 404 ``merged_missing`` until all are done."""
+    store = sessions_or_409(ctx)
+    try:
+        data = tr_mod.read_merged(store, session_id) or tr_mod.write_merged(store, session_id)
+    except SessionError as err:
+        raise _error(err) from err
+    if data is None:
+        raise ApiError(404, "merged_missing", id=session_id)
+    return data
 
 
 @router.get("/{session_id}/transcript/{number}", response_model=TrackTranscript)
@@ -240,7 +255,7 @@ def transcribe(session_id: str, ctx: Ctx, redo: bool = False) -> dict[str, Any]:
         campaign = campaign_cfg.load(store.root)
     except campaign_cfg.CampaignConfigError:
         campaign = None  # the names are a help, not a need
-    options = tr_mod.options_for(ctx.config, campaign)
+    options = tr_mod.options_for(ctx.config, campaign, store, session_id)
     job = tr_mod.transcribe_job(store, session_id, ctx.transcriber, options, redo=redo)
     ctx.jobs.add(job, describe=lambda r: r)
     return ctx.jobs.view(job)

@@ -189,6 +189,8 @@ Each track of the recording, transcribed on this PC by faster-whisper:
 ```
 sessions/<session id>/transcript/1-nabarb.json   # named after the track file, not the player
 sessions/<session id>/transcript/1-nabarb.srt
+sessions/<session id>/transcript/transcript.json  # every track merged (M2-05)
+sessions/<session id>/transcript/merged.txt
 ```
 
 The track JSON (`TRACK_TRANSCRIPT_SCHEMA_VERSION` 1):
@@ -198,11 +200,13 @@ The track JSON (`TRACK_TRANSCRIPT_SCHEMA_VERSION` 1):
 | `track` | `number`, `file`, `username`, `player` at transcription time (`recording.json` stays the reference for players) |
 | `source.recording_sha256` | the recording it was made from: a new recording makes it stale |
 | `model`, `device`, `compute` | e.g. `large-v3-turbo`, `cuda`, `float16` (`cpu`: `int8`) |
-| `language`, `initial_prompt` | language given or detected; the names from `campaign.toml` passed to Whisper |
+| `language`, `initial_prompt` | language given or detected; the sentence with the glossary names passed to Whisper (below) |
 | `duration_s`, `created_at`, `warnings` | |
 | `segments` | `start`, `end` (seconds from the start of the track, so from the recording's `start_time`), `text`, `confidence` (exp of the mean log-probability), `no_speech` |
 
-Settings: beam 5, Silero VAD (minimum silence 500 ms), no conditioning on the previous text.
+Settings: beam 5, Silero VAD (minimum silence 500 ms), no conditioning on the previous text,
+word timestamps: a Whisper segment is split where two words are more than 3 s apart
+(`SPLIT_GAP`), since without it one segment can cover minutes of a track.
 A track already transcribed from the same recording with the same model is kept, so a stopped
 job continues; `redo` transcribes everything again. Models (`large-v3-turbo`, `large-v3` GPU
 only, `small`) are downloaded from Hugging Face at a pinned revision into
@@ -226,6 +230,39 @@ cuBLAS on a GPU, model), `DELETE /api/transcription/engine`, `GET/POST /api/sess
 `GET /api/sessions/{id}/transcript/{number}`; one transcription or download at a time (409
 `transcription_running`). CLI: `bg3c session transcribe <id> [--model --device --language --redo]`,
 `bg3c engine status|install [--engine-only]|remove`.
+
+#### Glossary and prompt (M2-05)
+
+`bg3chronicles.campaign.glossary` lists the names Whisper should spell right, in this order:
+players, characters (`campaign.toml`), the user's `glossary`, then the speakers (`npc`) and
+places of the dialogs in the session's snapshot (after, else before, else the latest), most
+recent first, at most 40. Duplicates are dropped case-insensitively, names with an undecoded
+character (U+FFFD) are skipped, and `glossary_exclude` keeps a name listed but out of the
+prompt. The names that fit in 600 characters go into a sentence in the audio language
+(`transcribe_prompt_frame`: "Una partita a Baldur's Gate 3 tra amici, con …"): a bare list makes
+Whisper write Title Case and run-on lines.
+
+#### Merged transcript (M2-05)
+
+Once every track is transcribed, `transcript.json` (`TRANSCRIPT_SCHEMA_VERSION` 1) puts all
+segments in one conversation, rewritten after each transcription and each change of players:
+
+| Key | Meaning |
+|---|---|
+| `source` | `recording_sha256` as in the track files (a new recording makes it stale), `models` used |
+| `lines` | `id` (`L0001`…), `start`, `end` (seconds from the recording's start), `track`, `player` (from `recording.json`, null when unassigned), `username`, `text`, `confidence` |
+| `dropped` | segments left out, with `track`, `start`, `end`, `text` and `reason` |
+| `dropped_by_reason` | count per reason |
+
+Lines are sorted by start, then track. `bg3chronicles.transcribe.hallucinations` leaves out the
+text Whisper invents over silence; the track files keep everything. Reasons, in order:
+`empty`; `phrase` (a subtitle credit or video goodbye, or text starting with one);
+`weak_phrase` (a short goodbye such as "Grazie a tutti" with `no_speech` ≥ 0.3); `silence`
+(`no_speech` ≥ 0.6 and confidence < 0.4); `loop` (≥ 8 words, fewer than 30% distinct);
+`repeat` (≥ 3 words, the same text as the previous kept line of the track, less than 30 s
+later). `merged.txt` has one line per entry: `[h:mm:ss] Player: text` (the Discord name when unassigned). API:
+`GET /api/sessions/{id}/transcript/merged` (404 `merged_missing` until every track is done);
+CLI: `bg3c session transcript <id>`.
 
 ## Semantic diff (M1-11)
 
@@ -293,6 +330,12 @@ name = "Varanna Sunblossom"
 kind = "hireling"        # player | companion | hireling
 player = "nabarb"        # a nickname above; absent: unassigned
 ```
+
+Two optional lists feed the transcription glossary (M2-05, above): `glossary`, names to add
+(at most 200, 80 characters each: `glossary_too_many`, `glossary_term_too_long`), and
+`glossary_exclude`, automatic names to keep out of Whisper's prompt. `GET` also returns
+`glossary`: every `terms` entry (`text`, `source`, `excluded`), the `prompt`, `in_prompt`,
+`left_out` and `max_chars`.
 
 `GET /api/campaign/config?lang=` returns the settings (or defaults named after the folder), the
 candidates (configured characters first, then the latest snapshot's new ones, with level and

@@ -43,7 +43,7 @@ def test_transcribe_all(session: tuple[SessionStore, str]) -> None:
     folder = T.transcript_path(store, sid)
     assert sorted(p.name for p in folder.iterdir()) == [
         "1-nabarb.json", "1-nabarb.srt", "2-calcalaida.json", "2-calcalaida.srt",
-        "3-elven91.json", "3-elven91.srt",
+        "3-elven91.json", "3-elven91.srt", "merged.txt", "transcript.json",
     ]  # fmt: skip
     data = json.loads((folder / "1-nabarb.json").read_text("utf-8"))
     assert data["schema_version"] == 1 and data["model"] == "small"
@@ -135,10 +135,10 @@ def test_options_for() -> None:
     camp = CampaignConfig(players=[Player("Fede"), Player(" ")], characters=chars)
     o = T.options_for(Config(transcription_model="small", transcription_device="cpu",
                              audio_language="it"), camp)  # fmt: skip
-    assert (o.model, o.device, o.language, o.initial_prompt) == ("small", "cpu", "it",
-                                                                 "Fede, Condorello")  # fmt: skip
+    assert (o.model, o.device, o.language) == ("small", "cpu", "it")
+    assert o.initial_prompt == "Una partita a Baldur's Gate 3 tra amici, con Fede, Condorello."
     o = T.options_for(Config(transcription_model="medium", transcription_device="cuda"), None)
     assert (o.model, o.device, o.language, o.initial_prompt) == ("large-v3-turbo", "cuda", None,
                                                                  None)  # fmt: skip
     assert T.options_for(Config(), CampaignConfig()).device == "auto"
-    assert T.name_prompt(CampaignConfig()) is None
+    assert T.options_for(Config(), CampaignConfig()).initial_prompt is None

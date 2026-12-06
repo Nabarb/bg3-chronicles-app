@@ -184,3 +184,13 @@ def test_self_check() -> None:
     out = engine.self_check()
     assert out["ok"], out
     assert out["faster_whisper"].startswith("1.2") and "int8" in out["cpu_compute"]
+
+
+def test_split_words() -> None:
+    words = [(0.0, 0.4, " Andiamo"), (0.5, 0.9, " al"), (1.0, 1.3, " campo."),
+             (100.0, 100.5, " Sì,"), (100.6, 101.0, " certo."), (200.0, 200.1, " ")]  # fmt: skip
+    assert engine.split_words(words) == [(0.0, 1.3, "Andiamo al campo."),
+                                         (100.0, 101.0, "Sì, certo.")]  # fmt: skip
+    assert engine.split_words(words[:3], gap=0.05) == [(0.0, 0.4, "Andiamo"), (0.5, 0.9, "al"),
+                                                       (1.0, 1.3, "campo.")]  # fmt: skip
+    assert engine.split_words([]) == []

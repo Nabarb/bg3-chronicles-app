@@ -26,6 +26,13 @@ All notable changes to BG3 Chronicles. The format follows
   first-run wizard, in Settings or on a session page: the engine (about 90 MB), the model and,
   for NVIDIA cards, cuBLAS are downloaded in one go; **Remove transcription** deletes them all.
   Also `bg3c engine install|remove|status`.
+- **Whole conversation:** once every track is transcribed, the session page shows them merged
+  in time order, each line with its player; the lines Whisper invents over silence (subtitle
+  credits, video goodbyes, loops, repeats) are left out and listed apart. Long segments are
+  split at pauses. Also `bg3c session transcript`.
+- **Transcription glossary:** Whisper receives the names of players, characters and the
+  people and places met in the game, so it spells them better; on the campaign page you can
+  add names or leave some out.
 - Errors of a background job (such as a recording that is already in another session) are now
   shown with their own message.
 

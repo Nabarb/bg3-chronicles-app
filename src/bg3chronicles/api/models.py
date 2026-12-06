@@ -134,6 +134,10 @@ class CampaignSettings(BaseModel):
     players: list[CampaignPlayer] = []
     characters: list[CampaignCharacter] = []
     export_dir: str | None = None
+    glossary: list[str] = Field(default=[], description="Names added to the transcription glossary")
+    glossary_exclude: list[str] = Field(
+        default=[], description="Glossary names kept out of the transcription prompt"
+    )
 
 
 class ClassLevel(BaseModel):
@@ -149,6 +153,22 @@ class CampaignCandidate(CampaignCharacter):
     classes: list[ClassLevel] | None
 
 
+class GlossaryTerm(BaseModel):
+    text: str
+    source: Literal["player", "character", "extra", "npc", "place"]
+    excluded: bool
+
+
+class Glossary(BaseModel):
+    """Names given to Whisper as its initial prompt (M2-05)."""
+
+    terms: list[GlossaryTerm]
+    prompt: str | None
+    in_prompt: int = Field(description="Terms that fit in the prompt")
+    left_out: int = Field(description="Terms not excluded that do not fit")
+    max_chars: int
+
+
 class CampaignConfigView(BaseModel):
     exists: bool = Field(description="campaign.toml exists (else: proposed defaults)")
     settings: CampaignSettings
@@ -159,6 +179,7 @@ class CampaignConfigView(BaseModel):
     export_preview: list[str] = Field(
         description="files the Markdown export writes, relative to export_dir"
     )
+    glossary: Glossary = Field(description="Transcription glossary from the latest snapshot")
 
 
 # ----------------------------------------------------------------------------- saves
@@ -427,6 +448,36 @@ class TranscriptSegment(BaseModel):
     text: str
     confidence: float
     no_speech: float
+
+
+class MergedLine(BaseModel):
+    id: str = Field(description="Stable id in time order: L0001...")
+    start: float
+    end: float
+    track: int
+    player: str | None
+    username: str
+    text: str
+    confidence: float | None
+
+
+class DroppedSegment(BaseModel):
+    track: int
+    start: float
+    end: float
+    text: str
+    reason: str = Field(description="phrase, weak_phrase, silence, loop, repeat or empty")
+
+
+class MergedTranscript(BaseModel):
+    """Every track of the recording in time order, without the segments Whisper invents."""
+
+    schema_version: int
+    source: dict[str, Any]
+    created_at: str
+    lines: list[MergedLine]
+    dropped: list[DroppedSegment]
+    dropped_by_reason: dict[str, int]
 
 
 class TrackTranscript(BaseModel):
