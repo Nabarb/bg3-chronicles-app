@@ -55,3 +55,18 @@ def test_recent_campaigns_are_unique_and_bounded() -> None:
     cfg.remember_campaign("C:/c5")
     assert cfg.campaign == "C:/c5" and cfg.recent_campaigns[0] == "C:/c5"
     assert len(cfg.recent_campaigns) == MAX_RECENT and cfg.recent_campaigns.count("C:/c5") == 1
+
+
+def test_transcription_settings(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    config.save(Config(transcription_model="small", transcription_device="cpu",
+                       audio_language="it"), path)  # fmt: skip
+    got = config.load(path)
+    assert (got.transcription_model, got.transcription_device, got.audio_language) == (
+        "small",
+        "cpu",
+        "it",
+    )
+    path.write_text('transcription_device = "tpu"\naudio_language = "Italian"\n', encoding="utf-8")
+    got = config.load(path)
+    assert got.transcription_device is None and got.audio_language is None

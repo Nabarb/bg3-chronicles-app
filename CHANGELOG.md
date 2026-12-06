@@ -16,6 +16,11 @@ All notable changes to BG3 Chronicles. The format follows
   by dropping it on the window; the tracks are copied into the campaign folder and each one is
   matched to its player by Discord name, which you can correct and remember for the next
   sessions. Also `bg3c session recording` and `bg3c session assign`.
+- **Transcription:** the recording is transcribed on your PC with Whisper (faster-whisper),
+  on an NVIDIA graphics card when there is one, else on the processor. The model (1.6 GB by
+  default) and, for NVIDIA cards, the cuBLAS library are downloaded once, the first time; the app
+  goes online only then. A stopped transcription continues where it was. Model, device and audio
+  language are in Settings; also `bg3c session transcribe`.
 - Errors of a background job (such as a recording that is already in another session) are now
   shown with their own message.
 

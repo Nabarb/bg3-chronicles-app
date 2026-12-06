@@ -11,6 +11,7 @@ only; the API is imported by ``gui`` alone.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime
 import json
 import sys
@@ -34,8 +35,12 @@ from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.save import list_saves
 from bg3chronicles.sessions import SessionError, SessionStore
 from bg3chronicles.sessions import recording as rec_mod
+from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.snapshots import SnapshotError, SnapshotStore
 from bg3chronicles.snapshots.store import iso_utc
+from bg3chronicles.transcribe import DownloadError, TranscribeError, WhisperTranscriber
+from bg3chronicles.transcribe.engine import DEVICES
+from bg3chronicles.transcribe.models import MODELS, model_installed
 
 DEV_PORT = 8765  # same as bg3chronicles.api.gui.DEV_PORT (not imported: the API loads lazily)
 COMMANDS = ("gui", "setup", "campaign", "saves", "snapshot", "session", "diff", "export")
@@ -132,7 +137,9 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     campaign_option(delete)
 
     sess = command(sub, "session", "cli_session")
-    sactions = sess.add_subparsers(dest="action", metavar="{list,new,show,delete,recording,assign}")
+    sactions = sess.add_subparsers(
+        dest="action", metavar="{list,new,show,delete,recording,assign,transcribe}"
+    )
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
     new = command(sactions, "new", "cli_session_new")
@@ -162,6 +169,13 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
                      help=t("cli_session_pairs", loc))  # fmt: skip
     sas.add_argument("--remember", action="store_true", help=t("cli_session_remember", loc))
     campaign_option(sas)
+    stx = command(sactions, "transcribe", "cli_session_transcribe")
+    stx.add_argument("id", metavar=t("cli_session_id", loc))
+    stx.add_argument("--model", choices=list(MODELS), help=t("cli_transcribe_model", loc))
+    stx.add_argument("--device", choices=list(DEVICES), help=t("cli_transcribe_device", loc))
+    stx.add_argument("--language", metavar="it", help=t("cli_transcribe_language", loc))
+    stx.add_argument("--redo", action="store_true", help=t("cli_transcribe_redo", loc))
+    campaign_option(stx)
 
     diff = command(sub, "diff", "cli_diff")
     diff.add_argument("ids", nargs="*", metavar=t("cli_snapshot_id", loc),
@@ -465,6 +479,30 @@ def _tracks(env: Env, session_id: str, rec: dict[str, Any]) -> None:
                 player=tr["player"] or t("cli_recording_nobody", env.locale))  # fmt: skip
 
 
+def _transcribe(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
+    try:
+        campaign = load_campaign(store.root)
+    except CampaignConfigError:
+        campaign = None  # the names are a help, not a need
+    options = tr_mod.options_for(env.config, campaign)
+    options = dataclasses.replace(
+        options,
+        model=args.model or options.model,
+        device=args.device or options.device,
+        language=args.language or options.language,
+    )
+    if not model_installed(options.model):
+        size = MODELS[options.model].size / 1e9
+        env.say("cli_transcribe_download_note", model=options.model, size=f"{size:.1f}")
+    transcriber = WhisperTranscriber()  # models under %LOCALAPPDATA%\BG3Chronicles
+    out = tr_mod.transcribe_session(store, args.id, transcriber, options, redo=args.redo,
+                                    progress=env.progress())  # fmt: skip
+    env.say("cli_transcript_summary", id=args.id, tracks=out["tracks"], segments=out["segments"],
+            model=out["model"], devices=", ".join(out["devices"]))  # fmt: skip
+    if "cuda_failed" in out["warnings"]:
+        env.say("cli_transcript_cuda_failed")
+
+
 def cmd_session(env: Env, args: argparse.Namespace) -> None:
     store = SessionStore.open(env.store(args.campaign))
     if args.action == "list":
@@ -516,6 +554,8 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
             campaign_cfg.save(cfg, store.root)
             env.say("cli_recording_remembered")
         _tracks(env, args.id, rec)
+    elif args.action == "transcribe":
+        _transcribe(env, store, args)
     else:
         if not args.yes:
             raise CliError("session_delete_needs_yes", id=args.id)
@@ -604,7 +644,8 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None,
     except CliError as e:
         print(t(f"cli_error_{e.code}", env.locale, **e.params), file=err)
         return 1
-    except (SnapshotError, ExportError, SessionError, CraigZipError, CampaignConfigError) as e:
+    except (SnapshotError, ExportError, SessionError, CraigZipError, CampaignConfigError,
+            TranscribeError, DownloadError) as e:  # fmt: skip
         print(t(f"cli_error_{e.code}", env.locale, **{"error": "", **e.params}), file=err)
         return 1
     except OSError as e:

@@ -24,6 +24,7 @@ from bg3chronicles.api.routers import (
     sessions,
     setup,
     snapshots,
+    transcription,
 )
 
 system = APIRouter(tags=["system"])
@@ -60,6 +61,7 @@ def create_app(ctx: AppContext) -> FastAPI:
         saves.router,
         snapshots.router,
         sessions.router,
+        transcription.router,
         diff.router,
         export.router,
         jobs.router,

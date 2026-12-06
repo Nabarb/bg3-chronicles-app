@@ -344,3 +344,34 @@ def test_session_recording(saves: Path, tmp_path: Path) -> None:
     assert "not a player" in run("session", "assign", sid, "1=Who")[2]
     (camp / "campaign.toml").write_text("players = 3", encoding="utf-8")
     assert run("session", "assign", sid)[0] == 1
+
+
+def test_session_transcribe(saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bg3chronicles.transcribe import TranscribeError
+    from tests.synth.craig import build_craig_zip
+    from tests.synth.transcriber import FakeTranscriber
+
+    fake = FakeTranscriber(cuda_failed=True)
+    monkeypatch.setattr(cli, "WhisperTranscriber", lambda: fake)
+    run("setup", "--ui-language", "en")
+    camp = tmp_path / "Onore"
+    run("campaign", str(camp))
+    sid = run("session", "new", "--date", "2026-12-03")[1].split(" as ")[1].split()[0]
+    run("session", "recording", sid, str(build_craig_zip(tmp_path / "craig.zip")))
+    (camp / "campaign.toml").write_text("players = 3", encoding="utf-8")
+
+    code, out, err = run("session", "transcribe", sid, "--model", "small", "--language", "it")
+    assert code == 0, err
+    lines = out.splitlines()
+    assert lines[0].startswith("First use of small: about 0.5 GB")
+    assert lines[1] == f"Transcript of {sid}: 3 tracks, 16 segments (small on cpu)."
+    assert lines[2].startswith("The GPU did not work")
+    assert "Transcribing" in err
+    assert fake.prepared[0].language == "it" and fake.prepared[0].initial_prompt is None
+
+    def no_gpu(*a: object, **k: object) -> None:
+        raise TranscribeError("no_gpu")
+
+    monkeypatch.setattr(fake, "prepare", no_gpu)
+    code, _, err = run("session", "transcribe", sid, "--device", "cuda")
+    assert code == 1 and err == "No NVIDIA GPU found: use --device cpu or auto.\n"

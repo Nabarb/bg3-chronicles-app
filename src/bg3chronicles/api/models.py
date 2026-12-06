@@ -347,3 +347,82 @@ class RecordingAssign(BaseModel):
 
     tracks: dict[int, str | None]
     remember: bool = False
+
+
+# ----------------------------------------------------------------------------- transcription
+
+
+class TranscriptionModel(BaseModel):
+    name: str
+    size: int = Field(description="Download size in bytes")
+    installed: bool
+    gpu_only: bool = Field(description="Offered only with an NVIDIA GPU (too slow on CPU)")
+    default: bool
+
+
+class TranscriptionSettings(BaseModel):
+    model: str
+    device: Literal["auto", "cuda", "cpu"]
+    language: str | None = Field(description="ISO 639-1 code of the audio; null: detected")
+
+
+class TranscriptionStatus(BaseModel):
+    settings: TranscriptionSettings
+    models: list[TranscriptionModel]
+    gpus: int = Field(description="NVIDIA GPUs usable for transcription")
+    cublas_installed: bool
+    cublas_size: int
+
+
+class TranscriptionSettingsUpdate(BaseModel):
+    """Only the fields sent change; ``null`` resets one to its default."""
+
+    model: str | None = None
+    device: Literal["auto", "cuda", "cpu"] | None = None
+    language: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
+
+
+class TranscriptTrack(BaseModel):
+    number: int
+    player: str | None
+    username: str
+    duration_s: float | None
+    done: bool
+    model: str | None
+    language: str | None
+    segments: int
+
+
+class TranscriptSummary(BaseModel):
+    model: str
+    tracks: int
+    segments: int
+    languages: list[str]
+    devices: list[str]
+    warnings: list[str] = Field(description="cuda_failed: the GPU did not work, the CPU was used")
+    finished_at: str
+
+
+class TranscriptStatus(BaseModel):
+    tracks: list[TranscriptTrack]
+    summary: TranscriptSummary | None
+
+
+class TranscriptSegment(BaseModel):
+    start: float
+    end: float
+    text: str
+    confidence: float
+    no_speech: float
+
+
+class TrackTranscript(BaseModel):
+    schema_version: int
+    track: dict[str, Any]
+    model: str
+    device: str
+    language: str
+    duration_s: float
+    created_at: str
+    warnings: list[str]
+    segments: list[TranscriptSegment]

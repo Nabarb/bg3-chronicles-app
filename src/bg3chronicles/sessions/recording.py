@@ -171,6 +171,8 @@ def import_recording(
         else:
             os.replace(tmp, target)
         store.set_stage(session_id, "recording", summary(rec))
+        if session.get("transcript") is not None:  # made from the old recording
+            store.set_stage(session_id, "transcript", None)
         progress("done", 1, 1)
         return rec
     finally:

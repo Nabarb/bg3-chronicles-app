@@ -2,6 +2,7 @@
   import { api, ApiError, call, type JobView, type Schemas } from '../lib/api/client'
   import JobCard from '../lib/components/JobCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import TranscriptionSettings from '../lib/components/TranscriptionSettings.svelte'
   import { setLanguage } from '../lib/config.svelte'
   import { report } from '../lib/errors.svelte'
   import { i18n, t, type Locale } from '../lib/i18n.svelte'
@@ -104,6 +105,8 @@
     <p class="muted">{t('common_loading')}</p>
   {/if}
 </section>
+
+<TranscriptionSettings />
 
 <section class="card">
   <h2>{t('settings_diagnostics')}</h2>

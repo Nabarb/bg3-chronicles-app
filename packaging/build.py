@@ -64,6 +64,12 @@ def pyinstaller() -> Path:
             "--add-data", f"{I18N}{os.pathsep}bg3chronicles/i18n",
             "--add-data", f"{TEMPLATES}{os.pathsep}bg3chronicles/export/templates",
             "--add-data", f"{ASSETS}{os.pathsep}bg3chronicles/assets",
+            # transcription (ADR-012): the Silero VAD model and ctranslate2's DLLs (cuDNN
+            # included); cuBLAS is downloaded on first GPU use, never bundled
+            "--collect-data", "faster_whisper",
+            "--collect-binaries", "ctranslate2",
+            "--exclude-module", "nvidia",
+            "--exclude-module", "onnxruntime.training",
             "--distpath", str(OUT / "dist"),
             "--workpath", str(OUT / "work"),
             "--specpath", str(OUT),
