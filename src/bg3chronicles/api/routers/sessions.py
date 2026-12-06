@@ -24,6 +24,7 @@ from bg3chronicles.api.models import (
     SessionEntry,
     SessionProposal,
     SessionUpdate,
+    Timeline,
     TrackTranscript,
     TranscriptStatus,
 )
@@ -33,6 +34,7 @@ from bg3chronicles.audio import craig
 from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.sessions import SessionError, SessionStore
 from bg3chronicles.sessions import recording as rec_mod
+from bg3chronicles.sessions import timeline as tl_mod
 from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.transcribe import runtime
 
@@ -214,6 +216,17 @@ def merged_transcript(session_id: str, ctx: Ctx) -> dict[str, Any]:
     if data is None:
         raise ApiError(404, "merged_missing", id=session_id)
     return data
+
+
+@router.get("/{session_id}/timeline", response_model=Timeline)
+def timeline(session_id: str, ctx: Ctx) -> dict[str, Any]:
+    """Transcript, saves and game dialogs in the time of the recording (M2-07); rebuilt and
+    written to ``timeline.json`` at each call."""
+    store = sessions_or_409(ctx)
+    try:
+        return tl_mod.write(store, session_id)
+    except SessionError as err:
+        raise _error(err) from err
 
 
 @router.get("/{session_id}/transcript/{number}", response_model=TrackTranscript)

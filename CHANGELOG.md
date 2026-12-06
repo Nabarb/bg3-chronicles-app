@@ -30,6 +30,9 @@ All notable changes to BG3 Chronicles. The format follows
   in time order, each line with its player; the lines Whisper invents over silence (subtitle
   credits, video goodbyes, loops, repeats) are left out and listed apart. Long segments are
   split at pauses. Also `bg3c session transcript`.
+- **Session timeline:** the transcript, the saves and the game's dialogs on one timeline, in
+  the time of the recording; dialog times are estimated from the game time of the save after
+  the session. For now from the command line: `bg3c session timeline`.
 - **Transcription glossary:** Whisper receives the names of players, characters and the
   people and places met in the game, so it spells them better; on the campaign page you can
   add names or leave some out.

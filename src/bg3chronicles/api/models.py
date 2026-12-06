@@ -480,6 +480,42 @@ class MergedTranscript(BaseModel):
     dropped_by_reason: dict[str, int]
 
 
+class TimelineEvent(BaseModel):
+    kind: Literal["line", "save", "dialog"]
+    offset_s: float = Field(description="Seconds from the start of the recording")
+    at: str = Field(description="The same moment in UTC")
+    estimated: bool = Field(description="Dialogs: estimated from the game time of the save")
+    source: dict[str, Any] = Field(
+        description="transcript line id, snapshot id, or snapshot, dialog file and game time"
+    )
+    end_s: float | None = None
+    player: str | None = None
+    username: str | None = None
+    text: str | None = None
+    role: Literal["before", "after"] | None = None
+    label: str | None = None
+    game_time_s: int | None = None
+    day: int | None = None
+    speaker: str | None = None
+    place: str | None = None
+    rolls: list[dict[str, Any]] | None = None
+    before_save_s: int | None = None
+
+
+class Timeline(BaseModel):
+    """The session's transcript, saves and game dialogs in the time of the recording (M2-07)."""
+
+    schema_version: int
+    session_id: str
+    recording: dict[str, Any]
+    transcript: bool = Field(description="Whether the merged transcript is in it")
+    anchor: dict[str, Any] | None = Field(
+        description="The save the dialog times are counted back from"
+    )
+    created_at: str
+    events: list[TimelineEvent]
+
+
 class TrackTranscript(BaseModel):
     schema_version: int
     track: dict[str, Any]

@@ -264,6 +264,37 @@ later). `merged.txt` has one line per entry: `[h:mm:ss] Player: text` (the Disco
 `GET /api/sessions/{id}/transcript/merged` (404 `merged_missing` until every track is done);
 CLI: `bg3c session transcript <id>`.
 
+### Timeline (`bg3chronicles.sessions.timeline`, M2-07)
+
+`sessions/<session id>/timeline.json` (`TIMELINE_SCHEMA_VERSION` 1) puts the merged transcript,
+the session's saves and the game's dialogs in the time of the recording. It is rebuilt from
+those sources each time it is asked for, so it never goes stale.
+
+| Key | Meaning |
+|---|---|
+| `recording` | `start_time` (Craig, UTC), `sha256`, `duration_s` |
+| `transcript` | whether the merged transcript was complete and is in it |
+| `anchor` | the save the dialog times are counted back from: `snapshot`, `offset_s`, `game_time_s`; null without an "after" snapshot with a game time |
+| `events` | sorted by `offset_s` (at the same second: saves, dialogs, lines) |
+
+Every event has `kind`, `offset_s` (seconds from the start of the recording, negative before
+it), `at` (the same moment in UTC), `estimated` and `source`:
+
+| `kind` | Fields | `source` |
+|---|---|---|
+| `line` | `end_s`, `player`, `username`, `text` | `{"transcript": "L0001"}` |
+| `save` | `role` (`before`, `after`), `label`, `game_time_s` | `{"snapshot": id}` |
+| `dialog` | `day`, `speaker`, `place` (when the texts were extracted), `rolls` (`who`, `skill`, `success`), `before_save_s` | `{"snapshot": id, "dialog": file, "t": game time}` |
+
+The game logs dialogs in game time, not in real time, so a dialog's time is estimated from the
+"after" save: `offset(save) - (game_time_s(save) - t)`. Only dialogs since the "before" save are
+kept (without one, those inside the recording). Game time stops while the game is closed or
+loading, and for parts of play, so the dialog happened at the estimated moment or earlier, and the gap grows with
+`before_save_s`: on Session 04 a fight 45 minutes before the save was placed within seconds,
+a dialog 2.5 hours before it about 45 minutes late. The order of the dialogs is always right.
+API: `GET /api/sessions/{id}/timeline` (404 `recording_missing`); CLI:
+`bg3c session timeline <id> [--json]`.
+
 ## Semantic diff (M1-11)
 
 `bg3chronicles.diff.semantic_diff(before, after, after_text=None)` compares any two `state.json`

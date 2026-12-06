@@ -77,6 +77,7 @@ bg3c session recording 2026-12-03_s04 craig.zip   # la sua registrazione Craig
 bg3c engine install                               # attiva la trascrizione (motore e modello)
 bg3c session transcribe 2026-12-03_s04            # trascritta su questo PC (Whisper)
 bg3c session transcript 2026-12-03_s04            # tutta la conversazione, in ordine di tempo
+bg3c session timeline 2026-12-03_s04              # con i salvataggi e i dialoghi del gioco
 bg3c diff                      # gli ultimi due snapshot
 bg3c export --print            # la nota dell'ultimo snapshot
 ```

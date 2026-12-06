@@ -35,6 +35,7 @@ from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.save import list_saves
 from bg3chronicles.sessions import SessionError, SessionStore
 from bg3chronicles.sessions import recording as rec_mod
+from bg3chronicles.sessions import timeline as tl_mod
 from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.snapshots import SnapshotError, SnapshotStore
 from bg3chronicles.snapshots.store import iso_utc
@@ -138,7 +139,8 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
 
     sess = command(sub, "session", "cli_session")
     sactions = sess.add_subparsers(
-        dest="action", metavar="{list,new,show,delete,recording,assign,transcribe,transcript}"
+        dest="action",
+        metavar="{list,new,show,delete,recording,assign,transcribe,transcript,timeline}",
     )
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
@@ -179,6 +181,10 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     stt = command(sactions, "transcript", "cli_session_transcript")
     stt.add_argument("id", metavar=t("cli_session_id", loc))
     campaign_option(stt)
+    stl = command(sactions, "timeline", "cli_session_timeline")
+    stl.add_argument("id", metavar=t("cli_session_id", loc))
+    stl.add_argument("--json", action="store_true", help=t("cli_timeline_json", loc))
+    campaign_option(stl)
 
     eng = command(sub, "engine", "cli_engine")
     eactions = eng.add_subparsers(dest="action", metavar="{status,install,remove}")
@@ -575,6 +581,16 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
         if merged is None:
             raise CliError("merged_missing", id=args.id)
         print(tr_mod.merged_text(merged), end="", file=env.out)
+    elif args.action == "timeline":
+        data = tl_mod.write(store, args.id)
+        if args.json:
+            print(json.dumps(data, ensure_ascii=False, indent=1), file=env.out)
+        else:
+            labels = {
+                "save": t("cli_timeline_save", env.locale),
+                "dialog": t("cli_timeline_dialog", env.locale),
+            }
+            print(tl_mod.text(data, labels), end="", file=env.out)
     else:
         if not args.yes:
             raise CliError("session_delete_needs_yes", id=args.id)
