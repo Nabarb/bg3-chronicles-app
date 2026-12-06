@@ -1,4 +1,4 @@
-"""Upgrades of JSON artefacts written by older versions (CLAUDE.md, "Regole": a schema change
+"""Upgrades of JSON artefacts written by older versions (CONTRIBUTING.md, "Rules": a schema change
 comes with a migration and a test). Readers call these right after ``json.loads``; files on disk
 are never rewritten, so a snapshot keeps the bytes it was created with.
 """

@@ -1,4 +1,4 @@
-"""Migrations of JSON artefacts (CLAUDE.md, "Regole")."""
+"""Migrations of JSON artefacts (CONTRIBUTING.md, "Rules")."""
 
 from __future__ import annotations
 

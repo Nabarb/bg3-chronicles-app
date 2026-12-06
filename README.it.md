@@ -103,7 +103,7 @@ cd frontend; uv run npm ci; uv run npm run build; cd ..
 uv run bg3c gui
 ```
 
-In Git Bash: `source scripts/dev.sh`. `CLAUDE.md` elenca tutti i comandi (lint, tipi, client API
+In Git Bash: `source scripts/dev.sh`. `CONTRIBUTING.md` elenca tutti i comandi (lint, tipi, client API
 tipizzato, test golden, pacchetto) e `docs/formats.md` descrive i file estratti.
 
 Licenza: MIT.
