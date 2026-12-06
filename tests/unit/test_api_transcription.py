@@ -255,6 +255,22 @@ def test_merged_transcript(app: tuple[TestClient, AppContext], tmp_path: Path) -
     assert c.get("/api/sessions/nope/transcript/merged", headers=AUTH).status_code == 404
 
 
+def test_timeline(app: tuple[TestClient, AppContext], tmp_path: Path) -> None:
+    c, _ = app
+    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    url = f"/api/sessions/{sid}/timeline"
+    r = c.get(url, headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "recording_missing"
+    zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
+    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    data = c.get(url, headers=AUTH).json()
+    assert data["transcript"] is False and data["events"] == []
+    wait(c, c.post(f"/api/sessions/{sid}/transcript", headers=AUTH).json()["id"])
+    data = c.get(url, headers=AUTH).json()
+    assert data["events"][0]["source"] == {"transcript": "L0001"}
+    assert (tmp_path / "campaign" / "sessions" / sid / "timeline.json").is_file()
+
+
 def test_campaign_glossary(app: tuple[TestClient, AppContext]) -> None:
     c, _ = app
     v = c.get("/api/campaign/config", headers=AUTH).json()

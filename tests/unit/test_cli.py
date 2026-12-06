@@ -456,3 +456,7 @@ def test_session_transcript_text(
     )
     assert run("session", "assign", sid, "1=Fede")[0] == 0
     assert run("session", "transcript", sid)[1].splitlines()[0] == "[0:00:00] Fede: 1-nabarb 0"
+    code, out, _ = run("session", "timeline", sid)
+    assert code == 0 and out.splitlines()[0] == "[0:00:00]   Fede: 1-nabarb 0"
+    code, out, _ = run("session", "timeline", sid, "--json")
+    assert code == 0 and json.loads(out)["events"][0]["source"] == {"transcript": "L0001"}

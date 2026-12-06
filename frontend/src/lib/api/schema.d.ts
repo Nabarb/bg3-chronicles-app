@@ -384,6 +384,27 @@ export interface paths {
         patch: operations["assign_tracks_api_sessions__session_id__recording_patch"];
         trace?: never;
     };
+    "/api/sessions/{session_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Timeline
+         * @description Transcript, saves and game dialogs in the time of the recording (M2-07); rebuilt and
+         *     written to ``timeline.json`` at each call.
+         */
+        get: operations["timeline_api_sessions__session_id__timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/transcript": {
         parameters: {
             query?: never;
@@ -1628,6 +1649,92 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /**
+         * Timeline
+         * @description The session's transcript, saves and game dialogs in the time of the recording (M2-07).
+         */
+        Timeline: {
+            /**
+             * Anchor
+             * @description The save the dialog times are counted back from
+             */
+            anchor: {
+                [key: string]: unknown;
+            } | null;
+            /** Created At */
+            created_at: string;
+            /** Events */
+            events: components["schemas"]["TimelineEvent"][];
+            /** Recording */
+            recording: {
+                [key: string]: unknown;
+            };
+            /** Schema Version */
+            schema_version: number;
+            /** Session Id */
+            session_id: string;
+            /**
+             * Transcript
+             * @description Whether the merged transcript is in it
+             */
+            transcript: boolean;
+        };
+        /** TimelineEvent */
+        TimelineEvent: {
+            /**
+             * At
+             * @description The same moment in UTC
+             */
+            at: string;
+            /** Before Save S */
+            before_save_s?: number | null;
+            /** Day */
+            day?: number | null;
+            /** End S */
+            end_s?: number | null;
+            /**
+             * Estimated
+             * @description Dialogs: estimated from the game time of the save
+             */
+            estimated: boolean;
+            /** Game Time S */
+            game_time_s?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "line" | "save" | "dialog";
+            /** Label */
+            label?: string | null;
+            /**
+             * Offset S
+             * @description Seconds from the start of the recording
+             */
+            offset_s: number;
+            /** Place */
+            place?: string | null;
+            /** Player */
+            player?: string | null;
+            /** Role */
+            role?: ("before" | "after") | null;
+            /** Rolls */
+            rolls?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Source
+             * @description transcript line id, snapshot id, or snapshot, dialog file and game time
+             */
+            source: {
+                [key: string]: unknown;
+            };
+            /** Speaker */
+            speaker?: string | null;
+            /** Text */
+            text?: string | null;
+            /** Username */
+            username?: string | null;
+        };
         /** TrackTranscript */
         TrackTranscript: {
             /** Created At */
@@ -2777,6 +2884,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Recording"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    timeline_api_sessions__session_id__timeline_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
                 };
             };
             /** @description Unauthorized */
