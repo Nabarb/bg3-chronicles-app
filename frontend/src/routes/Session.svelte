@@ -1,10 +1,11 @@
 <script lang="ts">
   // One play session (M2-01): number, title, day, the snapshots before and after (with a link to
-  // their comparison), the stages of the journal and delete. Recording, transcript and drafts
-  // arrive with the next tasks of M2; for now they are shown as still to do.
+  // their comparison), the Craig recording with its tracks (M2-02), the stages of the journal and
+  // delete. Transcript and drafts arrive with the next tasks of M2.
   import { api, call, type Schemas } from '../lib/api/client'
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import RecordingCard from '../lib/components/RecordingCard.svelte'
   import { pairParam } from '../lib/compare'
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
@@ -60,6 +61,17 @@
   $effect(() => {
     if (router.param) void load(router.param)
   })
+
+  /** After the recording changed: new stages, the edits in the form kept. */
+  async function refresh(): Promise<void> {
+    if (!session) return
+    try {
+      const s = await call(api.GET('/api/sessions/{session_id}', { params: { path: { session_id: session.session_id } } }))
+      session = { ...session, recording: s.recording, stages: s.stages }
+    } catch (err) {
+      report(err)
+    }
+  }
 
   async function save(e: SubmitEvent): Promise<void> {
     e.preventDefault()
@@ -147,6 +159,8 @@
       {/if}
     </div>
   </form>
+
+  {#key session.session_id}<RecordingCard {session} onchange={refresh} />{/key}
 
   <section class="card">
     <h2>{t('session_stages')}</h2>

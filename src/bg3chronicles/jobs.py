@@ -60,6 +60,10 @@ class Job[T]:
         self.progress: Progress | None = None
         self.result: T | None = None
         self.error: str | None = None
+        # an error with ``code`` and ``params`` (SessionError, CraigZipError...) keeps them, so
+        # the GUI can show its translated message
+        self.error_code: str | None = None
+        self.error_params: dict[str, Any] = {}
         self.started: float | None = None
         self.finished: float | None = None
         self.token = CancelToken()
@@ -98,6 +102,10 @@ class Job[T]:
             self.state = "cancelled"
         except Exception as ex:
             self.state, self.error = "failed", repr(ex)
+            code, params = getattr(ex, "code", None), getattr(ex, "params", None)
+            if isinstance(code, str):
+                self.error_code = code
+                self.error_params = dict(params) if isinstance(params, dict) else {}
         self.finished = time.time()
         self._done.set()
         self._notify()
@@ -128,4 +136,6 @@ class Job[T]:
             "state": self.state,
             "progress": {"phase": p.phase, "done": p.done, "total": p.total} if p else None,
             "error": self.error,
+            "error_code": self.error_code,
+            "error_params": self.error_params,
         }

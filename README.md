@@ -70,6 +70,7 @@ bg3c campaign "C:\Users\me\Documents\BG3 campaign"
 bg3c saves --honour
 bg3c snapshot import HonourMode --label "Session 05"
 bg3c session new               # a play session with the last two snapshots
+bg3c session recording 2026-12-03_s04 craig.zip   # its Craig recording
 bg3c diff                      # the last two snapshots
 bg3c export --print            # the note of the latest snapshot
 ```

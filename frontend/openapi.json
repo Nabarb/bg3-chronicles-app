@@ -736,6 +736,23 @@
             ],
             "title": "Error"
           },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Catalog code of a known error",
+            "title": "Error Code"
+          },
+          "error_params": {
+            "additionalProperties": true,
+            "title": "Error Params",
+            "type": "object"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -844,6 +861,228 @@
           }
         },
         "title": "PageReport",
+        "type": "object"
+      },
+      "Recording": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "guild": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guild"
+          },
+          "imported_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported At"
+          },
+          "recording_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Id"
+          },
+          "requester": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RecordingSource"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Start of every track, ISO 8601 UTC",
+            "title": "Start Time"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/RecordingTrack"
+            },
+            "title": "Tracks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "source",
+          "imported_at",
+          "recording_id",
+          "guild",
+          "channel",
+          "requester",
+          "start_time",
+          "tracks"
+        ],
+        "title": "Recording",
+        "type": "object"
+      },
+      "RecordingAssign": {
+        "description": "Players by track number (null clears); with ``remember``, each assigned player's Discord\nname is saved in ``campaign.toml`` so the next recording matches by itself.",
+        "properties": {
+          "remember": {
+            "default": false,
+            "title": "Remember",
+            "type": "boolean"
+          },
+          "tracks": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Tracks",
+            "type": "object"
+          }
+        },
+        "required": [
+          "tracks"
+        ],
+        "title": "RecordingAssign",
+        "type": "object"
+      },
+      "RecordingSource": {
+        "properties": {
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "sha256",
+          "size"
+        ],
+        "title": "RecordingSource",
+        "type": "object"
+      },
+      "RecordingTrack": {
+        "properties": {
+          "discord_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discord Id"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "file": {
+            "description": "Path under the recording folder, '/' separated",
+            "title": "File",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nickname of the player speaking on this track",
+            "title": "Player"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "username": {
+            "description": "Discord name as Craig wrote it",
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "file",
+          "username",
+          "discord_id",
+          "format",
+          "size",
+          "duration_s",
+          "player"
+        ],
+        "title": "RecordingTrack",
         "type": "object"
       },
       "SaveItem": {
@@ -2970,6 +3209,207 @@
           }
         ],
         "summary": "Update",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/recording": {
+      "get": {
+        "description": "``recording.json`` of the session; 404 ``recording_missing`` when it has none.",
+        "operationId": "recording_api_sessions__session_id__recording_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recording"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Recording",
+        "tags": [
+          "sessions"
+        ]
+      },
+      "patch": {
+        "description": "Set who speaks on each track; with ``remember`` also save the Discord names in\n``campaign.toml``.",
+        "operationId": "assign_tracks_api_sessions__session_id__recording_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordingAssign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recording"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Assign Tracks",
+        "tags": [
+          "sessions"
+        ]
+      },
+      "post": {
+        "description": "Import a Craig zip (the request body) as the session's recording. The zip is checked at\nonce (422 ``not_a_zip``, ``not_a_craig_zip``, ``craig_zip_without_tracks``; 409\n``recording_exists`` unless ``replace``); copying runs in the job, whose result is\n``recording.json``. Tracks are matched to players by their Discord name.",
+        "operationId": "import_recording_api_sessions__session_id__recording_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "replace",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Replace",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Recording",
         "tags": [
           "sessions"
         ]

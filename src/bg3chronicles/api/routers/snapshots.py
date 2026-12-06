@@ -168,8 +168,10 @@ def import_save(req: ImportRequest, ctx: Ctx) -> dict[str, Any]:
     return ctx.jobs.view(job)
 
 
-async def _receive(request: Request) -> Path:
-    """Stream the body into a private temporary file (removed on any error)."""
+async def receive_zip(request: Request, limit: int | None = None) -> Path:
+    """Stream the body into a private temporary file (removed on any error); 413
+    ``zip_too_large`` past ``limit`` bytes (default ``MAX_UPLOAD_BYTES``)."""
+    limit = MAX_UPLOAD_BYTES if limit is None else limit
     fd, name = tempfile.mkstemp(prefix="bg3c-upload-", suffix=".zip")
     path = Path(name)
     size = 0
@@ -177,8 +179,8 @@ async def _receive(request: Request) -> Path:
         with os.fdopen(fd, "wb") as f:
             async for chunk in request.stream():
                 size += len(chunk)
-                if size > MAX_UPLOAD_BYTES:
-                    raise ApiError(413, "zip_too_large")
+                if size > limit:
+                    raise ApiError(413, "zip_too_large", max_gb=limit >> 30)
                 f.write(chunk)
     except BaseException:
         path.unlink(missing_ok=True)
@@ -194,7 +196,7 @@ async def import_zip(
     with ``not_a_zip``, ``zip_without_save``, ``zip_many_saves``...); unpacking and import run
     in the job, whose result is the same as ``/import``'s."""
     store = campaign_or_409(ctx)
-    path = await _receive(request)
+    path = await receive_zip(request)
     try:
         found = inspect_zip(path)
     except ZipSaveError as err:

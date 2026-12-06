@@ -18,8 +18,10 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, TextIO
 
+from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles import config as config_mod
 from bg3chronicles import gamepaths
+from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.campaign import CampaignConfigError
 from bg3chronicles.campaign import load as load_campaign
 from bg3chronicles.diff import semantic_diff
@@ -31,6 +33,7 @@ from bg3chronicles.lookup import build_cache, cache_status, default_root, langua
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.save import list_saves
 from bg3chronicles.sessions import SessionError, SessionStore
+from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.snapshots import SnapshotError, SnapshotStore
 from bg3chronicles.snapshots.store import iso_utc
 
@@ -129,7 +132,7 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     campaign_option(delete)
 
     sess = command(sub, "session", "cli_session")
-    sactions = sess.add_subparsers(dest="action", metavar="{list,new,show,delete}")
+    sactions = sess.add_subparsers(dest="action", metavar="{list,new,show,delete,recording,assign}")
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
     new = command(sactions, "new", "cli_session_new")
@@ -148,6 +151,17 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sdel.add_argument("id", metavar=t("cli_session_id", loc))
     sdel.add_argument("--yes", action="store_true", help=t("cli_session_delete_yes", loc))
     campaign_option(sdel)
+    srec = command(sactions, "recording", "cli_session_recording")
+    srec.add_argument("id", metavar=t("cli_session_id", loc))
+    srec.add_argument("zip", metavar=t("cli_zip", loc), help=t("cli_session_zip", loc))
+    srec.add_argument("--replace", action="store_true", help=t("cli_session_replace", loc))
+    campaign_option(srec)
+    sas = command(sactions, "assign", "cli_session_assign")
+    sas.add_argument("id", metavar=t("cli_session_id", loc))
+    sas.add_argument("pairs", nargs="*", metavar=t("cli_track_pair", loc),
+                     help=t("cli_session_pairs", loc))  # fmt: skip
+    sas.add_argument("--remember", action="store_true", help=t("cli_session_remember", loc))
+    campaign_option(sas)
 
     diff = command(sub, "diff", "cli_diff")
     diff.add_argument("ids", nargs="*", metavar=t("cli_snapshot_id", loc),
@@ -426,6 +440,31 @@ def _snapshot_opt(value: str | None) -> Any:
 _PROPOSED: Any = object()
 
 
+def _players(store: SessionStore) -> list[campaign_cfg.Player]:
+    cfg = campaign_cfg.load(store.root)
+    return cfg.players if cfg else []
+
+
+def _pairs(pairs: list[str]) -> dict[int, str | None]:
+    """``2=Cala`` assigns track 2, ``2=`` clears it."""
+    out: dict[int, str | None] = {}
+    for pair in pairs:
+        number, sep, player = pair.partition("=")
+        if not sep or not number.strip().isdigit():
+            raise CliError("bad_track_pair", pair=pair)
+        out[int(number)] = player.strip() or None
+    return out
+
+
+def _tracks(env: Env, session_id: str, rec: dict[str, Any]) -> None:
+    durations = [t["duration_s"] for t in rec["tracks"] if t["duration_s"] is not None]
+    minutes = round(max(durations) / 60) if durations else 0
+    env.say("cli_recording_summary", id=session_id, tracks=len(rec["tracks"]), minutes=minutes)
+    for tr in rec["tracks"]:
+        env.say("cli_recording_track", number=tr["number"], username=tr["username"],
+                player=tr["player"] or t("cli_recording_nobody", env.locale))  # fmt: skip
+
+
 def cmd_session(env: Env, args: argparse.Namespace) -> None:
     store = SessionStore.open(env.store(args.campaign))
     if args.action == "list":
@@ -462,6 +501,21 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
         for key, done in s["stages"].items():
             status = t("cli_stage_done" if done else "cli_stage_todo", env.locale)
             env.say("cli_session_stage", stage=t(f"cli_stage_{key}", env.locale), status=status)
+    elif args.action == "recording":
+        env.say("cli_recording_consent")
+        players = _players(store)
+        rec = rec_mod.import_recording(store, args.id, args.zip, players=players,
+                                       replace=args.replace, progress=env.progress())  # fmt: skip
+        _tracks(env, args.id, rec)
+    elif args.action == "assign":
+        players = _players(store)
+        rec = rec_mod.assign(store, args.id, _pairs(args.pairs), players)
+        if args.remember:
+            cfg = campaign_cfg.load(store.root) or campaign_cfg.CampaignConfig()
+            cfg.players = rec_mod.remember_discord(cfg.players, rec)
+            campaign_cfg.save(cfg, store.root)
+            env.say("cli_recording_remembered")
+        _tracks(env, args.id, rec)
     else:
         if not args.yes:
             raise CliError("session_delete_needs_yes", id=args.id)
@@ -550,7 +604,7 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None,
     except CliError as e:
         print(t(f"cli_error_{e.code}", env.locale, **e.params), file=err)
         return 1
-    except (SnapshotError, ExportError, SessionError) as e:
+    except (SnapshotError, ExportError, SessionError, CraigZipError, CampaignConfigError) as e:
         print(t(f"cli_error_{e.code}", env.locale, **{"error": "", **e.params}), file=err)
         return 1
     except OSError as e:
