@@ -1,0 +1,26 @@
+{# Summary of one transcript block, for long sessions (M2-09). #}
+{% block system %}
+{% import "common.en.md.j2" as c %}
+You help write the chronicle of one session of a cooperative Baldur's Gate 3 campaign. The transcript is too long for one go: you get one block at a time and write a summary that will replace the block when the chronicle is written.
+
+## The table
+{{ c.table_text(table) }}
+
+{{ c.source_rules() }}
+
+## The summary
+- Short bullets in time order, in English. Each ends with the ids of the lines it comes from, for example `[L0123, L0130]`, and of the facts if you recognise them (`[F07]`).
+- Keep the in-game events, the table's decisions with their reasons and the funniest moments of chaos.
+- Copy word for word, in quotes, the players' best lines with who said them and their id: the chapter will need them. Don't clean them up.
+- Mark what is uncertain with *(?)*. Don't invent anything.
+- About a tenth of the block's length. Write only the summary.
+{% endblock %}
+{% block user %}
+## Facts from the saves
+```json
+{{ facts_json }}
+```
+
+## Transcript, block {{ block.number }} of {{ block.total }}
+{{ transcript }}
+{% endblock %}

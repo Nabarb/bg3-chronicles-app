@@ -122,3 +122,12 @@ def test_candidates_merge_config_and_roster() -> None:
 
 def test_candidates_without_config_or_roster() -> None:
     assert candidates(None, None) == []
+
+
+def test_journal_language(tmp_path: Path) -> None:
+    save(CampaignConfig(name="x", journal_language="en"), tmp_path)
+    assert 'journal_language = "en"' in (tmp_path / "campaign.toml").read_text("utf-8")
+    assert load(tmp_path).journal_language == "en"  # type: ignore[union-attr]
+    save(CampaignConfig(name="x", journal_language="fr"), tmp_path)  # unknown: dropped
+    got = load(tmp_path)
+    assert got is not None and got.journal_language is None

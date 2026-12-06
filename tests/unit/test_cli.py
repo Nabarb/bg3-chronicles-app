@@ -507,3 +507,43 @@ def test_llm(saves: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert run("llm", "use", "export")[0] == 0
     code, out, _ = run("llm", "status")
     assert code == 0 and out
+
+
+def test_session_journal(saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bg3chronicles.write import llm, package
+    from tests.unit.test_journal import FakeBackend, campaign, session
+
+    store, sid = session(tmp_path / "j")
+    campaign(store.root)
+    root = str(store.root)
+    run("setup", "--ui-language", "en")
+    code, out, _ = run("session", "drafts", sid, "--campaign", root)
+    assert code == 0 and out.strip() == "No drafts yet."
+    code, out, err = run("session", "write", sid, "--campaign", root)
+    assert code == 1 and "claude-opus-5-5" in out and "--yes" in err
+    code, _, err = run("session", "write", sid, "--yes", "--campaign", root)
+    assert code == 1 and err  # no API key
+    monkeypatch.setattr(llm, "from_config", lambda cfg: FakeBackend())
+    code, out, _ = run("session", "write", sid, "--yes", "--campaign", root)
+    assert code == 0 and "--- cronaca ---" in out and "# Reply 1" in out
+    assert "cronaca.v001.md" in out and "racconto.v001.md" in out
+    code, out, _ = run("session", "write", sid, "--only", "racconto", "--yes", "--campaign", root)
+    assert code == 0 and "racconto.v002.md" in out
+    code, out, _ = run("session", "drafts", sid, "--campaign", root)
+    assert len(out.splitlines()) == 3 and "claude-opus-5-5" in out
+
+    run("llm", "use", "export")
+    code, out, _ = run("session", "write", sid, "--campaign", root)
+    assert code == 0 and "package.cronaca.v003" in out  # the run number goes on
+    code, _, err = run("session", "import", sid, "cronaca", "--campaign", root)
+    assert code == 1 and "risposta.md" in err
+    folder = store.path(sid) / "drafts" / "package.cronaca.v003"
+    (folder / package.REPLY).write_text("# Imported", encoding="utf-8")
+    code, out, _ = run("session", "import", sid, "cronaca", "--campaign", root)
+    assert code == 0 and "cronaca.v002.md" in out
+    code, out, _ = run("session", "package", sid, "racconto", "--campaign", root)
+    assert code == 0 and "package.racconto.v004" in out
+    code, _, err = run("session", "import", sid, "racconto", "--campaign", root)
+    assert code == 1
+    (store.root / "campaign.toml").write_text("schema_version = 99\n", encoding="utf-8")
+    assert run("session", "write", sid, "--campaign", root)[0] == 1

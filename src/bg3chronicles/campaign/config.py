@@ -7,7 +7,8 @@ roster of the latest snapshot (``characters.json``, see ``save.ecs.World.roster`
 
 ``glossary`` and ``glossary_exclude`` (M2-05) are the names the user adds to, or removes from,
 the transcription glossary built by :mod:`.glossary`; both are optional, so files without them
-keep schema version 1.
+keep schema version 1. So does ``journal_language`` (M2-09), the language of the session
+journal (``it`` or ``en``; absent: the interface's).
 
 Like the global configuration the file is written by hand (the standard library only reads
 TOML) and replaced atomically.
@@ -28,6 +29,7 @@ FILENAME = "campaign.toml"
 KINDS = ("player", "companion", "hireling")
 MAX_TERM = 80  # characters of a glossary term
 MAX_TERMS = 200
+JOURNAL_LANGUAGES = ("it", "en")
 
 
 class CampaignConfigError(ValueError):
@@ -62,6 +64,7 @@ class CampaignConfig:
     export_dir: str | None = None
     glossary: list[str] = field(default_factory=list)
     glossary_exclude: list[str] = field(default_factory=list)
+    journal_language: str | None = None
 
 
 def _terms(values: Any) -> list[str]:
@@ -119,7 +122,9 @@ def validate(cfg: CampaignConfig) -> CampaignConfig:
     if export_dir and not absolute:
         raise CampaignConfigError("path_not_absolute", path=export_dir)
     return CampaignConfig(_str(cfg.name), players, characters, export_dir,
-                          _terms(cfg.glossary), _terms(cfg.glossary_exclude))  # fmt: skip
+                          _terms(cfg.glossary), _terms(cfg.glossary_exclude),
+                          cfg.journal_language if cfg.journal_language in JOURNAL_LANGUAGES
+                          else None)  # fmt: skip
 
 
 def load(root: str | os.PathLike[str]) -> CampaignConfig | None:
@@ -157,6 +162,7 @@ def load(root: str | os.PathLike[str]) -> CampaignConfig | None:
             export_dir=_str(data.get("export_dir")) or None,
             glossary=_strings(data.get("glossary")),
             glossary_exclude=_strings(data.get("glossary_exclude")),
+            journal_language=_str(data.get("journal_language")) or None,
         )
     )
 
@@ -173,6 +179,8 @@ def dumps(cfg: CampaignConfig) -> str:
         lines.append(f"glossary = {toml_value(cfg.glossary)}")
     if cfg.glossary_exclude:
         lines.append(f"glossary_exclude = {toml_value(cfg.glossary_exclude)}")
+    if cfg.journal_language:
+        lines.append(f"journal_language = {toml_value(cfg.journal_language)}")
     for p in cfg.players:
         lines += ["", "[[players]]", f"nickname = {toml_value(p.nickname)}"]
         lines.append(f"discord = {toml_value(p.discord)}")

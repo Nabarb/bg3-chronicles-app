@@ -1,0 +1,24 @@
+{# Parti comuni dei template italiani (M2-09). #}
+{% macro tavolo(table) -%}
+{% if table %}
+{% for p in table %}
+{% if p.player %}
+- **{{ p.player }}**{% if p.characters %} gioca {{ p.characters | join(", ") }}{% endif %}{% if p.guides %}{% if p.characters %}; guida anche {% else %} guida {% endif %}{{ p.guides | join(", ") }}{% endif %}{{ "" }}
+{% else %}
+- Senza giocatore assegnato: {{ p.guides | join(", ") }}
+{% endif %}
+{% endfor %}
+{% else %}
+- La campagna non ha ancora giocatori configurati: ricava i nomi dalla trascrizione.
+{% endif %}
+{%- endmacro %}
+
+{% macro regole_fonti() -%}
+## Come leggere il materiale
+- **Fatti** (blocco JSON): vengono dai salvataggi prima e dopo la sessione e sono certi. Ognuno ha un id (`F01`, `F02`...). I dialoghi del gioco dicono quale personaggio ha parlato e chi ha superato o fallito i tiri.
+- **Trascrizione**: la chiamata vocale trascritta automaticamente, una riga per frase con il suo id (`L0001`), l'orario dall'inizio della registrazione e chi parla. Ha errori di trascrizione: nomi storpiati, parole inventate. Le battute in inglese del gioco lette ad alta voce sopravvivono spesso meglio del parlato italiano. Le righe `~ dialog` segnano i dialoghi del gioco nel loro momento stimato.
+- Ricostruisci la sessione in ordine. Collega le frasi confuse a luoghi, personaggi, missioni e dialoghi noti di Baldur's Gate 3 e usa i nomi canonici.
+- Separa tre piani: **eventi del gioco**, **decisioni dei giocatori** (cosa ha scelto il tavolo e perché) e **caos del tavolo** (battute, bug, tiri falliti, discussioni sulle regole, chiacchiere).
+- Attribuisci una frase o un'azione a un giocatore solo quando la trascrizione lo sostiene: le etichette di chi parla sono affidabili, ma chi descrive un'azione non è sempre chi la compie. Altrimenti scrivi "la compagnia" o "qualcuno". I fatti dicono quale personaggio ha agito, non chi era alla tastiera.
+- Preferisci i fatti alle supposizioni. Non inventare classi, morti o scelte che nessuno ha detto.
+{%- endmacro %}

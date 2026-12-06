@@ -46,6 +46,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaign/journal-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Language
+         * @description The language of the campaign's journal (null: the interface's).
+         */
+        put: operations["set_language_api_campaign_journal_language_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/campaign/open": {
         parameters: {
             query?: never;
@@ -426,6 +446,132 @@ export interface paths {
         head?: never;
         /** Update */
         patch: operations["update_api_sessions__session_id__patch"];
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/drafts/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Draft */
+        get: operations["draft_api_sessions__session_id__drafts__file__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description The drafts and what writing both notes now would send and cost (an estimate: the
+         *     tokens are counted from the characters).
+         */
+        get: operations["status_api_sessions__session_id__journal_get"];
+        put?: never;
+        /**
+         * Write
+         * @description Write the chronicle and/or the chapter as a job. A run that can cost money needs
+         *     ``confirmed_cost`` at least as high as the current estimate (409 ``journal_not_confirmed``
+         *     with the estimate otherwise). The prompt package backend has its own endpoints.
+         */
+        post: operations["write_api_sessions__session_id__journal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/journal/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Reply
+         * @description Save the reply pasted into the latest package of ``kind`` as a new draft.
+         */
+        post: operations["import_reply_api_sessions__session_id__journal_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/journal/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Package
+         * @description Write the prompt package of one note into ``drafts/``, to paste into any chat; the
+         *     chapter needs a chronicle first.
+         */
+        post: operations["write_package_api_sessions__session_id__journal_package_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/journal/package/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Package
+         * @description Show the latest package of ``kind`` in Explorer.
+         */
+        post: operations["open_package_api_sessions__session_id__journal_package_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/journal/partial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Partial
+         * @description What the job writing this session's journal has received so far; null when none
+         *     runs.
+         */
+        get: operations["partial_api_sessions__session_id__journal_partial_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/sessions/{session_id}/recording": {
@@ -1011,6 +1157,11 @@ export interface components {
              */
             glossary_exclude: string[];
             /**
+             * Journal Language
+             * @description Language of the session journal; null: the interface's
+             */
+            journal_language?: ("en" | "it") | null;
+            /**
              * Name
              * @default
              */
@@ -1056,6 +1207,59 @@ export interface components {
              * @default 20
              */
             steps: number;
+        };
+        /** Draft */
+        Draft: {
+            /** Chars */
+            chars: number;
+            /**
+             * Cost Usd
+             * @description Estimated from the tokens used, in US dollars
+             */
+            cost_usd: number | null;
+            /** Created At */
+            created_at: string;
+            /** File */
+            file: string;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "cronaca" | "racconto";
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "it" | "en";
+            /** Material */
+            material: string;
+            /** Model */
+            model: string | null;
+            /** Output Tokens */
+            output_tokens: number | null;
+            /** Provider */
+            provider: string;
+            /** Run */
+            run: number;
+            /** Seconds */
+            seconds?: number | null;
+            /** Summaries */
+            summaries?: string | null;
+            /** Template Version */
+            template_version: number;
+            /** Truncated */
+            truncated: boolean;
+            /** Version */
+            version: number;
+        };
+        /** DraftText */
+        DraftText: {
+            /** File */
+            file: string;
+            /** Text */
+            text: string;
         };
         /** DroppedSegment */
         DroppedSegment: {
@@ -1307,6 +1511,148 @@ export interface components {
              * @enum {string}
              */
             state: "pending" | "running" | "done" | "failed" | "cancelled";
+        };
+        /** JournalKind */
+        JournalKind: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "cronaca" | "racconto";
+        };
+        /** JournalLanguageUpdate */
+        JournalLanguageUpdate: {
+            /**
+             * Language
+             * @description null: follow the interface
+             */
+            language: ("en" | "it") | null;
+        };
+        /** JournalPackage */
+        JournalPackage: {
+            /** Files */
+            files: string[];
+            /** Folder */
+            folder: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "cronaca" | "racconto";
+        };
+        /** JournalPartial */
+        JournalPartial: {
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "blocco" | "cronaca" | "racconto";
+            /** Text */
+            text: string;
+        };
+        /** JournalPlan */
+        JournalPlan: {
+            /**
+             * Blocks
+             * @description Transcript blocks summarised first; 0 when it fits
+             */
+            blocks: number;
+            /**
+             * Cost Usd
+             * @description The most the run can cost; null without a price
+             */
+            cost_usd: number | null;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Kinds */
+            kinds: ("cronaca" | "racconto")[];
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "it" | "en";
+            /** Model */
+            model: string | null;
+            /** Needs Confirmation */
+            needs_confirmation: boolean;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Prices Checked */
+            prices_checked: string;
+            /** Provider */
+            provider: string;
+            /** Steps */
+            steps: components["schemas"]["JournalStep"][];
+        };
+        /** JournalRequest */
+        JournalRequest: {
+            /**
+             * Confirmed Cost
+             * @description The estimate the user accepted, needed for a paid run
+             */
+            confirmed_cost?: number | null;
+            /**
+             * Kinds
+             * @default [
+             *       "cronaca",
+             *       "racconto"
+             *     ]
+             */
+            kinds: ("cronaca" | "racconto")[];
+        };
+        /** JournalStatus */
+        JournalStatus: {
+            /** Drafts */
+            drafts: components["schemas"]["Draft"][];
+            /** Facts */
+            facts: number;
+            /** Has Transcript */
+            has_transcript: boolean;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "it" | "en";
+            /**
+             * Language Set
+             * @description The campaign chose it (else the interface's)
+             */
+            language_set: boolean;
+            /**
+             * Packages
+             * @description Latest prompt package folder per kind
+             */
+            packages: {
+                [key: string]: string | null;
+            };
+            /** @description Writing both notes now; null on error */
+            plan: components["schemas"]["JournalPlan"] | null;
+            /** Plan Error */
+            plan_error?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Previous
+             * @description The chronicle of the session before is included
+             */
+            previous: boolean;
+        };
+        /** JournalStep */
+        JournalStep: {
+            /** Input Tokens */
+            input_tokens: number;
+            /**
+             * Output Tokens
+             * @description At most: the reply's token limit
+             */
+            output_tokens: number;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "blocco" | "cronaca" | "racconto";
         };
         /** LlmCheck */
         LlmCheck: {
@@ -2157,6 +2503,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignConfigView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_language_api_campaign_journal_language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalLanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalLanguageUpdate"];
                 };
             };
             /** @description Unauthorized */
@@ -3126,6 +3514,303 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    draft_api_sessions__session_id__drafts__file__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftText"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    status_api_sessions__session_id__journal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    write_api_sessions__session_id__journal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    import_reply_api_sessions__session_id__journal_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalKind"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    write_package_api_sessions__session_id__journal_package_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalKind"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalPackage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    open_package_api_sessions__session_id__journal_package_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalKind"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    partial_api_sessions__session_id__journal_partial_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalPartial"] | null;
                 };
             };
             /** @description Unauthorized */

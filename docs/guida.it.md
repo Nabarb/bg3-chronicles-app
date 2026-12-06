@@ -110,6 +110,18 @@ scrive istruzioni e materiale in una cartella, tu li incolli nella chat che pref
 indietro la risposta. **Prova la connessione** controlla la chiave o l'indirizzo senza spendere
 nulla.
 
+**Come viene scritto il diario?**
+Nella pagina della sessione, **Diario** mostra che cosa riceverà il modello (i fatti della
+sessione presi dai salvataggi, la trascrizione, la cronaca della sessione prima), con chi verrà
+scritto e quanto può costare al massimo; un modello a pagamento chiede conferma prima di inviare.
+Scrive prima la **cronaca**, un resoconto dei fatti in cui ogni punto cita la riga della
+trascrizione o il fatto del salvataggio da cui viene, poi il **capitolo**, un racconto comico in
+prosa scritto a partire dalla cronaca. Ogni scrittura tiene una nuova versione: niente viene
+sovrascritto. La lingua del diario è un'impostazione della campagna, separata da quella
+dell'interfaccia. Una sessione lunga con un modello locale viene prima riassunta a blocchi. Con il
+pacchetto prompt, **Prepara il pacchetto** apre una cartella: incolla i suoi file in qualsiasi
+chat, incolla la risposta in `risposta.md` e scegli **Importa la risposta**.
+
 **Come trascrivo una sessione?**
 Registra la chiamata con il bot Craig su Discord, scarica il suo zip (qualsiasi formato) e
 trascinalo sulla finestra, o importalo dalla pagina della sessione. Indica quale giocatore parla

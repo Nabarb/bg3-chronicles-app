@@ -42,6 +42,14 @@ All notable changes to BG3 Chronicles. The format follows
   prices per million tokens are shown with the date they were checked, and **Test the connection**
   checks the key or the address for free. The app goes online for this only when you ask for a
   journal. Also `bg3c llm status|use|key|check`.
+- **Session journal:** the session page writes the journal with the chosen language model: a
+  **chronicle** whose every point cites the transcript line or save fact it comes from, then a
+  comic prose **chapter** from it. Before sending you see the material, the model and the most it
+  may cost, and a paid model asks for confirmation; the text appears while it is written. Every
+  run is a new version in the session's `drafts` folder. The journal language (Italian or
+  English) is a campaign setting, separate from the interface. Long sessions are summarised in
+  blocks when they don't fit the model. With the prompt package, prepare the folder and import
+  the reply. Also `bg3c session write|drafts|package|import`.
 - Errors of a background job (such as a recording that is already in another session) are now
   shown with their own message.
 

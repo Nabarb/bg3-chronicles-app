@@ -1,0 +1,496 @@
+"""Writing a session's journal (M2-09): the chronicle, then the chapter from the chronicle.
+
+The instructions are Jinja templates in ``templates/`` (``<kind>.<language>.md.j2``, each with
+a ``system`` and a ``user`` block), versioned as a set by :data:`TEMPLATE_VERSION`; every draft
+records the version it was written with. The journal's language is the campaign's
+(``journal_language``), not the interface's.
+
+A **plan** says what a run will send: one request per step, its tokens, and the most it can
+cost with the backend chosen in the settings. When the material does not fit the backend's
+budget (:data:`BUDGET`, small for a local Ollama model) the transcript is first split into
+blocks, each summarised on its own; the chronicle and the chapter are then written from the
+summaries (risk R7). A paid run needs the user's confirmation of the estimate.
+
+The prompt package backend cannot chain steps: it writes one package per note
+(:func:`write_package`), and the reply pasted into it becomes a draft (:func:`import_reply`).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+import jinja2
+
+from bg3chronicles.campaign.config import CampaignConfig
+from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
+from bg3chronicles.sessions.store import SessionStore
+from bg3chronicles.write import drafts, package, pricing
+from bg3chronicles.write.drafts import Kind
+from bg3chronicles.write.llm import LLMBackend, Prompt, Reply
+from bg3chronicles.write.material import Material
+
+TEMPLATES = Path(__file__).resolve().parent / "templates"
+# bump when a template changes; the test of the hash below fails until it is bumped
+TEMPLATE_VERSION = 1
+Language = Literal["it", "en"]
+LANGUAGES: tuple[Language, ...] = ("it", "en")
+Step = Literal["blocco", "cronaca", "racconto"]
+
+# input tokens per request; above it the transcript is summarised block by block
+BUDGET: dict[pricing.Provider, int] = {
+    "anthropic": 150_000,
+    "openai": 150_000,
+    "ollama": 16_000,  # within llm.OLLAMA_CONTEXT, with room for the reply
+    "export": 150_000,
+}
+# reply token limits per step, and what a reply usually takes (for the chapter's estimate)
+MAX_REPLY: dict[Step, int] = {"blocco": 3_000, "cronaca": 8_000, "racconto": 10_000}
+TYPICAL_CHRONICLE = 3_000
+# words in the note names, which the two notes use to link each other
+NAME_WORDS = {"it": ("Sessione", "Capitolo"), "en": ("Session", "Chapter")}
+_UNSAFE = re.compile(r'[\\/:*?"<>|#^\[\]]+')
+
+
+class JournalError(Exception):
+    """Codes: ``journal_no_snapshot``, ``snapshot_not_extracted``, ``journal_no_chronicle``,
+    ``journal_not_confirmed``, ``journal_no_package``, ``journal_reply_empty``."""
+
+    def __init__(self, code: str, **params: Any) -> None:
+        super().__init__(code)
+        self.code = code
+        self.params = params
+
+
+def template_hash() -> str:
+    """SHA-256 of every template file, to notice a change without a version bump."""
+    h = hashlib.sha256()
+    for path in sorted(TEMPLATES.glob("*.md.j2")):
+        h.update(path.name.encode() + b"\0" + path.read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()
+
+
+def _env() -> jinja2.Environment:
+    return jinja2.Environment(
+        loader=jinja2.FileSystemLoader(TEMPLATES),
+        autoescape=False,  # Markdown, not HTML
+        trim_blocks=True,
+        lstrip_blocks=True,
+        keep_trailing_newline=False,
+        undefined=jinja2.StrictUndefined,
+    )
+
+
+def roman(n: int) -> str:
+    out = ""
+    for value, digits in (
+        (1000, "M"),
+        (900, "CM"),
+        (500, "D"),
+        (400, "CD"),
+        (100, "C"),
+        (90, "XC"),
+        (50, "L"),
+        (40, "XL"),
+        (10, "X"),
+        (9, "IX"),
+        (5, "V"),
+        (4, "IV"),
+        (1, "I"),
+    ):
+        while n >= value:
+            out, n = out + digits, n - value
+    return out
+
+
+def note_names(material: Material, language: Language) -> dict[str, str]:
+    """The file names (without ``.md``) of the two notes, so each can link the other."""
+    s = material.session
+    session_word, chapter_word = NAME_WORDS[language]
+    place = " ".join(_UNSAFE.sub(" ", material.state.get("place") or "").split())
+    tail = f" - {place}" if place else ""
+    return {
+        "cronaca": f"{s['played_on']} {session_word} {s['number']:02d}{tail}",
+        "racconto": f"{s['played_on']} {chapter_word} {roman(s['number'])}{tail}",
+    }
+
+
+def render(
+    step: Step,
+    language: Language,
+    material: Material,
+    *,
+    transcript: str | None = None,
+    summaries: list[str] | None = None,
+    chronicle: str | None = None,
+    block: tuple[int, int] | None = None,
+) -> Prompt:
+    """The prompt of one step."""
+    tpl = _env().get_template(f"{step}.{language}.md.j2")
+    context = tpl.new_context(
+        {
+            "session": material.session,
+            "table": material.table,
+            "facts_json": material.facts_json(),
+            "previous": material.previous,
+            "transcript": transcript,
+            "summaries": summaries,
+            "chronicle": chronicle,
+            "chapter": roman(material.session["number"]),
+            "names": note_names(material, language),
+            "block": {"number": block[0], "total": block[1]} if block else None,
+        }
+    )
+
+    def part(name: str) -> str:
+        text = "".join(tpl.blocks[name](context))
+        return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+    return Prompt(part("system"), part("user"), max_output=MAX_REPLY[step])
+
+
+# ----------------------------------------------------------------------------- plan
+
+
+@dataclass(frozen=True)
+class StepPlan:
+    step: Step
+    input_tokens: int
+    output_tokens: int  # at most
+
+
+@dataclass
+class Plan:
+    provider: pricing.Provider
+    model: str | None
+    language: Language
+    kinds: tuple[Kind, ...]
+    blocks: list[list[dict[str, Any]]]  # transcript events per block; empty if it fits
+    steps: list[StepPlan] = field(default_factory=list)
+
+    @property
+    def input_tokens(self) -> int:
+        return sum(s.input_tokens for s in self.steps)
+
+    @property
+    def output_tokens(self) -> int:
+        return sum(s.output_tokens for s in self.steps)
+
+    @property
+    def cost_usd(self) -> float | None:
+        """The most the run can cost; None when the model has no price."""
+        p = pricing.price(self.provider, self.model or "")
+        if p is None:
+            return None
+        return round(sum(pricing.cost(p, s.input_tokens, s.output_tokens) for s in self.steps), 4)
+
+    @property
+    def needs_confirmation(self) -> bool:
+        cost = self.cost_usd
+        return cost is None or cost > 0
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "provider": self.provider,
+            "model": self.model,
+            "language": self.language,
+            "kinds": list(self.kinds),
+            "blocks": len(self.blocks),
+            "steps": [
+                {"step": s.step, "input_tokens": s.input_tokens, "output_tokens": s.output_tokens}
+                for s in self.steps
+            ],
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "cost_usd": self.cost_usd,
+            "needs_confirmation": self.needs_confirmation,
+            "prices_checked": pricing.PRICES_CHECKED,
+        }
+
+
+def split(material: Material, budget: int) -> list[list[dict[str, Any]]]:
+    """Transcript events in blocks of at most ``budget`` tokens each, cut between events."""
+    blocks: list[list[dict[str, Any]]] = [[]]
+    size = 0
+    for e in material.events:
+        n = pricing.tokens(material.transcript_text([e])) + 1
+        if blocks[-1] and size + n > budget:
+            blocks.append([])
+            size = 0
+        blocks[-1].append(e)
+        size += n
+    return [b for b in blocks if b]
+
+
+def plan(
+    material: Material,
+    provider: pricing.Provider,
+    model: str | None,
+    language: Language,
+    kinds: tuple[Kind, ...] = drafts.KINDS,
+    chronicle: str | None = None,
+) -> Plan:
+    """What a run sends. ``chronicle`` is the existing chronicle when only the chapter is
+    written."""
+    budget = BUDGET[provider]
+    transcript = material.transcript_text() if material.has_transcript else None
+    whole = render("cronaca", language, material, transcript=transcript)
+    blocks: list[list[dict[str, Any]]] = []
+    if transcript and provider != "export" and pricing.tokens(whole.text()) > budget:
+        empty = pricing.tokens(
+            render("blocco", language, material, transcript="", block=(1, 1)).text()
+        )
+        blocks = split(material, max(1_000, budget - empty - MAX_REPLY["blocco"]))
+    out = Plan(provider, model, language, kinds, blocks)
+    summaries: list[str] | None = None
+    if blocks:
+        for i, b in enumerate(blocks, 1):
+            p = render(
+                "blocco",
+                language,
+                material,
+                transcript=material.transcript_text(b),
+                block=(i, len(blocks)),
+            )
+            out.steps.append(StepPlan("blocco", pricing.tokens(p.text()), p.max_output))
+        # a summary is as long as its reply at most
+        summaries = ["x" * int(MAX_REPLY["blocco"] * pricing.CHARS_PER_TOKEN)] * len(blocks)
+        transcript = None
+    if "cronaca" in kinds:
+        p = render("cronaca", language, material, transcript=transcript, summaries=summaries)
+        out.steps.append(StepPlan("cronaca", pricing.tokens(p.text()), p.max_output))
+    if "racconto" in kinds:
+        guess = chronicle or "x" * int(TYPICAL_CHRONICLE * pricing.CHARS_PER_TOKEN)
+        p = render(
+            "racconto",
+            language,
+            material,
+            transcript=transcript,
+            summaries=summaries,
+            chronicle=guess,
+        )
+        out.steps.append(StepPlan("racconto", pricing.tokens(p.text()), p.max_output))
+    return out
+
+
+# ----------------------------------------------------------------------------- run
+
+
+# what each running journal job has written so far, for the interface: session id -> text
+_partial: dict[str, dict[str, Any]] = {}
+_partial_lock = threading.Lock()
+
+
+def partial(session_id: str) -> dict[str, Any] | None:
+    with _partial_lock:
+        found = _partial.get(session_id)
+        return dict(found) if found else None
+
+
+def _cost(provider: pricing.Provider, model: str | None, replies: list[Reply]) -> float | None:
+    p = pricing.price(provider, model or "")
+    if p is None:
+        return None
+    return round(sum(pricing.cost(p, r.input_tokens, r.output_tokens) for r in replies), 4)
+
+
+def run(
+    store: SessionStore,
+    session_id: str,
+    material: Material,
+    the_plan: Plan,
+    backend: LLMBackend,
+    *,
+    progress: ProgressFn = no_progress,
+    token: CancelToken | None = None,
+    on_text: Callable[[Step, str], None] | None = None,
+) -> list[dict[str, Any]]:
+    """Write the drafts of ``the_plan``; returns their index entries."""
+    token = token or CancelToken()
+    lang = the_plan.language
+    chronicle = None
+    if "cronaca" not in the_plan.kinds:
+        chronicle = drafts.latest_text(store, session_id, "cronaca")
+        if chronicle is None:
+            raise JournalError("journal_no_chronicle")
+    number = drafts.next_run(store, session_id)
+    material_file = drafts.write_material(store, session_id, number, material.to_json())
+    total, done = len(the_plan.steps), 0
+
+    def ask(step: Step, prompt: Prompt) -> Reply:
+        nonlocal done
+        progress(step, done, total)
+        with _partial_lock:
+            _partial[session_id] = {"step": step, "text": ""}
+
+        def piece(text: str) -> None:
+            with _partial_lock:
+                _partial[session_id]["text"] += text
+            if on_text:
+                on_text(step, text)
+
+        reply = backend.write(prompt, piece, token)
+        done += 1
+        progress(step, done, total)
+        return reply
+
+    info = {
+        "run": number,
+        "template_version": TEMPLATE_VERSION,
+        "language": lang,
+        "provider": the_plan.provider,
+        "material": material_file,
+    }
+    entries: list[dict[str, Any]] = []
+    try:
+        transcript = material.transcript_text() if material.has_transcript else None
+        summaries: list[str] | None = None
+        used: list[Reply] = []
+        if the_plan.blocks:
+            summaries = []
+            for i, b in enumerate(the_plan.blocks, 1):
+                prompt = render(
+                    "blocco",
+                    lang,
+                    material,
+                    transcript=material.transcript_text(b),
+                    block=(i, len(the_plan.blocks)),
+                )
+                reply = ask("blocco", prompt)
+                used.append(reply)
+                summaries.append(reply.text.strip())
+            info["summaries"] = drafts.write_material(
+                store, session_id, number, {"summaries": summaries}, "summaries"
+            )
+            transcript = None
+
+        def save(kind: Kind, replies: list[Reply]) -> dict[str, Any]:
+            last = replies[-1]
+            return drafts.add(
+                store,
+                session_id,
+                kind,
+                last.text,
+                **info,
+                model=last.model,
+                input_tokens=sum(r.input_tokens for r in replies),
+                output_tokens=sum(r.output_tokens for r in replies),
+                cost_usd=_cost(the_plan.provider, the_plan.model, replies),
+                truncated=last.truncated,
+                seconds=round(sum(r.seconds for r in replies), 1),
+            )
+
+        if "cronaca" in the_plan.kinds:
+            prompt = render("cronaca", lang, material, transcript=transcript, summaries=summaries)
+            reply = ask("cronaca", prompt)
+            entries.append(save("cronaca", [*used, reply]))  # block summaries count here
+            chronicle = reply.text
+        if "racconto" in the_plan.kinds:
+            prompt = render(
+                "racconto",
+                lang,
+                material,
+                transcript=transcript,
+                summaries=summaries,
+                chronicle=chronicle,
+            )
+            reply = ask("racconto", prompt)
+            entries.append(
+                save("racconto", [reply] if "cronaca" in the_plan.kinds else [*used, reply])
+            )
+    finally:
+        with _partial_lock:
+            _partial.pop(session_id, None)
+    return entries
+
+
+def job(
+    store: SessionStore, session_id: str, material: Material, the_plan: Plan, backend: LLMBackend
+) -> Job[list[dict[str, Any]]]:
+    def body(report: ProgressFn, token: CancelToken) -> list[dict[str, Any]]:
+        return run(store, session_id, material, the_plan, backend, progress=report, token=token)
+
+    return Job("journal", body)
+
+
+# ----------------------------------------------------------------------------- prompt package
+
+
+def _package_name(kind: Kind, number: int) -> str:
+    return f"package.{kind}.v{number:03d}"
+
+
+def latest_package(store: SessionStore, session_id: str, kind: Kind) -> Path | None:
+    found = sorted(drafts.folder(store, session_id).glob(f"package.{kind}.v*"))
+    return found[-1] if found else None
+
+
+def write_package(
+    store: SessionStore,
+    session_id: str,
+    material: Material,
+    kind: Kind,
+    language: Language,
+    ui: Language,
+) -> dict[str, Any]:
+    """Write the prompt package of one note; the chapter needs a chronicle first."""
+    chronicle = None
+    if kind == "racconto":
+        chronicle = drafts.latest_text(store, session_id, "cronaca")
+        if chronicle is None:
+            raise JournalError("journal_no_chronicle")
+    transcript = material.transcript_text() if material.has_transcript else None
+    prompt = render(kind, language, material, transcript=transcript, chronicle=chronicle)
+    number = drafts.next_run(store, session_id)
+    drafts.write_material(store, session_id, number, material.to_json())
+    folder = drafts.folder(store, session_id) / _package_name(kind, number)
+    files = package.write(prompt, folder, ui)
+    return {
+        "kind": kind,
+        "folder": str(folder),
+        "files": files,
+        "input_tokens": pricing.tokens(prompt.text()),
+    }
+
+
+def import_reply(
+    store: SessionStore, session_id: str, kind: Kind, language: Language
+) -> dict[str, Any]:
+    """Save the reply pasted into the latest package of ``kind`` as a draft."""
+    folder = latest_package(store, session_id, kind)
+    if folder is None:
+        raise JournalError("journal_no_package", kind=kind)
+    text = package.read_reply(folder)
+    if text is None:
+        raise JournalError("journal_reply_empty", file=str(folder / package.REPLY))
+    number = int(folder.name.rsplit(".v", 1)[1])
+    return drafts.add(
+        store,
+        session_id,
+        kind,
+        text,
+        run=number,
+        template_version=TEMPLATE_VERSION,
+        language=language,
+        provider="export",
+        material=f"material.v{number:03d}.json",
+        model=None,
+        input_tokens=None,
+        output_tokens=None,
+        cost_usd=None,
+        truncated=False,
+    )
+
+
+def language_for(cfg: CampaignConfig | None, ui: str | None) -> Language:
+    """The campaign's journal language, else the interface's, else Italian."""
+    for value in (cfg.journal_language if cfg else None, ui):
+        for lang in LANGUAGES:
+            if value == lang:
+                return lang
+    return "it"

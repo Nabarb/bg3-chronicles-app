@@ -330,6 +330,61 @@ API: `GET /api/llm` (settings, providers with models, prices and whether a key i
 `PUT|DELETE /api/llm/keys/{provider}`, `POST /api/llm/check` (409 for a missing key or model,
 502 for the provider's errors). CLI: `bg3c llm status|use|key|check`.
 
+## Session journal (`bg3chronicles.write.journal`, M2-09)
+
+The journal of a session is two notes in the campaign's journal language (`it` or `en`,
+`journal_language` in `campaign.toml`, independent of the interface): the **cronaca**, a factual
+chronicle where every bullet cites its sources, and the **racconto**, a prose chapter written
+from the chronicle. The writing instructions are Jinja templates in `write/templates/`
+(`cronaca`, `racconto`, `blocco`, each `.it.md.j2` and `.en.md.j2`, with `common` macros), each
+with a `system` and a `user` block; `TEMPLATE_VERSION` (1) changes whenever their text does, and
+every draft records it.
+
+**Material** (`write/material.py`) is what a run writes from:
+
+- `facts`: the session's facts from the semantic diff of its two snapshots, each with an id
+  (`F01`, `F02`...) and the JSON Pointer of its diff entry (`path`). Kinds: `quest_new`,
+  `quest_update`, `quest_completed`, `party_joined`, `party_left`, `level_up`, `approval`,
+  `item_gained` (named items only, at most 60), `death`, `days_passed`, `camp_supplies`,
+  `waypoint`, `dialog` (speaker, place, day, rolls). Without a "before" snapshot only the
+  dialogs. The prompt gets them as a JSON block, one fact per line, without `path` and the
+  dialog's file and time.
+- `events`: the merged transcript lines with their ids (`L0001 [0:03:41] Nick (Character):
+  text`) and the game's dialogs at their estimated time with their fact id (M2-07).
+- `table`: players and the characters they play, from `campaign.toml`; `state`: place, game
+  day, Honour Mode and party after the session; `previous`: the latest chronicle of the session
+  before, for continuity.
+
+**Plan and cost.** `plan()` renders the prompts and estimates input tokens, reply limits
+(`cronaca` 8000, `racconto` 10000, `blocco` 3000) and the most they can cost. When the chronicle
+prompt exceeds the provider's budget (150K input tokens online, 16K for Ollama, which runs with a
+32K context), the transcript is split into blocks: one summary per block, then the chronicle from
+the summaries (risk R7). The export provider is never split. A paid run needs
+`confirmed_cost` at least equal to the estimate (`journal_not_confirmed`).
+
+**Drafts** live in `sessions/<id>/drafts/` and are never overwritten:
+
+```
+drafts.json            # index: schema_version, drafts[] (kind, version, file, created_at,
+                       # chars, run, template_version, language, provider, model, material,
+                       # input/output tokens, cost_usd, truncated, seconds)
+cronaca.v001.md        # one file per version
+racconto.v001.md
+material.v001.json     # the material of run 1, with schema_version
+summaries.v001.json    # the block summaries of run 1, when the transcript was split
+package.cronaca.v001/  # a prompt package (M2-08) and its risposta.md
+```
+
+`session.json` keeps the latest version of each kind in its `drafts` stage.
+
+API: `GET /api/sessions/{id}/journal` (language, drafts, material counts, plan or
+`plan_error`, latest packages), `POST` the same path (`kinds`, `confirmed_cost`; 202 with a
+`journal` job; 409 `journal_running`, `journal_no_chronicle`, `journal_not_confirmed`),
+`GET .../journal/partial` (the text streamed so far), `GET /api/sessions/{id}/drafts/{file}`,
+`POST .../journal/package`, `.../journal/package/open`, `.../journal/import` and
+`PUT /api/campaign/journal-language`. CLI: `bg3c session write <id> [--only cronaca|racconto]
+[--yes]`, `bg3c session drafts|package|import`.
+
 ## Semantic diff (M1-11)
 
 `bg3chronicles.diff.semantic_diff(before, after, after_text=None)` compares any two `state.json`
@@ -401,6 +456,9 @@ name = "Varanna Sunblossom"
 kind = "hireling"        # player | companion | hireling
 player = "nabarb"        # a nickname above; absent: unassigned
 ```
+
+`journal_language` (`it` or `en`, optional) is the language of the session journal (M2-09);
+without it the journal follows the interface language.
 
 Two optional lists feed the transcription glossary (M2-05, above): `glossary`, names to add
 (at most 200, 80 characters each: `glossary_too_many`, `glossary_term_too_long`), and

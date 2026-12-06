@@ -4,6 +4,7 @@
   // delete. Transcript and drafts arrive with the next tasks of M2.
   import { api, call, type Schemas } from '../lib/api/client'
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
+  import JournalCard from '../lib/components/JournalCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import RecordingCard from '../lib/components/RecordingCard.svelte'
   import TranscriptCard from '../lib/components/TranscriptCard.svelte'
@@ -164,6 +165,7 @@
   {#key session.session_id}
     <RecordingCard {session} onchange={refresh} />
     <TranscriptCard {session} onchange={refresh} />
+    <JournalCard {session} onchange={refresh} />
   {/key}
 
   <section class="card">

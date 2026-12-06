@@ -28,6 +28,7 @@ FRONTEND = ROOT / "frontend"
 WEB = ROOT / "src" / "bg3chronicles" / "web"
 I18N = ROOT / "src" / "bg3chronicles" / "i18n"
 TEMPLATES = ROOT / "src" / "bg3chronicles" / "export" / "templates"
+JOURNAL = ROOT / "src" / "bg3chronicles" / "write" / "templates"
 ASSETS = ROOT / "src" / "bg3chronicles" / "assets"
 ICON = ASSETS / "bg3chronicles.ico"
 OUT = ROOT / "build" / "app"
@@ -93,6 +94,7 @@ def pyinstaller() -> Path:
             "--add-data", f"{WEB}{os.pathsep}bg3chronicles/web",
             "--add-data", f"{I18N}{os.pathsep}bg3chronicles/i18n",
             "--add-data", f"{TEMPLATES}{os.pathsep}bg3chronicles/export/templates",
+            "--add-data", f"{JOURNAL}{os.pathsep}bg3chronicles/write/templates",
             "--add-data", f"{ASSETS}{os.pathsep}bg3chronicles/assets",
             # the transcription engine is downloaded when the user turns it on (ADR-013): it
             # imports from the package what the app has (shared packages, whole) and the stdlib

@@ -138,6 +138,9 @@ class CampaignSettings(BaseModel):
     glossary_exclude: list[str] = Field(
         default=[], description="Glossary names kept out of the transcription prompt"
     )
+    journal_language: Literal["it", "en"] | None = Field(
+        default=None, description="Language of the session journal; null: the interface's"
+    )
 
 
 class ClassLevel(BaseModel):
@@ -577,3 +580,91 @@ class TrackTranscript(BaseModel):
     created_at: str
     warnings: list[str]
     segments: list[TranscriptSegment]
+
+
+DraftKind = Literal["cronaca", "racconto"]
+JournalLanguage = Literal["it", "en"]
+
+
+class Draft(BaseModel):
+    kind: DraftKind
+    version: int
+    file: str
+    created_at: str
+    chars: int
+    run: int
+    template_version: int
+    language: JournalLanguage
+    provider: str
+    model: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    cost_usd: float | None = Field(description="Estimated from the tokens used, in US dollars")
+    truncated: bool
+    seconds: float | None = None
+    material: str
+    summaries: str | None = None
+
+
+class DraftText(BaseModel):
+    file: str
+    text: str
+
+
+class JournalStep(BaseModel):
+    step: Literal["blocco", "cronaca", "racconto"]
+    input_tokens: int
+    output_tokens: int = Field(description="At most: the reply's token limit")
+
+
+class JournalPlan(BaseModel):
+    provider: str
+    model: str | None
+    language: JournalLanguage
+    kinds: list[DraftKind]
+    blocks: int = Field(description="Transcript blocks summarised first; 0 when it fits")
+    steps: list[JournalStep]
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float | None = Field(description="The most the run can cost; null without a price")
+    needs_confirmation: bool
+    prices_checked: str
+
+
+class JournalStatus(BaseModel):
+    language: JournalLanguage
+    language_set: bool = Field(description="The campaign chose it (else the interface's)")
+    drafts: list[Draft]
+    has_transcript: bool
+    facts: int
+    previous: bool = Field(description="The chronicle of the session before is included")
+    plan: JournalPlan | None = Field(description="Writing both notes now; null on error")
+    plan_error: dict[str, Any] | None = None
+    packages: dict[str, str | None] = Field(description="Latest prompt package folder per kind")
+
+
+class JournalRequest(BaseModel):
+    kinds: list[DraftKind] = ["cronaca", "racconto"]
+    confirmed_cost: float | None = Field(
+        default=None, description="The estimate the user accepted, needed for a paid run"
+    )
+
+
+class JournalPartial(BaseModel):
+    step: Literal["blocco", "cronaca", "racconto"]
+    text: str
+
+
+class JournalKind(BaseModel):
+    kind: DraftKind
+
+
+class JournalPackage(BaseModel):
+    kind: DraftKind
+    folder: str
+    files: list[str]
+    input_tokens: int
+
+
+class JournalLanguageUpdate(BaseModel):
+    language: JournalLanguage | None = Field(description="null: follow the interface")

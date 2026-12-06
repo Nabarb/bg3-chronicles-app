@@ -289,6 +289,22 @@
             "title": "Glossary Exclude",
             "type": "array"
           },
+          "journal_language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "it"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Language of the session journal; null: the interface's",
+            "title": "Journal Language"
+          },
           "name": {
             "default": "",
             "title": "Name",
@@ -419,6 +435,166 @@
           }
         },
         "title": "DemoRequest",
+        "type": "object"
+      },
+      "Draft": {
+        "properties": {
+          "chars": {
+            "title": "Chars",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Estimated from the tokens used, in US dollars",
+            "title": "Cost Usd"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "kind": {
+            "enum": [
+              "cronaca",
+              "racconto"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "it",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "material": {
+            "title": "Material",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "run": {
+            "title": "Run",
+            "type": "integer"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "summaries": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summaries"
+          },
+          "template_version": {
+            "title": "Template Version",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "file",
+          "created_at",
+          "chars",
+          "run",
+          "template_version",
+          "language",
+          "provider",
+          "model",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd",
+          "truncated",
+          "material"
+        ],
+        "title": "Draft",
+        "type": "object"
+      },
+      "DraftText": {
+        "properties": {
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "text"
+        ],
+        "title": "DraftText",
         "type": "object"
       },
       "DroppedSegment": {
@@ -969,6 +1145,348 @@
           "error"
         ],
         "title": "JobView",
+        "type": "object"
+      },
+      "JournalKind": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "cronaca",
+              "racconto"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "JournalKind",
+        "type": "object"
+      },
+      "JournalLanguageUpdate": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "it"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: follow the interface",
+            "title": "Language"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "JournalLanguageUpdate",
+        "type": "object"
+      },
+      "JournalPackage": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "cronaca",
+              "racconto"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "folder",
+          "files",
+          "input_tokens"
+        ],
+        "title": "JournalPackage",
+        "type": "object"
+      },
+      "JournalPartial": {
+        "properties": {
+          "step": {
+            "enum": [
+              "blocco",
+              "cronaca",
+              "racconto"
+            ],
+            "title": "Step",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "text"
+        ],
+        "title": "JournalPartial",
+        "type": "object"
+      },
+      "JournalPlan": {
+        "properties": {
+          "blocks": {
+            "description": "Transcript blocks summarised first; 0 when it fits",
+            "title": "Blocks",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most the run can cost; null without a price",
+            "title": "Cost Usd"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "kinds": {
+            "items": {
+              "enum": [
+                "cronaca",
+                "racconto"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "language": {
+            "enum": [
+              "it",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "needs_confirmation": {
+            "title": "Needs Confirmation",
+            "type": "boolean"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "prices_checked": {
+            "title": "Prices Checked",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/JournalStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "language",
+          "kinds",
+          "blocks",
+          "steps",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd",
+          "needs_confirmation",
+          "prices_checked"
+        ],
+        "title": "JournalPlan",
+        "type": "object"
+      },
+      "JournalRequest": {
+        "properties": {
+          "confirmed_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The estimate the user accepted, needed for a paid run",
+            "title": "Confirmed Cost"
+          },
+          "kinds": {
+            "default": [
+              "cronaca",
+              "racconto"
+            ],
+            "items": {
+              "enum": [
+                "cronaca",
+                "racconto"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          }
+        },
+        "title": "JournalRequest",
+        "type": "object"
+      },
+      "JournalStatus": {
+        "properties": {
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/Draft"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "facts": {
+            "title": "Facts",
+            "type": "integer"
+          },
+          "has_transcript": {
+            "title": "Has Transcript",
+            "type": "boolean"
+          },
+          "language": {
+            "enum": [
+              "it",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "language_set": {
+            "description": "The campaign chose it (else the interface's)",
+            "title": "Language Set",
+            "type": "boolean"
+          },
+          "packages": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Latest prompt package folder per kind",
+            "title": "Packages",
+            "type": "object"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JournalPlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Writing both notes now; null on error"
+          },
+          "plan_error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Error"
+          },
+          "previous": {
+            "description": "The chronicle of the session before is included",
+            "title": "Previous",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "language",
+          "language_set",
+          "drafts",
+          "has_transcript",
+          "facts",
+          "previous",
+          "plan",
+          "packages"
+        ],
+        "title": "JournalStatus",
+        "type": "object"
+      },
+      "JournalStep": {
+        "properties": {
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "description": "At most: the reply's token limit",
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "step": {
+            "enum": [
+              "blocco",
+              "cronaca",
+              "racconto"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "JournalStep",
         "type": "object"
       },
       "LlmCheck": {
@@ -3367,6 +3885,63 @@
         ]
       }
     },
+    "/api/campaign/journal-language": {
+      "put": {
+        "description": "The language of the campaign's journal (null: the interface's).",
+        "operationId": "set_language_api_campaign_journal_language_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalLanguageUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalLanguageUpdate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Language",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
     "/api/campaign/open": {
       "post": {
         "description": "Open (or create) the campaign folder ``root``.",
@@ -4687,6 +5262,461 @@
         "summary": "Update",
         "tags": [
           "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/drafts/{file}": {
+      "get": {
+        "operationId": "draft_api_sessions__session_id__drafts__file__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "title": "File",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftText"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Draft",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/journal": {
+      "get": {
+        "description": "The drafts and what writing both notes now would send and cost (an estimate: the\ntokens are counted from the characters).",
+        "operationId": "status_api_sessions__session_id__journal_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Status",
+        "tags": [
+          "journal"
+        ]
+      },
+      "post": {
+        "description": "Write the chronicle and/or the chapter as a job. A run that can cost money needs\n``confirmed_cost`` at least as high as the current estimate (409 ``journal_not_confirmed``\nwith the estimate otherwise). The prompt package backend has its own endpoints.",
+        "operationId": "write_api_sessions__session_id__journal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Write",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/journal/import": {
+      "post": {
+        "description": "Save the reply pasted into the latest package of ``kind`` as a new draft.",
+        "operationId": "import_reply_api_sessions__session_id__journal_import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalKind"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Import Reply Api Sessions  Session Id  Journal Import Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Reply",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/journal/package": {
+      "post": {
+        "description": "Write the prompt package of one note into ``drafts/``, to paste into any chat; the\nchapter needs a chronicle first.",
+        "operationId": "write_package_api_sessions__session_id__journal_package_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalKind"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalPackage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Write Package",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/journal/package/open": {
+      "post": {
+        "description": "Show the latest package of ``kind`` in Explorer.",
+        "operationId": "open_package_api_sessions__session_id__journal_package_open_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalKind"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Package",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/journal/partial": {
+      "get": {
+        "description": "What the job writing this session's journal has received so far; null when none\nruns.",
+        "operationId": "partial_api_sessions__session_id__journal_partial_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/JournalPartial"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Partial Api Sessions  Session Id  Journal Partial Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Partial",
+        "tags": [
+          "journal"
         ]
       }
     },

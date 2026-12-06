@@ -140,7 +140,8 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sess = command(sub, "session", "cli_session")
     sactions = sess.add_subparsers(
         dest="action",
-        metavar="{list,new,show,delete,recording,assign,transcribe,transcript,timeline}",
+        metavar="{list,new,show,delete,recording,assign,transcribe,transcript,timeline,"
+        "write,drafts,package,import}",
     )
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
@@ -185,6 +186,22 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     stl.add_argument("id", metavar=t("cli_session_id", loc))
     stl.add_argument("--json", action="store_true", help=t("cli_timeline_json", loc))
     campaign_option(stl)
+    swr = command(sactions, "write", "cli_session_write")
+    swr.add_argument("id", metavar=t("cli_session_id", loc))
+    swr.add_argument("--only", choices=["cronaca", "racconto"], help=t("cli_write_only", loc))
+    swr.add_argument("--yes", action="store_true", help=t("cli_write_yes", loc))
+    campaign_option(swr)
+    sdr = command(sactions, "drafts", "cli_session_drafts")
+    sdr.add_argument("id", metavar=t("cli_session_id", loc))
+    campaign_option(sdr)
+    spk = command(sactions, "package", "cli_session_package")
+    spk.add_argument("id", metavar=t("cli_session_id", loc))
+    spk.add_argument("kind", choices=["cronaca", "racconto"])
+    campaign_option(spk)
+    sim = command(sactions, "import", "cli_session_import")
+    sim.add_argument("id", metavar=t("cli_session_id", loc))
+    sim.add_argument("kind", choices=["cronaca", "racconto"])
+    campaign_option(sim)
 
     eng = command(sub, "engine", "cli_engine")
     eactions = eng.add_subparsers(dest="action", metavar="{status,install,remove}")
@@ -604,11 +621,71 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
                 "dialog": t("cli_timeline_dialog", env.locale),
             }
             print(tl_mod.text(data, labels), end="", file=env.out)
+    elif args.action in ("write", "drafts", "package", "import"):
+        _journal(env, store, args)
     else:
         if not args.yes:
             raise CliError("session_delete_needs_yes", id=args.id)
         trashed = store.delete(args.id)
         env.say("cli_session_deleted_trash" if trashed else "cli_session_deleted_gone", id=args.id)
+
+
+def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
+    """``session write|drafts|package|import`` (M2-09); the SDKs load only here."""
+    from bg3chronicles.write import drafts, journal, keys, llm, material
+
+    store.get(args.id)  # session_not_found before anything else
+    if args.action == "drafts":
+        entries = drafts.index(store, args.id)
+        if not entries:
+            env.say("cli_drafts_none")
+        for d in entries:
+            cost = "-" if d.get("cost_usd") is None else f"{d['cost_usd']:.2f} $"
+            env.say("cli_draft_line", file=d["file"], created=d["created_at"],
+                    model=d.get("model") or d["provider"], cost=cost)  # fmt: skip
+        return
+    try:
+        cfg = load_campaign(store.root)
+    except CampaignConfigError as err:
+        raise CliError(err.code, **err.params) from err
+    language = journal.language_for(cfg, env.locale)
+    try:
+        if args.action == "import":
+            entry = journal.import_reply(store, args.id, args.kind, language)
+            env.say("cli_draft_saved", file=entry["file"])
+            return
+        m = material.build(store, args.id, cfg)
+        provider, model, _ = llm.chosen(env.config)
+        if args.action == "package" or provider == "export":
+            wanted = getattr(args, "kind", None) or args.only
+            kind: drafts.Kind = "racconto" if wanted == "racconto" else "cronaca"
+            pkg = journal.write_package(store, args.id, m, kind, language, env.locale)
+            env.say("cli_journal_package", folder=pkg["folder"], kind=kind)
+            return
+        kinds = (args.only,) if args.only else drafts.KINDS
+        chronicle = None if "cronaca" in kinds else drafts.latest_text(store, args.id, "cronaca")
+        plan = journal.plan(m, provider, model, language, kinds, chronicle)
+        cost = "?" if plan.cost_usd is None else f"{plan.cost_usd:.2f} $"
+        env.say("cli_journal_plan", provider=provider, model=model or "-",
+                steps=len(plan.steps), blocks=len(plan.blocks),
+                input=plan.input_tokens, output=plan.output_tokens, cost=cost)  # fmt: skip
+        if plan.needs_confirmation and not args.yes:
+            raise CliError("journal_needs_yes", cost=cost)
+        backend = llm.from_config(env.config)
+        current: list[str] = []
+
+        def show(step: str, text: str) -> None:
+            if current != [step]:
+                current[:] = [step]
+                print(f"\n--- {step} ---", file=env.out)
+            print(text, end="", file=env.out, flush=True)
+
+        written = journal.run(store, args.id, m, plan, backend, on_text=show)
+        print(file=env.out)
+        for entry in written:
+            env.say("cli_draft_saved", file=entry["file"])
+    except (journal.JournalError, llm.LLMError, keys.SecretError) as err:
+        raise CliError(err.code, **err.params) from err
 
 
 def cmd_diff(env: Env, args: argparse.Namespace) -> None:
