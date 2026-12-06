@@ -145,6 +145,10 @@
             "title": "Export Preview",
             "type": "array"
           },
+          "glossary": {
+            "$ref": "#/components/schemas/Glossary",
+            "description": "Transcription glossary from the latest snapshot"
+          },
           "settings": {
             "$ref": "#/components/schemas/CampaignSettings"
           },
@@ -166,7 +170,8 @@
           "settings",
           "candidates",
           "snapshot_id",
-          "export_preview"
+          "export_preview",
+          "glossary"
         ],
         "title": "CampaignConfigView",
         "type": "object"
@@ -265,6 +270,24 @@
               }
             ],
             "title": "Export Dir"
+          },
+          "glossary": {
+            "default": [],
+            "description": "Names added to the transcription glossary",
+            "items": {
+              "type": "string"
+            },
+            "title": "Glossary",
+            "type": "array"
+          },
+          "glossary_exclude": {
+            "default": [],
+            "description": "Glossary names kept out of the transcription prompt",
+            "items": {
+              "type": "string"
+            },
+            "title": "Glossary Exclude",
+            "type": "array"
           },
           "name": {
             "default": "",
@@ -396,6 +419,40 @@
           }
         },
         "title": "DemoRequest",
+        "type": "object"
+      },
+      "DroppedSegment": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "reason": {
+            "description": "phrase, weak_phrase, silence, loop, repeat or empty",
+            "title": "Reason",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "track": {
+            "title": "Track",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "track",
+          "start",
+          "end",
+          "text",
+          "reason"
+        ],
+        "title": "DroppedSegment",
         "type": "object"
       },
       "EngineStatus": {
@@ -677,6 +734,82 @@
         "title": "GameInfo",
         "type": "object"
       },
+      "Glossary": {
+        "description": "Names given to Whisper as its initial prompt (M2-05).",
+        "properties": {
+          "in_prompt": {
+            "description": "Terms that fit in the prompt",
+            "title": "In Prompt",
+            "type": "integer"
+          },
+          "left_out": {
+            "description": "Terms not excluded that do not fit",
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "max_chars": {
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/GlossaryTerm"
+            },
+            "title": "Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "terms",
+          "prompt",
+          "in_prompt",
+          "left_out",
+          "max_chars"
+        ],
+        "title": "Glossary",
+        "type": "object"
+      },
+      "GlossaryTerm": {
+        "properties": {
+          "excluded": {
+            "title": "Excluded",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "player",
+              "character",
+              "extra",
+              "npc",
+              "place"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source",
+          "excluded"
+        ],
+        "title": "GlossaryTerm",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "frozen": {
@@ -881,6 +1014,118 @@
           }
         },
         "title": "LookupRequest",
+        "type": "object"
+      },
+      "MergedLine": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "id": {
+            "description": "Stable id in time order: L0001...",
+            "title": "Id",
+            "type": "string"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "track": {
+            "title": "Track",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "start",
+          "end",
+          "track",
+          "player",
+          "username",
+          "text",
+          "confidence"
+        ],
+        "title": "MergedLine",
+        "type": "object"
+      },
+      "MergedTranscript": {
+        "description": "Every track of the recording in time order, without the segments Whisper invents.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/DroppedSegment"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "dropped_by_reason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Dropped By Reason",
+            "type": "object"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/MergedLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "source": {
+            "additionalProperties": true,
+            "title": "Source",
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema_version",
+          "source",
+          "created_at",
+          "lines",
+          "dropped",
+          "dropped_by_reason"
+        ],
+        "title": "MergedTranscript",
         "type": "object"
       },
       "PageReport": {
@@ -3973,6 +4218,64 @@
           }
         ],
         "summary": "Transcribe",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/transcript/merged": {
+      "get": {
+        "description": "Every track merged in time (M2-05); 404 ``merged_missing`` until all are done.",
+        "operationId": "merged_transcript_api_sessions__session_id__transcript_merged_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergedTranscript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Merged Transcript",
         "tags": [
           "sessions"
         ]

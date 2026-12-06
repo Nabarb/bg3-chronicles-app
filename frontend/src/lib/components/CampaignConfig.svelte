@@ -1,6 +1,7 @@
 <script lang="ts">
   // campaign.toml of the open campaign (M1-15): name, players, characters proposed from the
-  // latest snapshot, Obsidian export folder with a preview of the files an export writes.
+  // latest snapshot, Obsidian export folder with a preview of the files an export writes, and
+  // the transcription glossary (M2-05): names added by hand or kept out of Whisper's prompt.
   import { api, call, type Schemas } from '../api/client'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
@@ -11,8 +12,10 @@
   type Kind = Schemas['CampaignCharacter']['kind']
   type Player = { nickname: string; discord: string }
   type Row = Candidate & { kind: Kind }
+  type Source = Schemas['GlossaryTerm']['source']
 
   const kinds: Kind[] = ['player', 'companion', 'hireling']
+  const sources: Source[] = ['player', 'character', 'extra', 'npc', 'place']
 
   let view = $state<Schemas['CampaignConfigView'] | null>(null)
   let name = $state('')
@@ -22,6 +25,9 @@
   let saved = $state('')
   let busy = $state(false)
   let justSaved = $state(false)
+  let extra = $state<string[]>([])
+  let exclude = $state<string[]>([])
+  let newTerm = $state('')
 
   function settings(): Schemas['CampaignSettings'] {
     return {
@@ -29,6 +35,8 @@
       export_dir: exportDir.trim() || null,
       players: players.map((p) => ({ nickname: p.nickname.trim(), discord: p.discord.trim() })),
       characters: rows.map((r) => ({ template: r.template, name: r.name.trim(), kind: r.kind, player: r.player || null })),
+      glossary: [...extra],
+      glossary_exclude: [...exclude],
     }
   }
 
@@ -40,6 +48,8 @@
     exportDir = v.settings.export_dir ?? ''
     players = (v.settings.players ?? []).map((p) => ({ nickname: p.nickname, discord: p.discord ?? '' }))
     rows = v.candidates.map((c) => ({ ...c, kind: c.kind ?? 'player', player: c.player ?? null }))
+    extra = [...(v.settings.glossary ?? [])]
+    exclude = [...(v.settings.glossary_exclude ?? [])]
     saved = JSON.stringify(settings())
   }
 
@@ -102,6 +112,55 @@
   function details(c: Candidate): string {
     const level = c.level != null ? t('campaign_character_level', { level: c.level }) : ''
     return [level, classes(c)].filter(Boolean).join(' · ')
+  }
+
+  const fold = (text: string): string => text.toLocaleLowerCase()
+  const isExcluded = (text: string): boolean => exclude.some((x) => fold(x) === fold(text))
+
+  /** The glossary as it will be after saving: names from the saved configuration and the
+   * snapshot, the names added here, the exclusions; ``fits`` as the server cuts the prompt. */
+  const glossary = $derived.by(() => {
+    const seen = new Set<string>()
+    const terms: { text: string; source: Source; excluded: boolean; fits: boolean }[] = []
+    const auto = view?.glossary.terms.filter((g) => g.source !== 'extra') ?? []
+    const ordered = [
+      ...auto.filter((g) => g.source === 'player' || g.source === 'character'),
+      ...extra.map((text) => ({ text, source: 'extra' as Source })),
+      ...auto.filter((g) => g.source === 'npc' || g.source === 'place'),
+    ]
+    let size = 0
+    let full = false
+    for (const g of ordered) {
+      if (seen.has(fold(g.text))) continue
+      seen.add(fold(g.text))
+      const excluded = g.source !== 'extra' && isExcluded(g.text)
+      let fits = false
+      if (!excluded && !full) {
+        const add = g.text.length + (size ? 2 : 0)
+        if (size + add <= (view?.glossary.max_chars ?? 600)) {
+          size += add
+          fits = true
+        } else full = true
+      }
+      terms.push({ text: g.text, source: g.source, excluded, fits })
+    }
+    return terms
+  })
+  const inPrompt = $derived(glossary.filter((g) => g.fits).length)
+  const leftOut = $derived(glossary.filter((g) => !g.fits && !g.excluded).length)
+
+  function addTerm(): void {
+    const text = newTerm.trim()
+    if (!text) return
+    if (!extra.some((x) => fold(x) === fold(text))) extra.push(text)
+    exclude = exclude.filter((x) => fold(x) !== fold(text))
+    newTerm = ''
+  }
+
+  function toggleTerm(text: string, source: Source): void {
+    if (source === 'extra') extra = extra.filter((x) => x !== text)
+    else if (isExcluded(text)) exclude = exclude.filter((x) => fold(x) !== fold(text))
+    else exclude.push(text)
   }
 
   /** The preview paths as an indented tree: one line per folder or file. */
@@ -188,6 +247,53 @@
       {:else}
         <p class="muted">{t('campaign_characters_none')}</p>
       {/if}
+    </section>
+
+    <section class="card">
+      <h2>{t('campaign_glossary')}</h2>
+      <p class="muted">{t('campaign_glossary_intro')}</p>
+      {#each sources as source (source)}
+        {@const group = glossary.filter((g) => g.source === source)}
+        {#if group.length}
+          <div class="group">
+            <span class="muted label">{t(`campaign_glossary_group_${source}`)}</span>
+            <ul class="chips">
+              {#each group as g (g.text)}
+                <li class="chip" class:excluded={g.excluded} class:out={!g.fits && !g.excluded} title={!g.fits && !g.excluded ? t('campaign_glossary_out_title') : undefined}>
+                  <span>{g.text}</span>
+                  <button
+                    type="button"
+                    class="x"
+                    aria-label={t(g.excluded ? 'campaign_glossary_restore' : 'campaign_glossary_remove', { name: g.text })}
+                    title={t(g.excluded ? 'campaign_glossary_restore' : 'campaign_glossary_remove', { name: g.text })}
+                    onclick={() => toggleTerm(g.text, g.source)}>{g.excluded ? '↺' : '✕'}</button
+                  >
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
+      {/each}
+      {#if !glossary.length}<p class="muted">{t('campaign_glossary_empty')}</p>{/if}
+      <div class="inline add">
+        <input
+          aria-label={t('campaign_glossary_placeholder')}
+          placeholder={t('campaign_glossary_placeholder')}
+          bind:value={newTerm}
+          maxlength="80"
+          onkeydown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              addTerm()
+            }
+          }}
+        />
+        <button type="button" onclick={addTerm} disabled={!newTerm.trim()}>{t('campaign_glossary_add')}</button>
+      </div>
+      <p class="muted small">
+        {t('campaign_glossary_fit', { count: inPrompt })}
+        {#if leftOut}{t('campaign_glossary_left_out', { count: leftOut })}{/if}
+      </p>
     </section>
 
     <section class="card">
@@ -289,6 +395,53 @@
   }
   .tree .folder {
     color: var(--gold-strong);
+  }
+  .group {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    margin: 8px 0;
+  }
+  .group .label {
+    width: 140px;
+    flex-shrink: 0;
+    font-size: 12px;
+  }
+  .chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 2px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 13px;
+  }
+  .chip.excluded span {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .chip.out {
+    border-style: dashed;
+    color: var(--muted);
+  }
+  .chip .x {
+    min-height: 0;
+    padding: 0 6px;
+    border: none;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .small {
+    font-size: 12px;
   }
   .actions {
     display: flex;

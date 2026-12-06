@@ -410,6 +410,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/transcript/merged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Merged Transcript
+         * @description Every track merged in time (M2-05); 404 ``merged_missing`` until all are done.
+         */
+        get: operations["merged_transcript_api_sessions__session_id__transcript_merged_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/transcript/{number}": {
         parameters: {
             query?: never;
@@ -834,6 +854,8 @@ export interface components {
              * @description files the Markdown export writes, relative to export_dir
              */
             export_preview: string[];
+            /** @description Transcription glossary from the latest snapshot */
+            glossary: components["schemas"]["Glossary"];
             settings: components["schemas"]["CampaignSettings"];
             /**
              * Snapshot Id
@@ -880,6 +902,18 @@ export interface components {
             /** Export Dir */
             export_dir?: string | null;
             /**
+             * Glossary
+             * @description Names added to the transcription glossary
+             * @default []
+             */
+            glossary: string[];
+            /**
+             * Glossary Exclude
+             * @description Glossary names kept out of the transcription prompt
+             * @default []
+             */
+            glossary_exclude: string[];
+            /**
              * Name
              * @default
              */
@@ -925,6 +959,22 @@ export interface components {
              * @default 20
              */
             steps: number;
+        };
+        /** DroppedSegment */
+        DroppedSegment: {
+            /** End */
+            end: number;
+            /**
+             * Reason
+             * @description phrase, weak_phrase, silence, loop, repeat or empty
+             */
+            reason: string;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+            /** Track */
+            track: number;
         };
         /**
          * EngineStatus
@@ -1062,6 +1112,40 @@ export interface components {
             /** Version */
             version: string | null;
         };
+        /**
+         * Glossary
+         * @description Names given to Whisper as its initial prompt (M2-05).
+         */
+        Glossary: {
+            /**
+             * In Prompt
+             * @description Terms that fit in the prompt
+             */
+            in_prompt: number;
+            /**
+             * Left Out
+             * @description Terms not excluded that do not fit
+             */
+            left_out: number;
+            /** Max Chars */
+            max_chars: number;
+            /** Prompt */
+            prompt: string | null;
+            /** Terms */
+            terms: components["schemas"]["GlossaryTerm"][];
+        };
+        /** GlossaryTerm */
+        GlossaryTerm: {
+            /** Excluded */
+            excluded: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "player" | "character" | "extra" | "npc" | "place";
+            /** Text */
+            text: string;
+        };
         /** Health */
         Health: {
             /** Frozen */
@@ -1143,6 +1227,50 @@ export interface components {
         LookupRequest: {
             /** Language */
             language?: string | null;
+        };
+        /** MergedLine */
+        MergedLine: {
+            /** Confidence */
+            confidence: number | null;
+            /** End */
+            end: number;
+            /**
+             * Id
+             * @description Stable id in time order: L0001...
+             */
+            id: string;
+            /** Player */
+            player: string | null;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+            /** Track */
+            track: number;
+            /** Username */
+            username: string;
+        };
+        /**
+         * MergedTranscript
+         * @description Every track of the recording in time order, without the segments Whisper invents.
+         */
+        MergedTranscript: {
+            /** Created At */
+            created_at: string;
+            /** Dropped */
+            dropped: components["schemas"]["DroppedSegment"][];
+            /** Dropped By Reason */
+            dropped_by_reason: {
+                [key: string]: number;
+            };
+            /** Lines */
+            lines: components["schemas"]["MergedLine"][];
+            /** Schema Version */
+            schema_version: number;
+            /** Source */
+            source: {
+                [key: string]: unknown;
+            };
         };
         /**
          * PageReport
@@ -2731,6 +2859,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    merged_transcript_api_sessions__session_id__transcript_merged_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergedTranscript"];
                 };
             };
             /** @description Unauthorized */

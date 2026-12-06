@@ -104,7 +104,14 @@ configurazione iniziale, in **Impostazioni** o direttamente nella pagina della s
 una volta sola quello che serve. Con una scheda video NVIDIA una sessione di 3 ore e
 mezza richiede circa un quarto d'ora; con il solo processore, un paio d'ore. Puoi interrompere e
 continuare più tardi: le tracce finite restano. Modello, dispositivo e lingua dell'audio sono in
-**Impostazioni**.
+**Impostazioni**. Quando tutte le tracce sono pronte, **Mostra tutta la conversazione** le
+unisce in ordine di tempo, senza le frasi che Whisper inventa sul silenzio (elencate a parte,
+con il motivo).
+
+**Whisper sbaglia i nomi: cosa posso fare?**
+**Campagna → Glossario per la trascrizione** elenca i nomi che Whisper riceve: giocatori,
+personaggi e le persone e i luoghi dell'ultimo snapshot. Aggiungi i nomi che sbaglia, togli
+quelli che nessuno pronuncia (ne entrano circa 600 caratteri), poi trascrivi di nuovo.
 
 **Come libero lo spazio occupato dalla trascrizione?**
 **Impostazioni → Trascrizione → Rimuovi la trascrizione** cancella il motore, i modelli e le

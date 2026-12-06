@@ -98,7 +98,14 @@ press **Transcribe**. The first time, turn transcription on (in the first-run wi
 **Settings** or right there on the session page): it downloads what it needs once. With an NVIDIA
 graphics card a 3.5-hour session takes about a quarter of an
 hour; on the processor alone, a couple of hours. You can stop and continue later: finished
-tracks are kept. Model, device and audio language are in **Settings**.
+tracks are kept. Model, device and audio language are in **Settings**. When every track is
+done, **Show the whole conversation** puts them together in time order, without the lines
+Whisper invents over silence (listed apart, with the reason).
+
+**Whisper gets the names wrong: what can I do?**
+**Campaign → Transcription glossary** lists the names Whisper receives: players, characters
+and the people and places of the latest snapshot. Add the names it gets wrong, remove the ones
+nobody says (only the first 600 characters or so fit), then transcribe again.
 
 **How do I free the space taken by transcription?**
 **Settings → Transcription → Remove transcription** deletes the engine, the models and the

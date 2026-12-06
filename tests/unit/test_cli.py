@@ -432,3 +432,27 @@ def test_transcribe_without_engine(
     monkeypatch.setattr(runtime, "ready", lambda root=None: False)
     code, _, err = run("session", "transcribe", sid)
     assert code == 1 and err.startswith("Transcription is off: run bg3c engine install first")
+
+
+def test_session_transcript_text(
+    saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.synth.craig import build_craig_zip
+    from tests.synth.transcriber import FakeTranscriber
+
+    monkeypatch.setattr(cli, "WhisperTranscriber", lambda: FakeTranscriber())
+    run("setup", "--ui-language", "en")
+    run("campaign", str(tmp_path / "Onore"))
+    sid = run("session", "new", "--date", "2026-12-03")[1].split(" as ")[1].split()[0]
+    run("session", "recording", sid, str(build_craig_zip(tmp_path / "craig.zip")))
+    code, _, err = run("session", "transcript", sid)
+    assert code == 1 and err.startswith(f"The transcript of {sid} is not complete yet")
+    run("session", "transcribe", sid)
+    code, out, _ = run("session", "transcript", sid)
+    assert code == 0 and out.splitlines()[0] == "[0:00:00] nabarb#0: 1-nabarb 0"
+    run("session", "assign", sid, "1=Fede")  # unknown player: refused, nothing rewritten
+    (tmp_path / "Onore" / "campaign.toml").write_text(
+        'schema_version = 1\n[[players]]\nnickname = "Fede"\n', encoding="utf-8"
+    )
+    assert run("session", "assign", sid, "1=Fede")[0] == 0
+    assert run("session", "transcript", sid)[1].splitlines()[0] == "[0:00:00] Fede: 1-nabarb 0"

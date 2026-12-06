@@ -1,9 +1,13 @@
-"""``campaign.toml`` in the campaign folder: name, players, characters, export folder.
+"""``campaign.toml`` in the campaign folder: name, players, characters, export folder, glossary.
 
 Players are the people at the table (nickname, Discord name for matching recordings in M2).
 Characters are the save's characters, keyed by template GUID, marked as player characters,
 companions or hirelings and assigned to a player. :func:`candidates` proposes them from the
 roster of the latest snapshot (``characters.json``, see ``save.ecs.World.roster``).
+
+``glossary`` and ``glossary_exclude`` (M2-05) are the names the user adds to, or removes from,
+the transcription glossary built by :mod:`.glossary`; both are optional, so files without them
+keep schema version 1.
 
 Like the global configuration the file is written by hand (the standard library only reads
 TOML) and replaced atomically.
@@ -22,6 +26,8 @@ from bg3chronicles.schemas import CAMPAIGN_SCHEMA_VERSION
 
 FILENAME = "campaign.toml"
 KINDS = ("player", "companion", "hireling")
+MAX_TERM = 80  # characters of a glossary term
+MAX_TERMS = 200
 
 
 class CampaignConfigError(ValueError):
@@ -54,6 +60,29 @@ class CampaignConfig:
     players: list[Player] = field(default_factory=list)
     characters: list[Character] = field(default_factory=list)
     export_dir: str | None = None
+    glossary: list[str] = field(default_factory=list)
+    glossary_exclude: list[str] = field(default_factory=list)
+
+
+def _terms(values: Any) -> list[str]:
+    """Trimmed, non-empty, each once (case ignored); raise on a term too long or too many."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for v in values if isinstance(values, list) else []:
+        text = _str(v)
+        if not text or text.casefold() in seen:
+            continue
+        if len(text) > MAX_TERM:
+            raise CampaignConfigError("glossary_term_too_long", term=text[:40], max=MAX_TERM)
+        seen.add(text.casefold())
+        out.append(text)
+    if len(out) > MAX_TERMS:
+        raise CampaignConfigError("glossary_too_many", max=MAX_TERMS)
+    return out
+
+
+def _strings(value: Any) -> list[str]:
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
 
 
 def _str(value: Any) -> str:
@@ -89,7 +118,8 @@ def validate(cfg: CampaignConfig) -> CampaignConfig:
     )
     if export_dir and not absolute:
         raise CampaignConfigError("path_not_absolute", path=export_dir)
-    return CampaignConfig(_str(cfg.name), players, characters, export_dir)
+    return CampaignConfig(_str(cfg.name), players, characters, export_dir,
+                          _terms(cfg.glossary), _terms(cfg.glossary_exclude))  # fmt: skip
 
 
 def load(root: str | os.PathLike[str]) -> CampaignConfig | None:
@@ -125,6 +155,8 @@ def load(root: str | os.PathLike[str]) -> CampaignConfig | None:
                 for c in tables("characters")
             ],
             export_dir=_str(data.get("export_dir")) or None,
+            glossary=_strings(data.get("glossary")),
+            glossary_exclude=_strings(data.get("glossary_exclude")),
         )
     )
 
@@ -137,6 +169,10 @@ def dumps(cfg: CampaignConfig) -> str:
     ]
     if cfg.export_dir:
         lines.append(f"export_dir = {toml_value(cfg.export_dir)}")
+    if cfg.glossary:
+        lines.append(f"glossary = {toml_value(cfg.glossary)}")
+    if cfg.glossary_exclude:
+        lines.append(f"glossary_exclude = {toml_value(cfg.glossary_exclude)}")
     for p in cfg.players:
         lines += ["", "[[players]]", f"nickname = {toml_value(p.nickname)}"]
         lines.append(f"discord = {toml_value(p.discord)}")

@@ -73,6 +73,10 @@ bg3c campaign "C:\Users\io\Documents\Campagna BG3"
 bg3c saves --honour
 bg3c snapshot import HonourMode --label "Sessione 05"
 bg3c session new               # una sessione di gioco con gli ultimi due snapshot
+bg3c session recording 2026-12-03_s04 craig.zip   # la sua registrazione Craig
+bg3c engine install                               # attiva la trascrizione (motore e modello)
+bg3c session transcribe 2026-12-03_s04            # trascritta su questo PC (Whisper)
+bg3c session transcript 2026-12-03_s04            # tutta la conversazione, in ordine di tempo
 bg3c diff                      # gli ultimi due snapshot
 bg3c export --print            # la nota dell'ultimo snapshot
 ```

@@ -77,6 +77,7 @@ bg3c session new               # a play session with the last two snapshots
 bg3c session recording 2026-12-03_s04 craig.zip   # its Craig recording
 bg3c engine install                               # turn transcription on (engine and model)
 bg3c session transcribe 2026-12-03_s04            # transcribed on this PC (Whisper)
+bg3c session transcript 2026-12-03_s04            # the whole conversation, in time order
 bg3c diff                      # the last two snapshots
 bg3c export --print            # the note of the latest snapshot
 ```
