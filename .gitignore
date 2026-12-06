@@ -1,4 +1,7 @@
-# Local tools (uv, managed Python, uv cache): see CLAUDE.md
+# Instructions for Claude Code: local paths, kept out of the repository (see CONTRIBUTING.md)
+CLAUDE.md
+
+# Local tools (uv, managed Python, uv cache): see CONTRIBUTING.md
 /.tools/
 
 # Python
@@ -23,7 +26,7 @@ node_modules/
 frontend/dist/
 .vite/
 
-# Game and user data: never commit (CLAUDE.md, "Regole")
+# Game and user data: never commit (CONTRIBUTING.md, "Rules")
 *.lsv
 *.pak
 *.lsf

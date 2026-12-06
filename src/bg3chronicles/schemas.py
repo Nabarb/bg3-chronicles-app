@@ -1,6 +1,6 @@
 """Schema versions of the JSON artefacts written by the core (ADR-001).
 
-Bump a version only together with a migration and a test (CLAUDE.md, "Regole").
+Bump a version only together with a migration and a test (CONTRIBUTING.md, "Rules").
 """
 
 STATE_SCHEMA_VERSION = 1
