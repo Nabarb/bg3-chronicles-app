@@ -88,6 +88,7 @@ bg3c llm key anthropic                            # chiave API, nel Gestore cred
 bg3c llm check                                    # prova della connessione, gratuita
 bg3c session write 2026-12-03_s04                 # la cronaca e il capitolo
 bg3c session drafts 2026-12-03_s04                # tutte le versioni scritte
+bg3c session sources 2026-12-03_s04               # quali affermazioni citano le fonti
 bg3c diff                      # gli ultimi due snapshot
 bg3c export --print            # la nota dell'ultimo snapshot
 ```

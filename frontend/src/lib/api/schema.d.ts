@@ -465,6 +465,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/drafts/{file}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Draft Sources
+         * @description The claims of a chronicle draft and the sources they cite, checked against the material
+         *     of its run (M2-10).
+         */
+        get: operations["draft_sources_api_sessions__session_id__drafts__file__sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/journal": {
         parameters: {
             query?: never;
@@ -1245,6 +1266,8 @@ export interface components {
             run: number;
             /** Seconds */
             seconds?: number | null;
+            /** @description Chronicles only */
+            sources?: components["schemas"]["DraftSources"] | null;
             /** Summaries */
             summaries?: string | null;
             /** Template Version */
@@ -1253,6 +1276,28 @@ export interface components {
             truncated: boolean;
             /** Version */
             version: number;
+        };
+        /**
+         * DraftSources
+         * @description How many claims of a chronicle cite the material they come from (M2-10).
+         */
+        DraftSources: {
+            /** Claims */
+            claims: number;
+            /** Percent */
+            percent: number;
+            /** Sourced */
+            sourced: number;
+            /**
+             * Uncertain
+             * @description Claims the model marked (?)
+             */
+            uncertain: number;
+            /**
+             * Unknown
+             * @description Cited ids the material does not have
+             */
+            unknown: number;
         };
         /** DraftText */
         DraftText: {
@@ -2164,6 +2209,57 @@ export interface components {
             texts: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** SourceClaim */
+        SourceClaim: {
+            /**
+             * Line
+             * @description 1-based line of the draft
+             */
+            line: number;
+            /** Refs */
+            refs: string[];
+            /** Section */
+            section: string | null;
+            /** Sourced */
+            sourced: boolean;
+            /** Text */
+            text: string;
+            /** Uncertain */
+            uncertain: boolean;
+            /** Unknown */
+            unknown: string[];
+        };
+        /** SourceReport */
+        SourceReport: {
+            /** Claims */
+            claims: number;
+            /**
+             * Items
+             * @description Every claim, in the order of the draft
+             */
+            items: components["schemas"]["SourceClaim"][];
+            /** Percent */
+            percent: number;
+            /** Sourced */
+            sourced: number;
+            /**
+             * Target
+             * @description Percent of sourced claims a chronicle should reach
+             */
+            target: number;
+            /**
+             * Uncertain
+             * @description Claims the model marked (?)
+             */
+            uncertain: number;
+            /**
+             * Unknown
+             * @description Cited ids the material does not have
+             */
+            unknown: number;
+            /** Unknown Refs */
+            unknown_refs: string[];
         };
         /**
          * Timeline
@@ -3555,6 +3651,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DraftText"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    draft_sources_api_sessions__session_id__drafts__file__sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceReport"];
                 };
             };
             /** @description Unauthorized */

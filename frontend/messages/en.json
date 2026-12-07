@@ -643,6 +643,12 @@
   "journal_col_when": "Written",
   "journal_col_model": "Model",
   "journal_col_cost": "Cost",
+  "journal_col_sources": "Sources",
+  "journal_sources_title": "{sourced} of {claims} claims cite their sources",
+  "journal_sources_summary": "{sourced} of {claims} claims cite their sources: {percent} (target {target}).",
+  "journal_sources_missing": "Without sources:",
+  "journal_sources_line": "line {line}",
+  "journal_sources_unknown": "Ids that aren't in the material: {ids}",
   "journal_truncated": "cut short",
   "journal_show": "Read",
   "journal_hide": "Hide",
@@ -663,5 +669,7 @@
   "error_journal_no_package": "There is no package for this note yet: prepare it first.",
   "error_journal_reply_empty": "The reply is empty: paste it into {file} and save.",
   "error_journal_running": "The journal of this session is already being written.",
-  "error_draft_not_found": "Draft {file} not found."
+  "error_draft_not_found": "Draft {file} not found.",
+  "error_sources_chronicle_only": "Only a chronicle cites sources.",
+  "error_sources_no_material": "The material of this draft is missing ({file}): its sources can't be checked."
 }

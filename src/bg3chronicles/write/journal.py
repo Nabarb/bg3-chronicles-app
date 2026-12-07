@@ -29,8 +29,9 @@ import jinja2
 
 from bg3chronicles.campaign.config import CampaignConfig
 from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
+from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.sessions.store import SessionStore
-from bg3chronicles.write import drafts, package, pricing
+from bg3chronicles.write import drafts, package, pricing, sources
 from bg3chronicles.write.drafts import Kind
 from bg3chronicles.write.llm import LLMBackend, Prompt, Reply
 from bg3chronicles.write.material import Material
@@ -371,6 +372,7 @@ def run(
 
         def save(kind: Kind, replies: list[Reply]) -> dict[str, Any]:
             last = replies[-1]
+            checked = _checked(kind, last.text, material.to_json())
             return drafts.add(
                 store,
                 session_id,
@@ -383,6 +385,7 @@ def run(
                 cost_usd=_cost(the_plan.provider, the_plan.model, replies),
                 truncated=last.truncated,
                 seconds=round(sum(r.seconds for r in replies), 1),
+                **checked,
             )
 
         if "cronaca" in the_plan.kinds:
@@ -469,6 +472,7 @@ def import_reply(
     if text is None:
         raise JournalError("journal_reply_empty", file=str(folder / package.REPLY))
     number = int(folder.name.rsplit(".v", 1)[1])
+    material = f"material.v{number:03d}.json"
     return drafts.add(
         store,
         session_id,
@@ -478,13 +482,41 @@ def import_reply(
         template_version=TEMPLATE_VERSION,
         language=language,
         provider="export",
-        material=f"material.v{number:03d}.json",
+        material=material,
         model=None,
         input_tokens=None,
         output_tokens=None,
         cost_usd=None,
         truncated=False,
+        **_checked(kind, text, drafts.read_material(store, session_id, material)),
     )
+
+
+# ----------------------------------------------------------------------------- sources (M2-10)
+
+
+def _checked(kind: Kind, text: str, material: dict[str, Any] | None) -> dict[str, Any]:
+    """The sources summary a chronicle draft keeps in the index; nothing for a chapter."""
+    if kind != "cronaca" or material is None:
+        return {}
+    return {"sources": sources.check(text, *sources.material_ids(material)).summary()}
+
+
+def report(store: SessionStore, session_id: str, file: str) -> sources.Report:
+    """The sources of a chronicle draft, checked against the material of its run."""
+    entry = next((d for d in drafts.index(store, session_id) if d["file"] == file), None)
+    if entry is None:
+        raise FileNotFoundError(file)
+    if entry["kind"] != "cronaca":
+        raise JournalError("sources_chronicle_only")
+    material = drafts.read_material(store, session_id, entry["material"])
+    if material is None:
+        raise JournalError("sources_no_material", file=entry["material"])
+    lines, facts = sources.material_ids(material)
+    if "lines" not in material:  # written before M2-10: the transcript as it is now
+        merged = tr_mod.read_merged(store, session_id) or {}
+        lines = [ln["id"] for ln in merged.get("lines") or [] if ln.get("id")]
+    return sources.check(drafts.read(store, session_id, file), lines, facts)
 
 
 def language_for(cfg: CampaignConfig | None, ui: str | None) -> Language:

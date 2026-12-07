@@ -110,7 +110,8 @@ the saves, the transcript, the previous session's chronicle), with whom it will 
 the most it may cost; a paid model asks before sending. It writes the **chronicle** first, a
 factual account where each point cites the transcript line or the save fact it comes from, then
 the **chapter**, a comic prose retelling written from the chronicle. Every run keeps a new
-version: nothing is overwritten. The journal's language is a campaign setting, separate from the
+version: nothing is overwritten. Reading a chronicle shows how many of its points cite their
+sources (the goal is 90 %), the points without any and the ids the model made up. The journal's language is a campaign setting, separate from the
 interface's. A long session on a local model is summarised in blocks first. With the prompt
 package, **Prepare the package** opens a folder: paste its files into any chat, paste the reply
 into `risposta.md` and choose **Import the reply**.

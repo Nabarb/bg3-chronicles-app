@@ -535,6 +535,17 @@
             ],
             "title": "Seconds"
           },
+          "sources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftSources"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chronicles only"
+          },
           "summaries": {
             "anyOf": [
               {
@@ -577,6 +588,42 @@
           "material"
         ],
         "title": "Draft",
+        "type": "object"
+      },
+      "DraftSources": {
+        "description": "How many claims of a chronicle cite the material they come from (M2-10).",
+        "properties": {
+          "claims": {
+            "title": "Claims",
+            "type": "integer"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "sourced": {
+            "title": "Sourced",
+            "type": "integer"
+          },
+          "uncertain": {
+            "description": "Claims the model marked (?)",
+            "title": "Uncertain",
+            "type": "integer"
+          },
+          "unknown": {
+            "description": "Cited ids the material does not have",
+            "title": "Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "claims",
+          "sourced",
+          "percent",
+          "uncertain",
+          "unknown"
+        ],
+        "title": "DraftSources",
         "type": "object"
       },
       "DraftText": {
@@ -3023,6 +3070,121 @@
         "title": "SnapshotFiles",
         "type": "object"
       },
+      "SourceClaim": {
+        "properties": {
+          "line": {
+            "description": "1-based line of the draft",
+            "title": "Line",
+            "type": "integer"
+          },
+          "refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "sourced": {
+            "title": "Sourced",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "uncertain": {
+            "title": "Uncertain",
+            "type": "boolean"
+          },
+          "unknown": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown",
+            "type": "array"
+          }
+        },
+        "required": [
+          "line",
+          "section",
+          "text",
+          "refs",
+          "unknown",
+          "uncertain",
+          "sourced"
+        ],
+        "title": "SourceClaim",
+        "type": "object"
+      },
+      "SourceReport": {
+        "properties": {
+          "claims": {
+            "title": "Claims",
+            "type": "integer"
+          },
+          "items": {
+            "description": "Every claim, in the order of the draft",
+            "items": {
+              "$ref": "#/components/schemas/SourceClaim"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "sourced": {
+            "title": "Sourced",
+            "type": "integer"
+          },
+          "target": {
+            "description": "Percent of sourced claims a chronicle should reach",
+            "title": "Target",
+            "type": "number"
+          },
+          "uncertain": {
+            "description": "Claims the model marked (?)",
+            "title": "Uncertain",
+            "type": "integer"
+          },
+          "unknown": {
+            "description": "Cited ids the material does not have",
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "unknown_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown Refs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "claims",
+          "sourced",
+          "percent",
+          "uncertain",
+          "unknown",
+          "target",
+          "unknown_refs",
+          "items"
+        ],
+        "title": "SourceReport",
+        "type": "object"
+      },
       "Timeline": {
         "description": "The session's transcript, saves and game dialogs in the time of the recording (M2-07).",
         "properties": {
@@ -5326,6 +5488,73 @@
           }
         ],
         "summary": "Draft",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/drafts/{file}/sources": {
+      "get": {
+        "description": "The claims of a chronicle draft and the sources they cite, checked against the material\nof its run (M2-10).",
+        "operationId": "draft_sources_api_sessions__session_id__drafts__file__sources_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "title": "File",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Draft Sources",
         "tags": [
           "journal"
         ]

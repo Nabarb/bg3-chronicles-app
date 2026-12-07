@@ -586,6 +586,16 @@ DraftKind = Literal["cronaca", "racconto"]
 JournalLanguage = Literal["it", "en"]
 
 
+class DraftSources(BaseModel):
+    """How many claims of a chronicle cite the material they come from (M2-10)."""
+
+    claims: int
+    sourced: int
+    percent: float
+    uncertain: int = Field(description="Claims the model marked (?)")
+    unknown: int = Field(description="Cited ids the material does not have")
+
+
 class Draft(BaseModel):
     kind: DraftKind
     version: int
@@ -604,6 +614,23 @@ class Draft(BaseModel):
     seconds: float | None = None
     material: str
     summaries: str | None = None
+    sources: DraftSources | None = Field(None, description="Chronicles only")
+
+
+class SourceClaim(BaseModel):
+    line: int = Field(description="1-based line of the draft")
+    section: str | None
+    text: str
+    refs: list[str]
+    unknown: list[str]
+    uncertain: bool
+    sourced: bool
+
+
+class SourceReport(DraftSources):
+    target: float = Field(description="Percent of sourced claims a chronicle should reach")
+    unknown_refs: list[str]
+    items: list[SourceClaim] = Field(description="Every claim, in the order of the draft")
 
 
 class DraftText(BaseModel):

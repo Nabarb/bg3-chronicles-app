@@ -79,6 +79,19 @@ def latest_text(store: SessionStore, session_id: str, kind: Kind) -> str | None:
         return None
 
 
+def read_material(store: SessionStore, session_id: str, file: str) -> dict[str, Any] | None:
+    """A saved material file of a run, None when missing or unreadable."""
+    if not re.fullmatch(r"material\.v\d{3,}\.json", file):
+        return None
+    try:
+        data: dict[str, Any] = json.loads(
+            (folder(store, session_id) / file).read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return None
+    return data
+
+
 def next_run(store: SessionStore, session_id: str) -> int:
     """The number of a new run of the generator: one above every material written so far."""
     used = [

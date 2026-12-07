@@ -23,6 +23,7 @@
   let live = $state<Schemas['JournalPartial'] | null>(null)
   let open = $state<string | null>(null)
   let text = $state('')
+  let checked = $state<Schemas['SourceReport'] | null>(null)
   let packaged = $state<Partial<Record<Kind, string>>>({})
 
   async function load(id: string): Promise<void> {
@@ -59,6 +60,12 @@
 
   function money(n: number | null | undefined): string {
     return n === null || n === undefined ? '?' : n.toLocaleString(i18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  }
+
+  const TARGET = 90 // percent of claims with sources a chronicle should reach (M2-10)
+
+  function percent(n: number): string {
+    return `${n.toLocaleString(i18n.locale, { maximumFractionDigits: 1 })}%`
   }
 
   function begin(kind: Kind | null): void {
@@ -98,7 +105,10 @@
       return
     }
     try {
-      text = (await call(api.GET('/api/sessions/{session_id}/drafts/{file}', { params: { path: { session_id: session.session_id, file } } }))).text
+      const path = { session_id: session.session_id, file }
+      text = (await call(api.GET('/api/sessions/{session_id}/drafts/{file}', { params: { path } }))).text
+      // a chronicle shows which of its claims cite their sources (M2-10)
+      checked = file.startsWith('cronaca.') ? await call(api.GET('/api/sessions/{session_id}/drafts/{file}/sources', { params: { path } })) : null
       open = file
     } catch (err) {
       report(err)
@@ -217,6 +227,7 @@
             <th>{t('journal_col_when')}</th>
             <th>{t('journal_col_model')}</th>
             <th>{t('journal_col_cost')}</th>
+            <th>{t('journal_col_sources')}</th>
             <th></th>
           </tr>
         </thead>
@@ -228,10 +239,35 @@
               <td>{new Date(d.created_at).toLocaleString(i18n.locale, { dateStyle: 'medium', timeStyle: 'short' })}</td>
               <td>{d.model ?? t(`llm_provider_${d.provider}`)}</td>
               <td class="num">{d.cost_usd === null ? '—' : `${money(d.cost_usd)} $`}</td>
+              <td class="num">
+                {#if d.sources}
+                  <span class={['pill', d.sources.percent >= TARGET ? 'good' : 'bad']} title={t('journal_sources_title', { sourced: d.sources.sourced, claims: d.sources.claims })}>{percent(d.sources.percent)}</span>
+                {:else}—{/if}
+              </td>
               <td><button class="link" aria-expanded={open === d.file} onclick={() => show(d.file)}>{t(open === d.file ? 'journal_hide' : 'journal_show')}</button></td>
             </tr>
             {#if open === d.file}
-              <tr class="text"><td colspan="6"><pre>{text}</pre></td></tr>
+              <tr class="text">
+                <td colspan="7">
+                  {#if checked}
+                    <div class="sources">
+                      <p>{t('journal_sources_summary', { sourced: checked.sourced, claims: checked.claims, percent: percent(checked.percent), target: percent(checked.target) })}</p>
+                      {#if checked.sourced < checked.claims}
+                        <p class="muted small">{t('journal_sources_missing')}</p>
+                        <ul>
+                          {#each checked.items.filter((c) => !c.sourced) as c (c.line)}
+                            <li><span class="muted">{t('journal_sources_line', { line: c.line })}</span> {c.text}</li>
+                          {/each}
+                        </ul>
+                      {/if}
+                      {#if checked.unknown_refs.length}
+                        <p class="muted small">{t('journal_sources_unknown', { ids: checked.unknown_refs.join(', ') })}</p>
+                      {/if}
+                    </div>
+                  {/if}
+                  <pre>{text}</pre>
+                </td>
+              </tr>
             {/if}
           {/each}
         </tbody>
@@ -285,6 +321,15 @@
   table {
     width: 100%;
     margin-bottom: 8px;
+  }
+  .sources {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-left: 2px solid var(--line-soft);
+  }
+  .sources p,
+  .sources ul {
+    margin: 4px 0;
   }
   h3 {
     margin: 16px 0 8px;

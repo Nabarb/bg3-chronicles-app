@@ -141,7 +141,7 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sactions = sess.add_subparsers(
         dest="action",
         metavar="{list,new,show,delete,recording,assign,transcribe,transcript,timeline,"
-        "write,drafts,package,import}",
+        "write,drafts,sources,package,import}",
     )
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
@@ -194,6 +194,10 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sdr = command(sactions, "drafts", "cli_session_drafts")
     sdr.add_argument("id", metavar=t("cli_session_id", loc))
     campaign_option(sdr)
+    ssr = command(sactions, "sources", "cli_session_sources")
+    ssr.add_argument("id", metavar=t("cli_session_id", loc))
+    ssr.add_argument("file", nargs="?", help=t("cli_sources_file", loc))
+    campaign_option(ssr)
     spk = command(sactions, "package", "cli_session_package")
     spk.add_argument("id", metavar=t("cli_session_id", loc))
     spk.add_argument("kind", choices=["cronaca", "racconto"])
@@ -621,7 +625,7 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
                 "dialog": t("cli_timeline_dialog", env.locale),
             }
             print(tl_mod.text(data, labels), end="", file=env.out)
-    elif args.action in ("write", "drafts", "package", "import"):
+    elif args.action in ("write", "drafts", "sources", "package", "import"):
         _journal(env, store, args)
     else:
         if not args.yes:
@@ -630,8 +634,37 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
         env.say("cli_session_deleted_trash" if trashed else "cli_session_deleted_gone", id=args.id)
 
 
+def _sources(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
+    """``session sources``: the claims of a chronicle without sources (M2-10)."""
+    from bg3chronicles.write import drafts, journal
+
+    file = args.file
+    if file is None:
+        latest = drafts.latest(store, args.id, "cronaca")
+        if latest is None:
+            raise CliError("journal_no_chronicle")
+        file = latest["file"]
+    try:
+        report = journal.report(store, args.id, file)
+    except journal.JournalError as err:
+        raise CliError(err.code, **err.params) from err
+    except OSError as err:
+        raise CliError("draft_not_found", file=file) from err
+    data = report.to_json()
+    env.say("cli_sources_summary", file=file, **{k: data[k] for k in ("claims", "sourced")},
+            percent=data["percent"], target=data["target"])  # fmt: skip
+    missing = [c for c in report.claims if not c.sourced]
+    if missing:
+        env.say("cli_sources_missing")
+        for c in missing:
+            env.say("cli_sources_claim", line=c.line, text=c.text)
+    if report.unknown:
+        env.say("cli_sources_unknown", ids=", ".join(report.unknown))
+
+
 def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
-    """``session write|drafts|package|import`` (M2-09); the SDKs load only here."""
+    """``session write|drafts|sources|package|import`` (M2-09, M2-10); the SDKs load only
+    here."""
     from bg3chronicles.write import drafts, journal, keys, llm, material
 
     store.get(args.id)  # session_not_found before anything else
@@ -641,8 +674,13 @@ def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
             env.say("cli_drafts_none")
         for d in entries:
             cost = "-" if d.get("cost_usd") is None else f"{d['cost_usd']:.2f} $"
+            checked = d.get("sources")
+            sourced = t("cli_draft_sources", env.locale, **checked) if checked else ""
             env.say("cli_draft_line", file=d["file"], created=d["created_at"],
-                    model=d.get("model") or d["provider"], cost=cost)  # fmt: skip
+                    model=d.get("model") or d["provider"], cost=cost, sources=sourced)  # fmt: skip
+        return
+    if args.action == "sources":
+        _sources(env, store, args)
         return
     try:
         cfg = load_campaign(store.root)
