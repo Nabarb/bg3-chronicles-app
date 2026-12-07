@@ -22,6 +22,7 @@ from bg3chronicles.api.models import (
     JournalPartial,
     JournalRequest,
     JournalStatus,
+    SourceReport,
 )
 from bg3chronicles.api.routers.llm import error as llm_error
 from bg3chronicles.api.routers.sessions import _error as session_error
@@ -35,6 +36,8 @@ router = APIRouter(tags=["journal"])
 _STATUS = {
     "journal_no_package": 404,
     "journal_reply_empty": 422,
+    "sources_chronicle_only": 422,
+    "sources_no_material": 404,
 }
 
 
@@ -161,6 +164,19 @@ def draft(session_id: str, file: str, ctx: Ctx) -> dict[str, Any]:
     store, _ = _session(ctx, session_id)
     try:
         return {"file": file, "text": drafts.read(store, session_id, file)}
+    except OSError as err:
+        raise ApiError(404, "draft_not_found", file=file) from err
+
+
+@router.get("/sessions/{session_id}/drafts/{file}/sources", response_model=SourceReport)
+def draft_sources(session_id: str, file: str, ctx: Ctx) -> dict[str, Any]:
+    """The claims of a chronicle draft and the sources they cite, checked against the material
+    of its run (M2-10)."""
+    store, _ = _session(ctx, session_id)
+    try:
+        return journal.report(store, session_id, file).to_json()
+    except journal.JournalError as err:
+        raise _journal_error(err) from err
     except OSError as err:
         raise ApiError(404, "draft_not_found", file=file) from err
 

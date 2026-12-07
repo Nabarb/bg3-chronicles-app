@@ -117,7 +117,8 @@ scritto e quanto può costare al massimo; un modello a pagamento chiede conferma
 Scrive prima la **cronaca**, un resoconto dei fatti in cui ogni punto cita la riga della
 trascrizione o il fatto del salvataggio da cui viene, poi il **capitolo**, un racconto comico in
 prosa scritto a partire dalla cronaca. Ogni scrittura tiene una nuova versione: niente viene
-sovrascritto. La lingua del diario è un'impostazione della campagna, separata da quella
+sovrascritto. Leggendo una cronaca vedi quanti dei suoi punti citano le fonti (l'obiettivo è il
+90 %), i punti che non ne hanno e gli id inventati dal modello. La lingua del diario è un'impostazione della campagna, separata da quella
 dell'interfaccia. Una sessione lunga con un modello locale viene prima riassunta a blocchi. Con il
 pacchetto prompt, **Prepara il pacchetto** apre una cartella: incolla i suoi file in qualsiasi
 chat, incolla la risposta in `risposta.md` e scegli **Importa la risposta**.

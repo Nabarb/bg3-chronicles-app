@@ -328,6 +328,10 @@ def test_run(tmp_path: Path) -> None:
     assert store.get(sid)["stages"]["drafts"]
     saved = json.loads((drafts.folder(store, sid) / "material.v001.json").read_text("utf-8"))
     assert saved["schema_version"] == 1 and saved["facts"][0]["id"] == "F01"
+    assert saved["lines"][0] == "L0001" and len(saved["lines"]) == m.sources["transcript_lines"]
+    assert chron["sources"] == {"claims": 1, "sourced": 1, "percent": 100.0, "uncertain": 0,
+                                "unknown": 0}  # fmt: skip
+    assert "sources" not in entries[1]  # a chapter cites nothing
 
     # again, only the chapter: written from the latest chronicle, a new version
     p2 = journal.plan(m, "anthropic", "claude-opus-5-5", "en", ("racconto",))
@@ -424,6 +428,7 @@ def test_package_round_trip(tmp_path: Path) -> None:
     entry = journal.import_reply(store, sid, "cronaca", "it")
     assert entry["file"] == "cronaca.v001.md" and entry["provider"] == "export"
     assert entry["material"] == "material.v001.json" and entry["model"] is None
+    assert entry["sources"]["percent"] == 100.0
     chapter = journal.write_package(store, sid, m, "racconto", "it", "it")
     assert Path(chapter["folder"]).name == "package.racconto.v002"
     assert "# Sessione 04" in (Path(chapter["folder"]) / package.INSTRUCTIONS).read_text("utf-8")
@@ -454,3 +459,36 @@ def test_table_when_everyone_has_a_player() -> None:
     )
     assert material.table(cfg) == [{"player": "a", "characters": [], "guides": ["Lae'zel"]}]
     assert material._who(cfg, "a", "a#0") == "a"  # guides a companion, plays nobody
+
+
+def test_sources_report(tmp_path: Path) -> None:
+    store, sid = session(tmp_path)
+    m = material.build(store, sid, campaign(store.root))
+
+    class Cites(FakeBackend):
+        def write(self, prompt: Prompt, on_text: Any, token: CancelToken) -> Reply:
+            reply = super().write(prompt, on_text, token)
+            text = "# S\n## Cronaca\n- a [L0001, F01]\n- b [L0002]\n- c *(?)*\n- d [F999]\n"
+            return Reply(text, reply.model, reply.input_tokens, reply.output_tokens,
+                         reply.truncated, reply.seconds)  # fmt: skip
+
+    journal.run(store, sid, m, journal.plan(m, "export", None, "it"), Cites())
+    report = journal.report(store, sid, "cronaca.v001.md")
+    assert [c.sourced for c in report.claims] == [True, True, False, False]
+    assert report.percent == 50.0 and report.unknown == ["F999"]
+    assert drafts.latest(store, sid, "cronaca")["sources"]["percent"] == 50.0  # type: ignore[index]
+    with pytest.raises(journal.JournalError, match="sources_chronicle_only"):
+        journal.report(store, sid, "racconto.v001.md")
+    with pytest.raises(FileNotFoundError):
+        journal.report(store, sid, "cronaca.v009.md")
+
+    # material written before M2-10, without line ids: the transcript as it is now
+    path = drafts.folder(store, sid) / "material.v001.json"
+    data = json.loads(path.read_text("utf-8"))
+    del data["lines"]
+    path.write_text(json.dumps(data), "utf-8")
+    assert journal.report(store, sid, "cronaca.v001.md").percent == 50.0
+    path.unlink()
+    with pytest.raises(journal.JournalError, match="sources_no_material"):
+        journal.report(store, sid, "cronaca.v001.md")
+    assert drafts.read_material(store, sid, "../session.json") is None

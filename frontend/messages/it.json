@@ -643,6 +643,12 @@
   "journal_col_when": "Scritta",
   "journal_col_model": "Modello",
   "journal_col_cost": "Costo",
+  "journal_col_sources": "Fonti",
+  "journal_sources_title": "{sourced} affermazioni su {claims} citano le fonti",
+  "journal_sources_summary": "{sourced} affermazioni su {claims} citano le fonti: {percent} (obiettivo {target}).",
+  "journal_sources_missing": "Senza fonti:",
+  "journal_sources_line": "riga {line}",
+  "journal_sources_unknown": "Id che non sono nel materiale: {ids}",
   "journal_truncated": "troncata",
   "journal_show": "Leggi",
   "journal_hide": "Nascondi",
@@ -663,5 +669,7 @@
   "error_journal_no_package": "Non c'è ancora un pacchetto per questa nota: preparalo prima.",
   "error_journal_reply_empty": "La risposta è vuota: incollala in {file} e salva.",
   "error_journal_running": "Il diario di questa sessione è già in scrittura.",
-  "error_draft_not_found": "Bozza {file} non trovata."
+  "error_draft_not_found": "Bozza {file} non trovata.",
+  "error_sources_chronicle_only": "Solo la cronaca cita le fonti.",
+  "error_sources_no_material": "Manca il materiale di questa bozza ({file}): non si possono controllare le fonti."
 }

@@ -522,6 +522,8 @@ def test_session_journal(saves: Path, tmp_path: Path, monkeypatch: pytest.Monkey
     run("setup", "--ui-language", "en")
     code, out, _ = run("session", "drafts", sid, "--campaign", root)
     assert code == 0 and out.strip() == "No drafts yet."
+    code, _, err = run("session", "sources", sid, "--campaign", root)
+    assert code == 1 and err  # no chronicle yet
     code, out, err = run("session", "write", sid, "--campaign", root)
     assert code == 1 and "claude-opus-5-5" in out and "--yes" in err
     code, _, err = run("session", "write", sid, "--yes", "--campaign", root)
@@ -534,6 +536,13 @@ def test_session_journal(saves: Path, tmp_path: Path, monkeypatch: pytest.Monkey
     assert code == 0 and "racconto.v002.md" in out
     code, out, _ = run("session", "drafts", sid, "--campaign", root)
     assert len(out.splitlines()) == 3 and "claude-opus-5-5" in out
+    assert "100.0% sourced" in out.splitlines()[0] and "sourced" not in out.splitlines()[1]
+    code, out, _ = run("session", "sources", sid, "--campaign", root)
+    assert code == 0 and "1 of 1 claims" in out and "Without" not in out
+    code, _, err = run("session", "sources", sid, "racconto.v001.md", "--campaign", root)
+    assert code == 1 and "chronicle" in err
+    code, _, err = run("session", "sources", sid, "cronaca.v009.md", "--campaign", root)
+    assert code == 1 and "cronaca.v009.md" in err
 
     run("llm", "use", "export")
     code, out, _ = run("session", "write", sid, "--campaign", root)
@@ -541,9 +550,12 @@ def test_session_journal(saves: Path, tmp_path: Path, monkeypatch: pytest.Monkey
     code, _, err = run("session", "import", sid, "cronaca", "--campaign", root)
     assert code == 1 and "risposta.md" in err
     folder = store.path(sid) / "drafts" / "package.cronaca.v003"
-    (folder / package.REPLY).write_text("# Imported", encoding="utf-8")
+    reply = "\n".join(["# Imported", "## Cronaca", "- x", "- y [L9999]"])
+    (folder / package.REPLY).write_text(reply, encoding="utf-8")
     code, out, _ = run("session", "import", sid, "cronaca", "--campaign", root)
     assert code == 0 and "cronaca.v002.md" in out
+    code, out, _ = run("session", "sources", sid, "--campaign", root)
+    assert "0 of 2 claims" in out and "line 3: x" in out and "material: L9999" in out
     code, out, _ = run("session", "package", sid, "racconto", "--campaign", root)
     assert code == 0 and "package.racconto.v004" in out
     code, _, err = run("session", "import", sid, "racconto", "--campaign", root)

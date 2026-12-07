@@ -375,7 +375,25 @@ summaries.v001.json    # the block summaries of run 1, when the transcript was s
 package.cronaca.v001/  # a prompt package (M2-08) and its risposta.md
 ```
 
-`session.json` keeps the latest version of each kind in its `drafts` stage.
+`session.json` keeps the latest version of each kind in its `drafts` stage. The material file
+also lists the transcript line ids the prompt was written from (`lines`), so a chronicle's
+citations are checked against what the model saw, even after a new transcription.
+
+### Sources (`bg3chronicles.write.sources`, M2-10)
+
+The validator splits a chronicle into **claims**: list items and paragraphs from its first `##`
+section on. Headings, rules, quotes, code blocks, `**Label:** [[link]]` lines and items that only
+introduce sub-items (ending with `:`) are not claims. Ids are read in square brackets or
+parentheses (`[L0123, F07]`, `(L0123)`, `[L0123-L0130]` cites both ends) and compared by number,
+so `L123` is `L0123`. A claim is **sourced** when it cites at least one id of its run's material;
+ids the material lacks are **unknown**; `(?)` marks a claim as **uncertain**. The target is 90 %
+of claims sourced.
+
+Each chronicle entry of `drafts.json` keeps `sources`: `claims`, `sourced`, `percent`,
+`uncertain`, `unknown`. `GET /api/sessions/{id}/drafts/{file}/sources` returns the full report:
+those counts, `target`, `unknown_refs` and `items` (every claim with `line`, `section`, `text`,
+`refs`, `unknown`, `uncertain`, `sourced`); 422 `sources_chronicle_only` for a chapter, 404
+`sources_no_material`. CLI: `bg3c session sources <id> [file]`.
 
 API: `GET /api/sessions/{id}/journal` (language, drafts, material counts, plan or
 `plan_error`, latest packages), `POST` the same path (`kinds`, `confirmed_cost`; 202 with a
@@ -383,7 +401,7 @@ API: `GET /api/sessions/{id}/journal` (language, drafts, material counts, plan o
 `GET .../journal/partial` (the text streamed so far), `GET /api/sessions/{id}/drafts/{file}`,
 `POST .../journal/package`, `.../journal/package/open`, `.../journal/import` and
 `PUT /api/campaign/journal-language`. CLI: `bg3c session write <id> [--only cronaca|racconto]
-[--yes]`, `bg3c session drafts|package|import`.
+[--yes]`, `bg3c session drafts|sources|package|import`.
 
 ## Semantic diff (M1-11)
 

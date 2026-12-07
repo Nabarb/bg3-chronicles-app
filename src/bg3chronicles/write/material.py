@@ -75,6 +75,7 @@ class Material:
             "table": self.table,
             "state": self.state,
             "facts": self.facts,
+            "lines": [e["id"] for e in self.events if e["kind"] == "line"],  # citable (M2-10)
             "previous": self.previous is not None,
             "sources": self.sources,
         }

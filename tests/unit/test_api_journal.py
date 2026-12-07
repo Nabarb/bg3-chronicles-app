@@ -91,6 +91,14 @@ def test_write(app: tuple[TestClient, AppContext, str], monkeypatch: pytest.Monk
     r = c.get(f"/api/sessions/{sid}/drafts/session.json", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "draft_not_found"
     assert c.get(url(sid, "/partial"), headers=AUTH).json() is None
+    assert s["drafts"][0]["sources"]["percent"] == 100.0 and s["drafts"][1]["sources"] is None
+    rep = c.get(f"/api/sessions/{sid}/drafts/cronaca.v001.md/sources", headers=AUTH).json()
+    assert rep["claims"] == rep["sourced"] == 1 and rep["target"] == 90.0
+    assert rep["items"][0]["refs"] == ["L0001"] and rep["unknown_refs"] == []
+    r = c.get(f"/api/sessions/{sid}/drafts/racconto.v001.md/sources", headers=AUTH)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "sources_chronicle_only"
+    r = c.get(f"/api/sessions/{sid}/drafts/cronaca.v007.md/sources", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "draft_not_found"
     assert c.get(f"/api/sessions/{sid}", headers=AUTH).json()["stages"]["drafts"]
 
     # only the chapter now that a chronicle exists

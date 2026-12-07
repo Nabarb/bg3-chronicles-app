@@ -87,6 +87,7 @@ bg3c llm key anthropic                            # API key, into the Credential
 bg3c llm check                                    # free connection test
 bg3c session write 2026-12-03_s04                 # the chronicle and the chapter
 bg3c session drafts 2026-12-03_s04                # every version written
+bg3c session sources 2026-12-03_s04               # which claims cite their sources
 bg3c diff                      # the last two snapshots
 bg3c export --print            # the note of the latest snapshot
 ```

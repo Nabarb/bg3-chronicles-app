@@ -50,6 +50,9 @@ All notable changes to BG3 Chronicles. The format follows
   English) is a campaign setting, separate from the interface. Long sessions are summarised in
   blocks when they don't fit the model. With the prompt package, prepare the folder and import
   the reply. Also `bg3c session write|drafts|package|import`.
+- **Sources of the chronicle:** each chronicle draft shows how many of its points cite a
+  transcript line or a save fact (the goal is 90 %); reading it lists the points without
+  sources and the ids the model made up. Also `bg3c session sources`.
 - Errors of a background job (such as a recording that is already in another session) are now
   shown with their own message.
 
