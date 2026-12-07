@@ -59,7 +59,7 @@ con le domande frequenti.
 - **Tutto resta sul tuo PC.** Niente account, niente telemetria, nessun controllo degli
   aggiornamenti in background. L'app va in rete solo quando glielo chiedi: per attivare la
   trascrizione (motore da PyPI, modello Whisper da Hugging Face, cuBLAS per le schede NVIDIA, tutto
-  con versione fissa e SHA-256 controllato) e, con il diario (in arrivo), per mandare il materiale
+  con versione fissa e SHA-256 controllato) e, con il diario, per mandare il materiale
   della sessione a Claude o OpenAI se hai scelto uno dei due. Con Ollama resta sul PC; oppure
   l'app scrive un pacchetto di prompt da incollare in qualsiasi chat. Le chiavi API stanno nel
   Gestore credenziali di Windows. La finestra parla solo con un server locale su `127.0.0.1`,
@@ -86,6 +86,8 @@ bg3c session timeline 2026-12-03_s04              # con i salvataggi e i dialogh
 bg3c llm use anthropic                            # chi scrive il diario
 bg3c llm key anthropic                            # chiave API, nel Gestore credenziali
 bg3c llm check                                    # prova della connessione, gratuita
+bg3c session write 2026-12-03_s04                 # la cronaca e il capitolo
+bg3c session drafts 2026-12-03_s04                # tutte le versioni scritte
 bg3c diff                      # gli ultimi due snapshot
 bg3c export --print            # la nota dell'ultimo snapshot
 ```

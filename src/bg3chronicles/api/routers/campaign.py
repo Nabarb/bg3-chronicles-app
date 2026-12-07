@@ -131,6 +131,13 @@ def put_config(
 ) -> dict[str, Any]:
     """Validate and write ``campaign.toml``."""
     store = campaign_or_409(ctx)
+    language = req.journal_language
+    if "journal_language" not in req.model_fields_set:  # an older page: keep the file's
+        try:
+            current = campaign_cfg.load(store.root)
+        except campaign_cfg.CampaignConfigError:
+            current = None
+        language = current.journal_language if current else None  # type: ignore[assignment]
     cfg = campaign_cfg.CampaignConfig(
         name=req.name,
         players=[campaign_cfg.Player(p.nickname, p.discord) for p in req.players],
@@ -140,6 +147,7 @@ def put_config(
         export_dir=req.export_dir,
         glossary=req.glossary,
         glossary_exclude=req.glossary_exclude,
+        journal_language=language,
     )
     try:
         written = campaign_cfg.save(cfg, store.root)

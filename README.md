@@ -59,7 +59,7 @@ with an FAQ.
   start or Settings) or ask for another model. It then downloads the speech recognition engine
   (about 90 MB of Python packages from PyPI), the Whisper model from Hugging Face and, on NVIDIA
   graphics cards, the cuBLAS library from PyPI, all pinned to a version and checked by SHA-256.
-  Recordings and transcripts stay local. The journal (coming next) is written by the language
+  Recordings and transcripts stay local. The journal is written by the language
   model you choose: with Claude or OpenAI the session's material goes to them, and only when you
   ask for a journal; with Ollama it stays on your PC; or the app writes a prompt package you paste
   into any chat. API keys stay in the Windows Credential Manager. The window talks only to a
@@ -85,6 +85,8 @@ bg3c session timeline 2026-12-03_s04              # with the saves and the game'
 bg3c llm use anthropic                            # who writes the journal
 bg3c llm key anthropic                            # API key, into the Credential Manager
 bg3c llm check                                    # free connection test
+bg3c session write 2026-12-03_s04                 # the chronicle and the chapter
+bg3c session drafts 2026-12-03_s04                # every version written
 bg3c diff                      # the last two snapshots
 bg3c export --print            # the note of the latest snapshot
 ```

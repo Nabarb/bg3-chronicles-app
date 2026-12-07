@@ -4,7 +4,7 @@
   // test.
   import { api, call, type Schemas } from '../api/client'
   import { report } from '../errors.svelte'
-  import { t } from '../i18n.svelte'
+  import { i18n, t } from '../i18n.svelte'
 
   type Status = Schemas['LlmStatus']
   type ProviderId = Schemas['LlmSettings']['provider']
@@ -64,7 +64,7 @@
   }
 
   function money(n: number): string {
-    return n.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })
+    return n.toLocaleString(i18n.locale, { maximumFractionDigits: 2, minimumFractionDigits: 2 })
   }
 
   const provider = $derived(status?.providers.find((p) => p.id === status?.settings.provider))
@@ -126,7 +126,7 @@
           {#if listed && listed.input !== null && listed.output !== null}
             {t('llm_model_price', { input: money(listed.input), output: money(listed.output) })}
             {#if listed.long_from && listed.long_input !== null && listed.long_output !== null}
-              · {t('llm_model_price_long', { from: listed.long_from.toLocaleString(), input: money(listed.long_input), output: money(listed.long_output) })}
+              · {t('llm_model_price_long', { from: listed.long_from.toLocaleString(i18n.locale), input: money(listed.long_input), output: money(listed.long_output) })}
             {/if}
           {:else}
             {t('llm_model_no_price')}

@@ -154,7 +154,9 @@ def test_anthropic_write() -> None:
 
     fake = FakeAnthropic(claude_message("max_tokens"), ("x",))
     backend = llm.AnthropicBackend("sk-test", "claude-haiku-5-5", client=fake)
-    assert backend.write(PROMPT, lambda s: None, CancelToken()).truncated
+    short = Prompt("s", "u", max_output=500)
+    assert backend.write(short, lambda s: None, CancelToken()).truncated
+    assert fake.calls[0]["max_tokens"] == 500
     assert "betas" not in fake.calls[0]  # no server-side fallback on Haiku
 
 
@@ -337,6 +339,7 @@ def test_ollama_write() -> None:
     )  # fmt: skip
     url, body = seen[0]
     assert url == "http://pc:11434/api/chat" and body["stream"] is True
+    assert body["options"] == {"num_ctx": llm.OLLAMA_CONTEXT, "num_predict": llm.MAX_OUTPUT}
     assert body["messages"][0] == {"role": "system", "content": PROMPT.system}
 
 

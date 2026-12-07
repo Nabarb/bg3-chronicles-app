@@ -284,5 +284,21 @@
   "cli_error_no_gpu": "Nessuna GPU NVIDIA trovata: usa --device cpu o auto.",
   "cli_error_model_needs_gpu": "{model} richiede una GPU NVIDIA: sulla CPU usa large-v3-turbo o small.",
   "cli_error_download_failed": "Il download non è riuscito ({detail}): controlla la connessione e riprova; riprende da dove si era fermato.",
-  "cli_error_download_corrupt": "Il file scaricato è danneggiato: riprova."
+  "cli_error_download_corrupt": "Il file scaricato è danneggiato: riprova.",
+  "cli_session_write": "scrive il diario (cronaca e racconto) con il modello linguistico",
+  "cli_write_only": "solo questa nota",
+  "cli_write_yes": "invia senza chiedere, anche quando costa",
+  "cli_session_drafts": "elenca le bozze del diario",
+  "cli_session_package": "scrive il pacchetto di prompt di una nota",
+  "cli_session_import": "importa la risposta incollata in un pacchetto",
+  "cli_drafts_none": "Ancora nessuna bozza.",
+  "cli_draft_line": "{file}  {created}  {model}  {cost}",
+  "cli_draft_saved": "Bozza salvata: {file}",
+  "cli_journal_package": "Pacchetto di prompt ({kind}) in {folder}: incolla istruzioni.md e gli allegati in una chat, incolla la risposta in risposta.md, poi lancia bg3c session import.",
+  "cli_journal_plan": "{provider} {model}: {steps} richieste ({blocks} blocchi di trascrizione), circa {input} token inviati, al massimo {output} ricevuti, al massimo {cost}.",
+  "cli_error_journal_needs_yes": "La scrittura può costare fino a {cost}: rilancia con --yes per inviare.",
+  "cli_error_journal_no_snapshot": "La sessione non ha uno snapshot \"dopo\": sceglilo prima.",
+  "cli_error_journal_no_chronicle": "Non c'è ancora una cronaca: il racconto si scrive da quella.",
+  "cli_error_journal_no_package": "Non c'è ancora un pacchetto {kind}: scrivilo con bg3c session package.",
+  "cli_error_journal_reply_empty": "La risposta è vuota: incollala in {file} e salva."
 }

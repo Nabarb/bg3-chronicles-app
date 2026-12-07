@@ -30,7 +30,8 @@ from bg3chronicles.write.pricing import OLLAMA_URL, PROVIDERS, Provider, default
 if TYPE_CHECKING:
     import httpx
 
-MAX_OUTPUT = 32_000
+MAX_OUTPUT = 32_000  # reply tokens when a prompt sets no limit
+OLLAMA_CONTEXT = 32_768  # tokens of context asked of Ollama (its default is far smaller)
 TIMEOUT = 600.0  # seconds without a byte before giving up on a reply
 # Claude models whose refusals the API can hand to another model (server-side fallback)
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -50,6 +51,7 @@ class Prompt:
     system: str
     user: str
     attachments: tuple[Attachment, ...] = ()
+    max_output: int = MAX_OUTPUT  # the reply's token limit
 
     def user_text(self) -> str:
         """The request with the attachments before it, each in a tagged block."""
@@ -156,7 +158,7 @@ class AnthropicBackend:
         try:
             with self.client.beta.messages.stream(
                 model=self.model,
-                max_tokens=MAX_OUTPUT,
+                max_tokens=prompt.max_output,
                 system=prompt.system,
                 messages=self._messages(prompt),
                 **extra,
@@ -244,7 +246,7 @@ class OpenAIBackend:
                 model=self.model,
                 instructions=prompt.system,
                 input=prompt.user_text(),
-                max_output_tokens=MAX_OUTPUT,
+                max_output_tokens=prompt.max_output,
             ) as stream:
                 for event in stream:
                     token.check()
@@ -295,6 +297,7 @@ class OllamaBackend:
         body = {
             "model": self.model,
             "stream": True,
+            "options": {"num_ctx": OLLAMA_CONTEXT, "num_predict": prompt.max_output},
             "messages": [
                 {"role": "system", "content": prompt.system},
                 {"role": "user", "content": prompt.user_text()},

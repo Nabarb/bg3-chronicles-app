@@ -1,0 +1,25 @@
+{# Shared parts of the English templates (M2-09). #}
+{% macro table_text(table) -%}
+{% if table %}
+{% for p in table %}
+{% if p.player %}
+- **{{ p.player }}**{% if p.characters %} plays {{ p.characters | join(", ") }}{% endif %}{% if p.guides %}{% if p.characters %}; also guides {% else %} guides {% endif %}{{ p.guides | join(", ") }}{% endif %}{{ "" }}
+{% else %}
+- Not assigned to a player: {{ p.guides | join(", ") }}
+{% endif %}
+{% endfor %}
+{% else %}
+- The campaign has no players configured yet: take the names from the transcript.
+{% endif %}
+{%- endmacro %}
+
+{% macro source_rules() -%}
+## How to read the material
+- **Facts** (JSON block): they come from the saves before and after the session and are certain. Each has an id (`F01`, `F02`...). The game's dialogs say which character spoke and who passed or failed the rolls.
+- **Transcript**: the voice call, transcribed automatically, one line per sentence with its id (`L0001`), the time from the start of the recording and who speaks. It has transcription errors: mangled names, invented words. The game's English lines read aloud often survive better than table talk. The `~ dialog` lines mark the game's dialogs at their estimated moment.
+- Rebuild the session in order. Match garbled lines to known Baldur's Gate 3 places, characters, quests and dialogs, and use the canonical names.
+- Keep three layers apart: **in-game events**, **player decisions** (what the table chose and why) and **table chaos** (jokes, bugs, failed rolls, rules arguments, chatter).
+- Attribute a line or an action to a player only when the transcript supports it: the speaker labels are reliable, but a player describing an action is not always the one doing it. Otherwise write "the party" or "someone". The facts say which character acted, not who was at the keyboard.
+- Prefer the facts to guesswork. Don't invent classes, deaths or choices nobody stated.
+- The table may speak another language: quote players in the words they used, followed by a faithful English translation in brackets that keeps the register.
+{%- endmacro %}

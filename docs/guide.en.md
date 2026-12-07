@@ -104,6 +104,17 @@ slower and less fluent. **Prompt package** needs nothing: the app writes the ins
 material into a folder, you paste them into the chat you prefer and paste the reply back.
 **Test the connection** checks the key or the address without paying for anything.
 
+**How is the journal written?**
+On the session page, **Journal** shows what the model will receive (the session's facts from
+the saves, the transcript, the previous session's chronicle), with whom it will be written and
+the most it may cost; a paid model asks before sending. It writes the **chronicle** first, a
+factual account where each point cites the transcript line or the save fact it comes from, then
+the **chapter**, a comic prose retelling written from the chronicle. Every run keeps a new
+version: nothing is overwritten. The journal's language is a campaign setting, separate from the
+interface's. A long session on a local model is summarised in blocks first. With the prompt
+package, **Prepare the package** opens a folder: paste its files into any chat, paste the reply
+into `risposta.md` and choose **Import the reply**.
+
 **How do I transcribe a session?**
 Record the voice call with the Craig bot on Discord, download its zip (any format) and drop it
 on the window, or import it from the session page. Say which player speaks on each track, then

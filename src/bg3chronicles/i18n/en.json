@@ -284,5 +284,21 @@
   "cli_error_no_gpu": "No NVIDIA GPU found: use --device cpu or auto.",
   "cli_error_model_needs_gpu": "{model} needs an NVIDIA GPU: on the CPU use large-v3-turbo or small.",
   "cli_error_download_failed": "The download did not work ({detail}): check the connection and try again; it resumes where it stopped.",
-  "cli_error_download_corrupt": "The downloaded file is damaged: try again."
+  "cli_error_download_corrupt": "The downloaded file is damaged: try again.",
+  "cli_session_write": "write the journal (chronicle and chapter) with the language model",
+  "cli_write_only": "only this note",
+  "cli_write_yes": "send without asking, even when it costs",
+  "cli_session_drafts": "list the journal drafts",
+  "cli_session_package": "write the prompt package of a note",
+  "cli_session_import": "import the reply pasted into a package",
+  "cli_drafts_none": "No drafts yet.",
+  "cli_draft_line": "{file}  {created}  {model}  {cost}",
+  "cli_draft_saved": "Draft saved: {file}",
+  "cli_journal_package": "Prompt package ({kind}) in {folder}: paste istruzioni.md and the attachments into a chat, paste the reply into risposta.md, then run bg3c session import.",
+  "cli_journal_plan": "{provider} {model}: {steps} requests ({blocks} transcript blocks), about {input} tokens sent, at most {output} received, at most {cost}.",
+  "cli_error_journal_needs_yes": "Writing can cost up to {cost}: run again with --yes to send.",
+  "cli_error_journal_no_snapshot": "The session has no \"after\" snapshot: choose one first.",
+  "cli_error_journal_no_chronicle": "There is no chronicle yet: the chapter is written from it.",
+  "cli_error_journal_no_package": "There is no {kind} package yet: write it with bg3c session package.",
+  "cli_error_journal_reply_empty": "The reply is empty: paste it into {file} and save."
 }
