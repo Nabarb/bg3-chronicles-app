@@ -89,6 +89,19 @@ def test_empty_and_without_frontmatter() -> None:
     assert unclosed.claims == []  # an unclosed frontmatter swallows the note
 
 
+def test_table_rows() -> None:
+    text = (
+        "## Bottino\n"
+        "| Oggetto | Chi | Fonti |\n"
+        "|---|:--:|---:|\n"
+        "| Spada | Nab | [F01] |\n"
+        "| Elmo | Annie | |\n"
+        "- dopo la tabella [F01]\n"
+    )
+    report = sources.check(text, [], ["F01"])
+    assert [(c.line, c.sourced) for c in report.claims] == [(4, True), (5, False), (6, True)]
+
+
 def test_material_ids() -> None:
     lines, facts = sources.material_ids({"lines": ["L0001"], "facts": [{"id": "F01"}]})
     assert lines == ["L0001"] and facts == ["F01"]

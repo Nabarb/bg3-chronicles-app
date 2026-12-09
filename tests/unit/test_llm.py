@@ -486,3 +486,8 @@ def test_package(tmp_path: Path) -> None:
     assert (folder / "README.md").exists()
     assert package.read_reply(folder) == "# Capitolo"
     assert package.read_reply(tmp_path / "nowhere") is None
+
+    alone = tmp_path / "solo"
+    package.write(Prompt("Sei un cronista.\n", "Scrivi."), alone, "it")
+    readme = (alone / "LEGGIMI.md").read_text("utf-8")
+    assert "Allega" not in readme and "istruzioni.md" in readme and "risposta.md" in readme

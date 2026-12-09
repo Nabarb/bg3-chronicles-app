@@ -381,9 +381,10 @@ citations are checked against what the model saw, even after a new transcription
 
 ### Sources (`bg3chronicles.write.sources`, M2-10)
 
-The validator splits a chronicle into **claims**: list items and paragraphs from its first `##`
-section on. Headings, rules, quotes, code blocks, `**Label:** [[link]]` lines and items that only
-introduce sub-items (ending with `:`) are not claims. Ids are read in square brackets or
+The validator splits a chronicle into **claims**: list items, paragraphs and table rows (the header
+excluded) from its first `##` section on. Headings, rules, quotes, code blocks,
+`**Label:** [[link]]` lines and items that only introduce sub-items (ending with `:`) are not
+claims. Ids are read in square brackets or
 parentheses (`[L0123, F07]`, `(L0123)`, `[L0123-L0130]` cites both ends) and compared by number,
 so `L123` is `L0123`. A claim is **sourced** when it cites at least one id of its run's material;
 ids the material lacks are **unknown**; `(?)` marks a claim as **uncertain**. The target is 90 %
