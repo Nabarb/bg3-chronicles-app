@@ -30,6 +30,7 @@ _ID = re.compile(r"\b([LF])0*(\d+)\b")
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 _UNCERTAIN = re.compile(r"\(\s*\?\s*\)")
 _WIKILINK = re.compile(r"\[\[[^\]]*\]\]")
+_TABLE_RULE = re.compile(r"^\|?(\s*:?-+:?\s*\|)+\s*(:?-+:?\s*)?$")  # |---|:--:|
 _LABEL = re.compile(r"^\*\*[^*]+:\*\*\s*(\[\[[^\]]*\]\])?$")  # **Racconto:** [[...]]
 
 
@@ -115,7 +116,7 @@ class Report:
 
 def _blocks(text: str) -> list[tuple[int, str | None, str]]:
     """The claim candidates: (line, section, text), list items with their continuation lines
-    and paragraphs joined."""
+    and paragraphs joined; every table row but the header is a claim of its own."""
     lines = text.splitlines()
     i = 0
     if lines and lines[0].strip() == "---":  # frontmatter
@@ -133,6 +134,13 @@ def _blocks(text: str) -> list[tuple[int, str | None, str]]:
                 section = s[3:].strip()
             if out:
                 out[-1][3] = False  # a blank line or a heading closes the block
+            continue
+        if s.startswith("|"):
+            if _TABLE_RULE.match(s):
+                if out and out[-1][0] == n and out[-1][2].startswith("|"):
+                    out.pop()  # the row above the rule is the header
+                continue
+            out.append([n + 1, section, s, False])
             continue
         item = _ITEM.match(raw)
         if item:

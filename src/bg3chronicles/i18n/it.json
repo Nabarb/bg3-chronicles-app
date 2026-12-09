@@ -237,6 +237,7 @@
   "cli_llm_current": "Il diario lo scrive {provider}, modello {model}.",
   "cli_llm_ollama_at": "Ollama all'indirizzo {url}.",
   "llm_package_readme": "# Pacchetto prompt\n\nBG3 Chronicles ha preparato quello che serve a un modello linguistico per scrivere il diario.\n\n1. Apri una chat con il modello che preferisci.\n2. Incolla il contenuto di {instructions}.\n3. Allega (o incolla dopo) questi file: {attachments}.\n4. Copia la risposta in {reply}, salvalo e torna nell'app.",
+  "llm_package_readme_single": "# Pacchetto prompt\n\nBG3 Chronicles ha preparato quello che serve a un modello linguistico per scrivere il diario.\n\n1. Apri una chat con il modello che preferisci.\n2. Incolla il contenuto di {instructions} (o allega il file).\n3. Copia la risposta in {reply}, salvalo e torna nell'app.",
   "cli_error_merged_missing": "La trascrizione di {id} non è ancora completa: esegui prima bg3c session transcribe {id}.",
   "cli_error_llm_key_missing": "Manca la chiave API di {provider}: aggiungila in Impostazioni → Scrittura del diario.",
   "cli_error_llm_auth": "{provider} ha rifiutato la chiave API: controllala o creane una nuova.",

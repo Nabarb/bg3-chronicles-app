@@ -237,6 +237,7 @@
   "cli_llm_current": "The journal is written by {provider}, model {model}.",
   "cli_llm_ollama_at": "Ollama at {url}.",
   "llm_package_readme": "# Prompt package\n\nBG3 Chronicles has prepared what a language model needs to write the journal.\n\n1. Open a chat with the model you prefer.\n2. Paste the contents of {instructions}.\n3. Attach (or paste after it) these files: {attachments}.\n4. Copy the reply into {reply}, save it, and go back to the app.",
+  "llm_package_readme_single": "# Prompt package\n\nBG3 Chronicles has prepared what a language model needs to write the journal.\n\n1. Open a chat with the model you prefer.\n2. Paste the contents of {instructions} (or attach the file).\n3. Copy the reply into {reply}, save it, and go back to the app.",
   "cli_error_merged_missing": "The transcript of {id} is not complete yet: run bg3c session transcribe {id} first.",
   "cli_error_llm_key_missing": "There is no {provider} API key: add it in Settings → Writing the journal.",
   "cli_error_llm_auth": "{provider} refused the API key: check it, or create a new one.",
