@@ -41,11 +41,11 @@ def write(prompt: Prompt, folder: Path, lang: Locale = "it") -> list[str]:
         names.append(name)
     files = {
         README[lang]: t(
-            "llm_package_readme",
+            "llm_package_readme" if names else "llm_package_readme_single",
             lang,
             instructions=INSTRUCTIONS,
             reply=REPLY,
-            attachments=", ".join(names) or "-",
+            attachments=", ".join(names),
         )
         + "\n",
         INSTRUCTIONS: f"{prompt.system.rstrip()}\n\n---\n\n{prompt.user.rstrip()}\n",
