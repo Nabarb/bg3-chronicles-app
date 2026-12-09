@@ -37,7 +37,7 @@ from bg3chronicles.sessions import SessionError, SessionStore
 from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions import timeline as tl_mod
 from bg3chronicles.sessions import transcript as tr_mod
-from bg3chronicles.snapshots import SnapshotError, SnapshotStore
+from bg3chronicles.snapshots import SnapshotError, SnapshotStore, other_run
 from bg3chronicles.snapshots.store import iso_utc
 from bg3chronicles.transcribe import DownloadError, TranscribeError, WhisperTranscriber, runtime
 from bg3chronicles.transcribe.engine import DEVICES
@@ -399,6 +399,7 @@ def cmd_saves(env: Env, args: argparse.Namespace) -> None:
     except CliError:
         store = None
     known = _known(store)
+    run = campaign_cfg.current_run(store.root, store.snapshots()) if store else None
     rows = [
         [t(f"cli_col_{c}", env.locale) for c in ("folder", "date", "level", "mode", "snapshot")]
     ]
@@ -409,7 +410,10 @@ def cmd_saves(env: Env, args: argparse.Namespace) -> None:
             s.folder,
             _when(iso_utc(s.saved_at)) if s.saved_at else "—",
             str(s.party_level or "—"),
-            t("cli_honour", env.locale) if s.honour else "",
+            " ".join(filter(None, (
+                t("cli_honour", env.locale) if s.honour else "",
+                t("cli_other_run", env.locale) if run and s.run_id and s.run_id != run else "",
+            ))),
             known.get((s.name, iso_utc(s.saved_at)), "") if s.saved_at else "",
         ])  # fmt: skip
     if len(rows) == 1:
@@ -450,6 +454,10 @@ def cmd_snapshot(env: Env, args: argparse.Namespace) -> None:
         res = store.import_save(_find_save(args.save), args.label, regenerate=args.regenerate,
                                 progress=env.progress(), **env.inputs())  # fmt: skip
         env.say(f"cli_import_{res.status}", id=res.meta["snapshot_id"])
+        run = campaign_cfg.current_run(store.root, store.snapshots())
+        if other_run(res.meta, {"run_id": run}):
+            env.say("cli_import_other_run", leader=res.meta.get("leader") or "—",
+                    date=_when(res.meta.get("save_time")))  # fmt: skip
     elif args.action == "regenerate":
         if args.all:
             out = store.regenerate_all(progress=env.progress(), **env.inputs())

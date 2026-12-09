@@ -8,6 +8,7 @@ import json
 import os
 import re
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from bg3chronicles import inputs
 from bg3chronicles.api.context import AppContext
-from bg3chronicles.api.deps import Ctx, campaign_or_409
+from bg3chronicles.api.deps import Ctx, campaign_or_409, campaign_run
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
     ImportRequest,
@@ -150,8 +151,22 @@ def extraction_inputs(ctx: AppContext) -> dict[str, Any]:
     return inputs.extraction_inputs(ctx.find_game(), ctx.language, ctx.lookup_root)
 
 
-def describe_import(r: ImportResult) -> dict[str, Any]:
-    return {"status": r.status, "snapshot_id": r.meta["snapshot_id"]}
+def describer(store: SnapshotStore) -> Callable[[ImportResult], dict[str, Any]]:
+    """The job result of an import: ``status``, ``snapshot_id`` and ``other_run``, the leader and
+    save time when the save is of another playthrough than the campaign's (M2-16), else null.
+    Only a warning: the snapshot is imported all the same."""
+
+    def describe(r: ImportResult) -> dict[str, Any]:
+        run = campaign_run(store)
+        other = bool(run and r.meta.get("run_id") and r.meta["run_id"] != run)
+        warning = {"leader": r.meta.get("leader"), "save_time": r.meta.get("save_time")}
+        return {
+            "status": r.status,
+            "snapshot_id": r.meta["snapshot_id"],
+            "other_run": warning if other else None,
+        }
+
+    return describe
 
 
 @router.post("/import", response_model=JobView, status_code=202)
@@ -164,7 +179,7 @@ def import_save(req: ImportRequest, ctx: Ctx) -> dict[str, Any]:
     job = store.import_job(
         lsv, req.session_label, regenerate=req.regenerate, **extraction_inputs(ctx)
     )
-    ctx.jobs.add(job, describe=describe_import)
+    ctx.jobs.add(job, describe=describer(store))
     return ctx.jobs.view(job)
 
 
@@ -204,5 +219,5 @@ async def import_zip(
         raise ApiError(422, err.code, **err.params) from err
     inputs = await run_in_threadpool(extraction_inputs, ctx)
     job = import_zip_job(store, path, found, session_label, delete_zip=True, **inputs)
-    ctx.jobs.add(job, describe=describe_import)
+    ctx.jobs.add(job, describe=describer(store))
     return ctx.jobs.view(job)

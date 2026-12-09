@@ -151,6 +151,14 @@ then **Regenerate all**.
 Ask them for the save folder as a zip and drop it anywhere on the app window: it is imported
 into the open campaign with the current session label.
 
+**A save has the "Other playthrough" badge. What does it mean?**
+Every Baldur's Gate 3 playthrough has its own id, the same in all of its saves. The campaign
+remembers the id of its playthrough (**Campaign → Playthrough**, proposed from the first
+snapshot): saves of another playthrough wear the badge in the browser and, if you import them,
+get a warning with the party leader and the date. They are imported all the same, but those
+snapshots are left out of the session proposal and of the export's comparisons. If the campaign
+follows the wrong playthrough, change the id in **Campaign → Playthrough**.
+
 **Where is my data?**
 Configuration in `%APPDATA%\BG3Chronicles\config.toml`, game tables in
 `%LOCALAPPDATA%\BG3Chronicles\lookup`, snapshots and notes in the campaign folder. Back up the

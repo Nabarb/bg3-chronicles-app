@@ -8,8 +8,10 @@ from bg3chronicles.campaign.config import (
     Character,
     Player,
     candidates,
+    current_run,
     dumps,
     load,
+    run_id,
     save,
     validate,
 )
@@ -22,8 +24,10 @@ __all__ = [
     "Character",
     "Player",
     "candidates",
+    "current_run",
     "dumps",
     "load",
+    "run_id",
     "save",
     "validate",
 ]

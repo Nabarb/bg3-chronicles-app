@@ -102,6 +102,8 @@ def _view(
     roster = _roster(ctx, store, sid) if sid else None
     locale = lang or normalize(ctx.config.ui_language) or system_language()
     settings = cfg or campaign_cfg.CampaignConfig(name=store.root.name)
+    # the playthrough: proposed from the first snapshot until the user saves one (M2-16)
+    settings = dataclasses.replace(settings, run_id=campaign_cfg.run_id(cfg, snaps))
     return {
         "exists": cfg is not None,
         "settings": dataclasses.asdict(settings),
@@ -131,13 +133,16 @@ def put_config(
 ) -> dict[str, Any]:
     """Validate and write ``campaign.toml``."""
     store = campaign_or_409(ctx)
+    try:
+        current = campaign_cfg.load(store.root)
+    except campaign_cfg.CampaignConfigError:
+        current = None
     language = req.journal_language
     if "journal_language" not in req.model_fields_set:  # an older page: keep the file's
-        try:
-            current = campaign_cfg.load(store.root)
-        except campaign_cfg.CampaignConfigError:
-            current = None
         language = current.journal_language if current else None  # type: ignore[assignment]
+    run = req.run_id
+    if "run_id" not in req.model_fields_set:
+        run = current.run_id if current else None
     cfg = campaign_cfg.CampaignConfig(
         name=req.name,
         players=[campaign_cfg.Player(p.nickname, p.discord) for p in req.players],
@@ -148,6 +153,7 @@ def put_config(
         glossary=req.glossary,
         glossary_exclude=req.glossary_exclude,
         journal_language=language,
+        run_id=run,
     )
     try:
         written = campaign_cfg.save(cfg, store.root)

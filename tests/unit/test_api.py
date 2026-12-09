@@ -263,7 +263,9 @@ def test_campaign_import_and_snapshots(client: TestClient, tmp_path: Path) -> No
     assert end["state"] == "done" and end["result"]["status"] == "imported"
     sid = end["result"]["snapshot_id"]
     again = client.post("/api/snapshots/import", headers=AUTH, json=body).json()
-    assert wait(client, again["id"])["result"] == {"status": "duplicate", "snapshot_id": sid}
+    assert wait(client, again["id"])["result"] == {
+        "status": "duplicate", "snapshot_id": sid, "other_run": None,
+    }  # fmt: skip
 
     listed = client.get("/api/snapshots", headers=AUTH).json()
     assert [s["snapshot_id"] for s in listed] == [sid]
@@ -763,7 +765,7 @@ def test_delete_and_regenerate_snapshots(
 
     again = client.post("/api/snapshots/import", headers=AUTH, json={**body, "regenerate": True})
     assert wait(client, again.json()["id"])["result"] == {
-        "status": "regenerated", "snapshot_id": sid,
+        "status": "regenerated", "snapshot_id": sid, "other_run": None,
     }  # fmt: skip
     job = client.post(f"/api/snapshots/{sid}/regenerate", headers=AUTH)
     assert job.status_code == 202 and job.json()["kind"] == "regenerate"

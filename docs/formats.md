@@ -82,13 +82,31 @@ Snapshot id: save time in UTC, `YYYY-MM-DDTHH-MM`, then `_<label slug>` and `-2`
 
 `meta.json` (schema 1): `schema_version`, `snapshot_id`, `created_at`, `save_time` (ISO 8601 UTC,
 from `meta.lsf` `SaveTime`), `game_version`, `lsv_sha256`, `session_label`, `campaign_id` (the
-contract in the architecture note), plus `save_name`, `lsv_file`, `honour`, `party_level` and
-`extraction` (`{"status": "done" | "failed" | "skipped", "texts": bool, "lookup": bool,
-"error"?: str}`).
+contract in the architecture note), plus `save_name`, `lsv_file`, `honour`, `party_level`,
+`leader`, `run_id`, `load_id` and `extraction` (`{"status": "done" | "failed" | "skipped",
+"texts": bool, "lookup": bool, "error"?: str}`).
 
-`index.json` (schema 1): `{"schema_version": 1, "snapshots": [...]}`, one entry per snapshot with
+**Playthrough (M2-16).** `run_id` is `GameSessionID` of the `MetaData` node in the save's
+`meta.lsf`, in lower case: the same in every save of one playthrough (the Honour Mode folder
+`<GameSessionID>__HonourMode` is named after it) and different in a new one. `load_id` is
+`GameID`, which changes on every load, so at most it names a sitting. `leader` is `LeaderName`.
+All three are null when the save has no such field. They are optional, so `meta.json` stays at
+schema 1: snapshots imported before M2-16 get them from their copy of the save when the
+campaign opens (`SnapshotStore.backfill_save_ids`, which reads only `meta.lsf` and records null
+when the copy is missing, so each snapshot is read once) and again on every regeneration.
+`meta.lsf` `TimeStamp` equals `state.json` `game_time_s` (`CurrentGameTime`) in the snapshots
+checked (144241 and 151469 s); `game_time_s` stays the source of the play time.
+
+`same_run(before, after)` decides whether an earlier snapshot can be from the same playthrough
+as a later one: when both have a `run_id`, they must be equal; otherwise the rule before M2-16
+holds (same Honour Mode setting, no less play time). The Markdown export compares a snapshot
+with the latest earlier one not known to be of another playthrough, and the session proposal
+(below) leaves out snapshots of another playthrough than the campaign's.
+
+`index.json` (schema 2): `{"schema_version": 2, "snapshots": [...]}`, one entry per snapshot with
 `snapshot_id`, `save_time`, `session_label`, `save_name`, `game_version`, `lsv_sha256`, `honour`,
-`party_level`, sorted by save time. It is derived from the `meta.json` files alone, so deleting
+`party_level`, `run_id`, sorted by save time. Schema 2 added `run_id` (M2-16); an index of
+another schema is rebuilt when the campaign opens. It is derived from the `meta.json` files alone, so deleting
 it and reopening the campaign rebuilds the same bytes. A save whose hash is already in the store
 is not imported again (`ImportResult.status == "duplicate"`).
 
@@ -109,6 +127,12 @@ example `state_text.json` schema 1) come out at the current schema.
 `{"regenerated", "failed": [{"snapshot_id", "code"}]}`) run as jobs. `POST /api/snapshots/import`
 with `"regenerate": true` regenerates the existing snapshot when the save's hash is already in the
 store (status `regenerated`) and imports normally otherwise.
+
+The result of an import job (`/api/snapshots/import`, `/api/snapshots/import-zip`) is
+`{"status", "snapshot_id", "other_run"}`: `other_run` is `{"leader", "save_time"}` when the save
+is of another playthrough than the campaign's (below), else null. It is a warning: the save is
+imported all the same. `GET /api/saves` marks each save with `run_id` and `other_run`; the CLI's
+`saves` shows "other playthrough" in the mode column and `snapshot import` prints the warning.
 
 
 ## Sessions (`bg3chronicles.sessions`, M2-01)
@@ -136,9 +160,11 @@ sessions/index.json                  # derived from the session.json files only:
 | `transcript` | null, or once every track is transcribed: `model`, `tracks`, `segments`, `languages`, `devices`, `warnings` (`cuda_failed`: the GPU did not work and the CPU was used), `finished_at` |
 | `drafts` | empty until M2-09 |
 
-A new session is proposed with the latest snapshot as "after" and the one just before it as
-"before" when it can be from the same playthrough (same rule as the export: same Honour Mode
-setting, no less play time), the next number (for the first session, the trailing number of the
+A new session is proposed with the latest snapshot of the campaign's playthrough as "after"
+(snapshots whose `run_id` differs from the campaign's are left out, M2-16; when none is left,
+all count). "Before" is the last session's "after" when it is an earlier snapshot of the same
+playthrough, else the snapshot just before "after" when it can be from the same playthrough
+(`same_run`, as the export). Then the next number (for the first session, the trailing number of the
 latest snapshot's label) and the day of the "after" save. A session points to snapshots and never
 copies them: deleting a snapshot leaves its id in the session, and the API and the CLI report it
 in `missing`. Deleting a session sends its folder to the recycle bin and keeps the snapshots.
@@ -478,6 +504,13 @@ player = "nabarb"        # a nickname above; absent: unassigned
 
 `journal_language` (`it` or `en`, optional) is the language of the session journal (M2-09);
 without it the journal follows the interface language.
+
+`run_id` (optional, M2-16) is the playthrough the campaign follows, as `run_id` in the snapshots'
+`meta.json`. Without it, `campaign.run_id` proposes the `run_id` of the oldest snapshot that has
+one; `GET /api/campaign/config` returns that proposal in `settings.run_id`, and `PUT` writes it
+(a request without `run_id` keeps the file's). Saves of another playthrough get a warning when
+imported and an "other playthrough" badge in the saves browser, and are left out of the session
+proposal.
 
 Two optional lists feed the transcription glossary (M2-05, above): `glossary`, names to add
 (at most 200, 80 characters each: `glossary_too_many`, `glossary_term_too_long`), and
