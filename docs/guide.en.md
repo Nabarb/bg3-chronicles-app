@@ -124,8 +124,16 @@ press **Transcribe**. The first time, turn transcription on (in the first-run wi
 graphics card a 3.5-hour session takes about a quarter of an
 hour; on the processor alone, a couple of hours. You can stop and continue later: finished
 tracks are kept. Model, device and audio language are in **Settings**. When every track is
-done, **Show the whole conversation** puts them together in time order, without the lines
-Whisper invents over silence (listed apart, with the reason).
+done, **Read and correct** opens the whole conversation in time order, each player with a colour,
+without the lines Whisper invents over silence (listed apart, with the reason).
+
+**How do I correct the transcript?**
+In **Read and correct**, click the time of a line to hear it from there: the line playing is
+highlighted and the page follows the audio. **Replace everywhere** changes a word or a name in
+every line (whole words, upper or lower case alike) and tells you first how many times it
+occurs; **Correct**, beside each line, changes the text of that line. What Whisper wrote is kept:
+every replacement can be undone, and a corrected line can go back to Whisper's text. The
+timeline and the journal use the corrected text.
 
 **Whisper gets the names wrong: what can I do?**
 **Campaign → Transcription glossary** lists the names Whisper receives: players, characters

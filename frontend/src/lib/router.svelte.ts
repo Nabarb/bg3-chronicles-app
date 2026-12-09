@@ -1,14 +1,15 @@
 // Hash routing: `#/saves`, `#/settings`, `#/snapshots/<id>`, `#/sessions/<id>`... (the app is a single page served
-// by the local API). The optional second segment is the route's parameter.
+// by the local API). The optional second segment is the route's parameter, the third a view inside
+// it (`#/sessions/<id>/transcript`).
 export const routes = ['campaign', 'saves', 'snapshots', 'sessions', 'compare', 'settings', 'setup'] as const
 export type Route = (typeof routes)[number]
 
-type Location = { route: Route; param: string | null }
+type Location = { route: Route; param: string | null; sub: string | null }
 
 function parse(): Location {
-  const m = location.hash.match(/^#\/([\w-]+)(?:\/([^/?#]+))?/)
+  const m = location.hash.match(/^#\/([\w-]+)(?:\/([^/?#]+))?(?:\/([\w-]+))?/)
   const route = routes.find((r) => r === m?.[1]) ?? 'campaign'
-  return { route, param: m?.[2] ? decodeURIComponent(m[2]) : null }
+  return { route, param: m?.[2] ? decodeURIComponent(m[2]) : null, sub: m?.[3] ?? null }
 }
 
 let current = $state<Location>(parse())
@@ -23,10 +24,14 @@ export const router = {
   get param(): string | null {
     return current.param
   },
+  get sub(): string | null {
+    return current.sub
+  },
 }
 
-export function href(route: Route, param?: string): string {
-  return param ? `#/${route}/${encodeURIComponent(param)}` : `#/${route}`
+export function href(route: Route, param?: string, sub?: string): string {
+  const base = param ? `#/${route}/${encodeURIComponent(param)}` : `#/${route}`
+  return param && sub ? `${base}/${sub}` : base
 }
 
 export function go(route: Route, param?: string): void {

@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ErrorDetail(BaseModel):
@@ -511,8 +511,19 @@ class MergedLine(BaseModel):
     track: int
     player: str | None
     username: str
-    text: str
+    text: str = Field(description="The text with the corrections (M2-06) applied")
     confidence: float | None
+    original: str | None = Field(
+        default=None, description="What Whisper wrote, when a correction changed the line"
+    )
+
+
+class CorrectionsApplied(BaseModel):
+    replacements: int = 0
+    edits: int = Field(default=0, description="Line edits applied")
+    stale: list[str] = Field(
+        default_factory=list, description="Edited lines whose original text changed: not applied"
+    )
 
 
 class DroppedSegment(BaseModel):
@@ -532,6 +543,49 @@ class MergedTranscript(BaseModel):
     lines: list[MergedLine]
     dropped: list[DroppedSegment]
     dropped_by_reason: dict[str, int]
+    corrections: CorrectionsApplied = Field(default_factory=CorrectionsApplied)
+
+
+class Replacement(BaseModel):
+    find: str
+    replace: str
+    created_at: str
+
+
+class LineEdit(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_: str = Field(alias="from", description="What Whisper wrote")
+    text: str
+    edited_at: str
+
+
+class Corrections(BaseModel):
+    """``corrections.json``: replacements in the order applied, then line edits by id."""
+
+    schema_version: int
+    replacements: list[Replacement]
+    edits: dict[str, LineEdit]
+
+
+class ReplacementCreate(BaseModel):
+    find: str = Field(min_length=1, max_length=200, description="Whole word or phrase, any case")
+    replace: str = Field(max_length=200)
+
+
+class LineUpdate(BaseModel):
+    text: str = Field(max_length=4000, description="Whisper's text, or empty, removes the edit")
+
+
+class Occurrences(BaseModel):
+    find: str
+    count: int
+    lines: list[str] = Field(description="Ids of the lines where it occurs")
+
+
+class AudioUrl(BaseModel):
+    url: str = Field(description="Address of the track for an audio element, Range requests")
+    expires_at: str
 
 
 class TimelineEvent(BaseModel):

@@ -34,6 +34,7 @@ from bg3chronicles.lookup import build_cache, cache_status, default_root, langua
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.save import list_saves
 from bg3chronicles.sessions import SessionError, SessionStore
+from bg3chronicles.sessions import corrections as fix_mod
 from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions import timeline as tl_mod
 from bg3chronicles.sessions import transcript as tr_mod
@@ -140,8 +141,8 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sess = command(sub, "session", "cli_session")
     sactions = sess.add_subparsers(
         dest="action",
-        metavar="{list,new,show,delete,recording,assign,transcribe,transcript,timeline,"
-        "write,drafts,sources,package,import}",
+        metavar="{list,new,show,delete,recording,assign,transcribe,transcript,replace,line,"
+        "timeline,write,drafts,sources,package,import}",
     )
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
@@ -182,6 +183,17 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     stt = command(sactions, "transcript", "cli_session_transcript")
     stt.add_argument("id", metavar=t("cli_session_id", loc))
     campaign_option(stt)
+    srp = command(sactions, "replace", "cli_session_replace_words")
+    srp.add_argument("id", metavar=t("cli_session_id", loc))
+    srp.add_argument("find", metavar=t("cli_find", loc), help=t("cli_replace_find", loc))
+    srp.add_argument("new", metavar=t("cli_new_text", loc), help=t("cli_replace_new", loc))
+    srp.add_argument("--preview", action="store_true", help=t("cli_replace_preview", loc))
+    campaign_option(srp)
+    sln = command(sactions, "line", "cli_session_line")
+    sln.add_argument("id", metavar=t("cli_session_id", loc))
+    sln.add_argument("line", metavar="L0001", help=t("cli_line_id", loc))
+    sln.add_argument("text", metavar=t("cli_new_text", loc), help=t("cli_line_text", loc))
+    campaign_option(sln)
     stl = command(sactions, "timeline", "cli_session_timeline")
     stl.add_argument("id", metavar=t("cli_session_id", loc))
     stl.add_argument("--json", action="store_true", help=t("cli_timeline_json", loc))
@@ -615,6 +627,19 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
         if merged is None:
             raise CliError("merged_missing", id=args.id)
         print(tr_mod.merged_text(merged), end="", file=env.out)
+    elif args.action == "replace":
+        merged = tr_mod.merged_or_error(store, args.id)
+        found = fix_mod.occurrences(merged["lines"], args.find)
+        if args.preview:
+            env.say("cli_replace_count", find=args.find, count=found["count"],
+                    lines=len(found["lines"]))  # fmt: skip
+        else:
+            tr_mod.replace(store, args.id, args.find, args.new)
+            env.say("cli_replace_done", find=args.find, new=args.new, count=found["count"])
+    elif args.action == "line":
+        merged = tr_mod.edit_line(store, args.id, args.line, args.text)
+        line = next(x for x in merged["lines"] if x["id"] == args.line)
+        env.say("cli_line_done", line=args.line, text=line["text"])
     elif args.action == "timeline":
         data = tl_mod.write(store, args.id)
         if args.json:

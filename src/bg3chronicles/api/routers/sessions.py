@@ -1,9 +1,11 @@
 """Play sessions of the open campaign (M2-01): list, propose, create, edit, delete; their
 Craig recording (M2-02): import a zip as a job, read it, assign tracks to players; its
-transcript (M2-03): transcribe as a job, the state of each track, one track's text."""
+transcript (M2-03): transcribe as a job, the state of each track, one track's text; its
+corrections (M2-06): replacements, line edits and the audio of each track."""
 
 from __future__ import annotations
 
+import datetime
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -14,10 +16,15 @@ from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
+    AudioUrl,
+    Corrections,
     JobView,
+    LineUpdate,
     MergedTranscript,
+    Occurrences,
     Recording,
     RecordingAssign,
+    ReplacementCreate,
     Session,
     SessionCreate,
     SessionDeleted,
@@ -28,11 +35,13 @@ from bg3chronicles.api.models import (
     TrackTranscript,
     TranscriptStatus,
 )
+from bg3chronicles.api.routers.media import signed_url
 from bg3chronicles.api.routers.snapshots import ZIP_BODY, receive_zip
 from bg3chronicles.api.routers.transcription import running
 from bg3chronicles.audio import craig
 from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.sessions import SessionError, SessionStore
+from bg3chronicles.sessions import corrections as fix
 from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions import timeline as tl_mod
 from bg3chronicles.sessions import transcript as tr_mod
@@ -52,6 +61,9 @@ _STATUS = {
     "recording_missing": 404,
     "recording_exists": 409,
     "recording_in_other_session": 409,
+    "merged_missing": 404,
+    "line_not_found": 404,
+    "correction_not_found": 404,
 }
 
 
@@ -207,15 +219,80 @@ def transcript(session_id: str, ctx: Ctx) -> dict[str, Any]:
 
 @router.get("/{session_id}/transcript/merged", response_model=MergedTranscript)
 def merged_transcript(session_id: str, ctx: Ctx) -> dict[str, Any]:
-    """Every track merged in time (M2-05); 404 ``merged_missing`` until all are done."""
+    """Every track merged in time (M2-05), corrections applied (M2-06); 404 ``merged_missing``
+    until all are done."""
     store = sessions_or_409(ctx)
     try:
-        data = tr_mod.read_merged(store, session_id) or tr_mod.write_merged(store, session_id)
+        return tr_mod.merged_or_error(store, session_id)
     except SessionError as err:
         raise _error(err) from err
-    if data is None:
-        raise ApiError(404, "merged_missing", id=session_id)
-    return data
+
+
+@router.get("/{session_id}/transcript/corrections", response_model=Corrections)
+def corrections(session_id: str, ctx: Ctx) -> dict[str, Any]:
+    """``corrections.json``: the replacements in the order applied and the line edits."""
+    store = sessions_or_409(ctx)
+    try:
+        return fix.read(store, session_id)
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.get("/{session_id}/transcript/occurrences", response_model=Occurrences)
+def occurrences(session_id: str, find: str, ctx: Ctx) -> dict[str, Any]:
+    """How many times ``find`` occurs now (whole word, case ignored): a replacement's preview."""
+    store = sessions_or_409(ctx)
+    try:
+        return fix.occurrences(tr_mod.merged_or_error(store, session_id)["lines"], find)
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.post("/{session_id}/transcript/replacements", response_model=MergedTranscript)
+def add_replacement(session_id: str, req: ReplacementCreate, ctx: Ctx) -> dict[str, Any]:
+    """Replace a word or phrase everywhere; returns the transcript merged again."""
+    store = sessions_or_409(ctx)
+    try:
+        return tr_mod.replace(store, session_id, req.find, req.replace)
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.delete("/{session_id}/transcript/replacements/{index}", response_model=MergedTranscript)
+def remove_replacement(session_id: str, index: int, ctx: Ctx) -> dict[str, Any]:
+    """Remove a replacement by its position; the lines it changed read as before."""
+    store = sessions_or_409(ctx)
+    try:
+        return tr_mod.unreplace(store, session_id, index)
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.put("/{session_id}/transcript/lines/{line_id}", response_model=MergedTranscript)
+def edit_line(session_id: str, line_id: str, req: LineUpdate, ctx: Ctx) -> dict[str, Any]:
+    """Set the text of one line; Whisper's text (or an empty one) removes the edit."""
+    store = sessions_or_409(ctx)
+    try:
+        return tr_mod.edit_line(store, session_id, line_id, req.text)
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.get("/{session_id}/recording/{number}/audio", response_model=AudioUrl)
+def audio_url(session_id: str, number: int, ctx: Ctx) -> dict[str, Any]:
+    """A signed address of the track for an ``<audio>`` element (valid for a few hours)."""
+    store = sessions_or_409(ctx)
+    try:
+        rec = rec_mod.read(store, session_id)
+    except SessionError as err:
+        raise _error(err) from err
+    if rec is None:
+        raise ApiError(404, "recording_missing", id=session_id)
+    if not any(t["number"] == number for t in rec["tracks"]):
+        raise ApiError(404, "track_not_found", number=number)
+    url, expires = signed_url(ctx.token, session_id, number)
+    return {"url": url, "expires_at": datetime.datetime.fromtimestamp(expires, datetime.UTC)
+            .isoformat().replace("+00:00", "Z")}  # fmt: skip
 
 
 @router.get("/{session_id}/timeline", response_model=Timeline)

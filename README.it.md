@@ -83,6 +83,7 @@ bg3c engine install                               # attiva la trascrizione (moto
 bg3c session transcribe 2026-12-03_s04            # trascritta su questo PC (Whisper)
 bg3c session transcript 2026-12-03_s04            # tutta la conversazione, in ordine di tempo
 bg3c session timeline 2026-12-03_s04              # con i salvataggi e i dialoghi del gioco
+bg3c session replace 2026-12-03_s04 Lazel "Lae'zel"  # correggi un nome ovunque
 bg3c llm use anthropic                            # chi scrive il diario
 bg3c llm key anthropic                            # chiave API, nel Gestore credenziali
 bg3c llm check                                    # prova della connessione, gratuita

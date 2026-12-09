@@ -284,3 +284,90 @@ def test_campaign_glossary(app: tuple[TestClient, AppContext]) -> None:
     )
     r = c.put("/api/campaign/config", json={**body, "glossary": ["x" * 81]}, headers=AUTH)
     assert r.status_code == 422 and r.json()["error"]["code"] == "glossary_term_too_long"
+
+
+def test_corrections_and_audio(
+    app: tuple[TestClient, AppContext], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bg3chronicles.api.routers import media
+
+    c, ctx = app
+    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    base = f"/api/sessions/{sid}"
+    r = c.get(f"{base}/recording/1/audio", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "recording_missing"
+    zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
+    wait(c, c.post(f"{base}/recording", content=zip_body, headers=AUTH).json()["id"])
+    r = c.get(f"{base}/transcript/occurrences", params={"find": "x"}, headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "merged_missing"
+    wait(c, c.post(f"{base}/transcript", headers=AUTH).json()["id"])
+
+    assert c.get(f"{base}/transcript/corrections", headers=AUTH).json() == {
+        "schema_version": 1, "replacements": [], "edits": {}}  # fmt: skip
+    r = c.get(f"{base}/transcript/occurrences", params={"find": "NABARB"}, headers=AUTH)
+    assert r.status_code == 200 and r.json()["count"] >= 1
+    r = c.post(f"{base}/transcript/replacements", json={"find": "nabarb", "replace": "Nab"},
+               headers=AUTH)  # fmt: skip
+    assert r.status_code == 200, r.text
+    first = r.json()["lines"][0]
+    assert first["text"] == "1-Nab 0" and first["original"] == "1-nabarb 0"
+    assert r.json()["corrections"] == {"replacements": 1, "edits": 0, "stale": []}
+    r = c.put(f"{base}/transcript/lines/L0001", json={"text": "Ciao"}, headers=AUTH)
+    assert r.status_code == 200 and r.json()["lines"][0]["text"] == "Ciao"
+    edits = c.get(f"{base}/transcript/corrections", headers=AUTH).json()["edits"]
+    assert edits["L0001"]["from"] == "1-nabarb 0" and edits["L0001"]["text"] == "Ciao"
+    r = c.put(f"{base}/transcript/lines/L9999", json={"text": "x"}, headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "line_not_found"
+    r = c.delete(f"{base}/transcript/replacements/0", headers=AUTH)
+    assert r.status_code == 200 and r.json()["corrections"]["replacements"] == 0
+    r = c.delete(f"{base}/transcript/replacements/0", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "correction_not_found"
+    r = c.post(f"{base}/transcript/replacements", json={"find": " ", "replace": "x"}, headers=AUTH)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "correction_empty"
+    m = c.get(f"{base}/transcript/merged", headers=AUTH).json()
+    assert m["lines"][0]["text"] == "Ciao"
+    # the timeline reads the corrected text
+    events = c.get(f"/api/sessions/{sid}/timeline", headers=AUTH).json()["events"]
+    assert any(e["kind"] == "line" and "Ciao" in str(e) for e in events)
+
+    # audio: a signed address, Range requests, ADTS served as MP4
+    assert c.get(f"{base}/recording/9/audio", headers=AUTH).status_code == 404
+    url = c.get(f"{base}/recording/2/audio", headers=AUTH).json()["url"]
+    r = c.get(url, headers={"Range": "bytes=0-15"})
+    assert r.status_code == 206 and r.headers["content-type"] == "audio/mp4"
+    assert r.content[4:8] == b"ftyp"
+    copy = tmp_path / "campaign" / "sessions" / sid / "recording" / "playback" / "2-calcalaida.m4a"
+    assert copy.is_file()
+    assert c.get(url.replace("sig=", "sig=0")).status_code == 401
+    assert c.get(url.replace("/tracks/2", "/tracks/3")).status_code == 401  # signed for track 2
+    late, _ = media.signed_url(ctx.token, sid, 2, now=0)
+    assert c.get(late).status_code == 401
+    gone, _ = media.signed_url(ctx.token, sid, 9)
+    assert c.get(gone).status_code == 404
+    nobody, _ = media.signed_url(ctx.token, "nope", 1)
+    assert c.get(nobody).status_code == 404
+    # a track that cannot be rewritten is served as it is
+    track = tmp_path / "campaign" / "sessions" / sid / "recording" / "tracks" / "1-nabarb.aac"
+    track.write_bytes(b"not adts")
+    url1 = c.get(f"{base}/recording/1/audio", headers=AUTH).json()["url"]
+    r = c.get(url1)
+    assert r.status_code == 200 and r.content == b"not adts"
+    assert r.headers["content-type"] == "audio/aac"
+    track.unlink()
+    assert c.get(url1).status_code == 404
+
+
+def test_playable(tmp_path: Path) -> None:
+    from bg3chronicles.api.routers import media
+    from tests.synth.craig import adts
+
+    flac = tmp_path / "tracks" / "1-a.flac"
+    flac.parent.mkdir()
+    flac.write_bytes(b"fLaC")
+    assert media.playable(flac) == flac
+    aac = tmp_path / "tracks" / "2-b.aac"
+    aac.write_bytes(adts(1))
+    copy = media.playable(aac)
+    assert copy == tmp_path / "playback" / "2-b.m4a" and copy.is_file()
+    before = copy.stat().st_mtime_ns
+    assert media.playable(aac) == copy and copy.stat().st_mtime_ns == before  # made once

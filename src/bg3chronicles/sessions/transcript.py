@@ -17,7 +17,9 @@ a cancelled or failed job resumes at the first track not done. ``session.json`` 
 The merged transcript is written when every track is done and again when the players of the
 tracks change. Its lines have stable ids (``L0001``...) in time order, the player from
 ``recording.json``, and leave out what :mod:`~bg3chronicles.transcribe.hallucinations` flags
-(listed in ``dropped`` with the reason). The track files are never rewritten.
+(listed in ``dropped`` with the reason). The track files are never rewritten: the corrections of
+:mod:`.corrections` (M2-06) are applied here, each corrected line keeping Whisper's text in
+``original``, so the timeline, the journal and the exports read the corrected text.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from bg3chronicles.i18n import Locale
 from bg3chronicles.i18n import t as tr
 from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
 from bg3chronicles.schemas import TRACK_TRANSCRIPT_SCHEMA_VERSION, TRANSCRIPT_SCHEMA_VERSION
+from bg3chronicles.sessions import corrections as fix
 from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions.store import SessionError, SessionStore
 from bg3chronicles.snapshots.store import _dump, iso_utc
@@ -280,6 +283,7 @@ def merge(store: SessionStore, session_id: str) -> dict[str, Any] | None:
          "text": seg["text"], "confidence": seg.get("confidence")}
         for i, (track, seg) in enumerate(kept, 1)
     ]  # fmt: skip
+    applied = fix.apply(lines, fix.read(store, session_id))
     reasons: dict[str, int] = {}
     for d in dropped:
         reasons[d["reason"]] = reasons.get(d["reason"], 0) + 1
@@ -290,6 +294,7 @@ def merge(store: SessionStore, session_id: str) -> dict[str, Any] | None:
         "lines": lines,
         "dropped": dropped,
         "dropped_by_reason": dict(sorted(reasons.items())),
+        "corrections": applied,
     }
 
 
@@ -332,6 +337,45 @@ def read_merged(store: SessionStore, session_id: str) -> dict[str, Any] | None:
         and data.get("source", {}).get("recording_sha256") == (rec["source"]["sha256"])
     )
     return data if current and data.get("schema_version") == TRANSCRIPT_SCHEMA_VERSION else None
+
+
+def merged_or_error(store: SessionStore, session_id: str) -> dict[str, Any]:
+    """The merged transcript; ``merged_missing`` while a track is not transcribed."""
+    merged = read_merged(store, session_id) or write_merged(store, session_id)
+    if merged is None:
+        raise SessionError("merged_missing", id=session_id)
+    return merged
+
+
+def replace(store: SessionStore, session_id: str, find: str, new: str) -> dict[str, Any]:
+    """Replace ``find`` everywhere (whole word, case ignored) and merge again."""
+    merged_or_error(store, session_id)
+    fix.add_replacement(store, session_id, find, new)
+    return _rewrite(store, session_id)
+
+
+def unreplace(store: SessionStore, session_id: str, index: int) -> dict[str, Any]:
+    """Remove a replacement (by its position) and merge again."""
+    merged_or_error(store, session_id)
+    fix.remove_replacement(store, session_id, index)
+    return _rewrite(store, session_id)
+
+
+def edit_line(store: SessionStore, session_id: str, line_id: str, text: str) -> dict[str, Any]:
+    """Set the text of one line (Whisper's text removes the edit) and merge again."""
+    merged = merged_or_error(store, session_id)
+    line = next((x for x in merged["lines"] if x["id"] == line_id), None)
+    if line is None:
+        raise SessionError("line_not_found", line=line_id)
+    fix.set_edit(store, session_id, line, text)
+    return _rewrite(store, session_id)
+
+
+def _rewrite(store: SessionStore, session_id: str) -> dict[str, Any]:
+    merged = write_merged(store, session_id)
+    if merged is None:  # pragma: no cover - a track vanished between the two reads
+        raise SessionError("merged_missing", id=session_id)
+    return merged
 
 
 def transcribe_job(store: SessionStore, session_id: str, transcriber: Transcriber,

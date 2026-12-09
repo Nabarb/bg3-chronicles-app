@@ -627,6 +627,26 @@ export interface paths {
         patch: operations["assign_tracks_api_sessions__session_id__recording_patch"];
         trace?: never;
     };
+    "/api/sessions/{session_id}/recording/{number}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audio Url
+         * @description A signed address of the track for an ``<audio>`` element (valid for a few hours).
+         */
+        get: operations["audio_url_api_sessions__session_id__recording__number__audio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/timeline": {
         parameters: {
             query?: never;
@@ -674,6 +694,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/transcript/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Corrections
+         * @description ``corrections.json``: the replacements in the order applied and the line edits.
+         */
+        get: operations["corrections_api_sessions__session_id__transcript_corrections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/transcript/lines/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Line
+         * @description Set the text of one line; Whisper's text (or an empty one) removes the edit.
+         */
+        put: operations["edit_line_api_sessions__session_id__transcript_lines__line_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/transcript/merged": {
         parameters: {
             query?: never;
@@ -683,12 +743,73 @@ export interface paths {
         };
         /**
          * Merged Transcript
-         * @description Every track merged in time (M2-05); 404 ``merged_missing`` until all are done.
+         * @description Every track merged in time (M2-05), corrections applied (M2-06); 404 ``merged_missing``
+         *     until all are done.
          */
         get: operations["merged_transcript_api_sessions__session_id__transcript_merged_get"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/transcript/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Occurrences
+         * @description How many times ``find`` occurs now (whole word, case ignored): a replacement's preview.
+         */
+        get: operations["occurrences_api_sessions__session_id__transcript_occurrences_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/transcript/replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Replacement
+         * @description Replace a word or phrase everywhere; returns the transcript merged again.
+         */
+        post: operations["add_replacement_api_sessions__session_id__transcript_replacements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/transcript/replacements/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Replacement
+         * @description Remove a replacement by its position; the lines it changed read as before.
+         */
+        delete: operations["remove_replacement_api_sessions__session_id__transcript_replacements__index__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1045,6 +1166,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AudioUrl */
+        AudioUrl: {
+            /** Expires At */
+            expires_at: string;
+            /**
+             * Url
+             * @description Address of the track for an audio element, Range requests
+             */
+            url: string;
+        };
         /** CampaignCandidate */
         CampaignCandidate: {
             /** Classes */
@@ -1213,6 +1344,39 @@ export interface components {
             game_path?: string | null;
             /** Ui Language */
             ui_language?: ("en" | "it") | null;
+        };
+        /**
+         * Corrections
+         * @description ``corrections.json``: replacements in the order applied, then line edits by id.
+         */
+        Corrections: {
+            /** Edits */
+            edits: {
+                [key: string]: components["schemas"]["LineEdit"];
+            };
+            /** Replacements */
+            replacements: components["schemas"]["Replacement"][];
+            /** Schema Version */
+            schema_version: number;
+        };
+        /** CorrectionsApplied */
+        CorrectionsApplied: {
+            /**
+             * Edits
+             * @description Line edits applied
+             * @default 0
+             */
+            edits: number;
+            /**
+             * Replacements
+             * @default 0
+             */
+            replacements: number;
+            /**
+             * Stale
+             * @description Edited lines whose original text changed: not applied
+             */
+            stale?: string[];
         };
         /** DemoRequest */
         DemoRequest: {
@@ -1699,6 +1863,26 @@ export interface components {
              */
             step: "blocco" | "cronaca" | "racconto";
         };
+        /** LineEdit */
+        LineEdit: {
+            /** Edited At */
+            edited_at: string;
+            /**
+             * From
+             * @description What Whisper wrote
+             */
+            from: string;
+            /** Text */
+            text: string;
+        };
+        /** LineUpdate */
+        LineUpdate: {
+            /**
+             * Text
+             * @description Whisper's text, or empty, removes the edit
+             */
+            text: string;
+        };
         /** LlmCheck */
         LlmCheck: {
             /** Detail */
@@ -1821,11 +2005,19 @@ export interface components {
              * @description Stable id in time order: L0001...
              */
             id: string;
+            /**
+             * Original
+             * @description What Whisper wrote, when a correction changed the line
+             */
+            original?: string | null;
             /** Player */
             player: string | null;
             /** Start */
             start: number;
-            /** Text */
+            /**
+             * Text
+             * @description The text with the corrections (M2-06) applied
+             */
             text: string;
             /** Track */
             track: number;
@@ -1837,6 +2029,7 @@ export interface components {
          * @description Every track of the recording in time order, without the segments Whisper invents.
          */
         MergedTranscript: {
+            corrections?: components["schemas"]["CorrectionsApplied"];
             /** Created At */
             created_at: string;
             /** Dropped */
@@ -1853,6 +2046,18 @@ export interface components {
             source: {
                 [key: string]: unknown;
             };
+        };
+        /** Occurrences */
+        Occurrences: {
+            /** Count */
+            count: number;
+            /** Find */
+            find: string;
+            /**
+             * Lines
+             * @description Ids of the lines where it occurs
+             */
+            lines: string[];
         };
         /**
          * PageReport
@@ -1942,6 +2147,25 @@ export interface components {
              * @description Discord name as Craig wrote it
              */
             username: string;
+        };
+        /** Replacement */
+        Replacement: {
+            /** Created At */
+            created_at: string;
+            /** Find */
+            find: string;
+            /** Replace */
+            replace: string;
+        };
+        /** ReplacementCreate */
+        ReplacementCreate: {
+            /**
+             * Find
+             * @description Whole word or phrase, any case
+             */
+            find: string;
+            /** Replace */
+            replace: string;
         };
         /** SaveItem */
         SaveItem: {
@@ -4100,6 +4324,47 @@ export interface operations {
             };
         };
     };
+    audio_url_api_sessions__session_id__recording__number__audio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudioUrl"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     timeline_api_sessions__session_id__timeline_get: {
         parameters: {
             query?: never;
@@ -4222,12 +4487,224 @@ export interface operations {
             };
         };
     };
+    corrections_api_sessions__session_id__transcript_corrections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Corrections"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    edit_line_api_sessions__session_id__transcript_lines__line_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergedTranscript"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     merged_transcript_api_sessions__session_id__transcript_merged_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergedTranscript"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    occurrences_api_sessions__session_id__transcript_occurrences_get: {
+        parameters: {
+            query: {
+                find: string;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Occurrences"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_replacement_api_sessions__session_id__transcript_replacements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplacementCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergedTranscript"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_replacement_api_sessions__session_id__transcript_replacements__index__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                index: number;
             };
             cookie?: never;
         };
