@@ -525,6 +525,18 @@
       },
       "Draft": {
         "properties": {
+          "based_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The draft this version was edited from",
+            "title": "Based On"
+          },
           "chars": {
             "title": "Chars",
             "type": "integer"
@@ -621,6 +633,18 @@
             ],
             "title": "Seconds"
           },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The section rewritten by the model",
+            "title": "Section"
+          },
           "sources": {
             "anyOf": [
               {
@@ -674,6 +698,56 @@
           "material"
         ],
         "title": "Draft",
+        "type": "object"
+      },
+      "DraftEdit": {
+        "properties": {
+          "text": {
+            "description": "The whole edited note, in Markdown",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "DraftEdit",
+        "type": "object"
+      },
+      "DraftSection": {
+        "description": "A section of a note: from a ``##`` or ``###`` heading to the next heading or rule.",
+        "properties": {
+          "end_line": {
+            "description": "1-based last line",
+            "title": "End Line",
+            "type": "integer"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "line": {
+            "description": "1-based line of the heading",
+            "title": "Line",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "title",
+          "level",
+          "line",
+          "end_line"
+        ],
+        "title": "DraftSection",
         "type": "object"
       },
       "DraftSources": {
@@ -1363,7 +1437,8 @@
             "enum": [
               "blocco",
               "cronaca",
-              "racconto"
+              "racconto",
+              "sezione"
             ],
             "title": "Step",
             "type": "string"
@@ -1608,7 +1683,8 @@
             "enum": [
               "blocco",
               "cronaca",
-              "racconto"
+              "racconto",
+              "sezione"
             ],
             "title": "Step",
             "type": "string"
@@ -2588,6 +2664,36 @@
           "snapshot_id"
         ],
         "title": "SaveItem",
+        "type": "object"
+      },
+      "SectionRequest": {
+        "properties": {
+          "confirmed_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The estimate the user accepted, needed for a paid run",
+            "title": "Confirmed Cost"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to change, in the user's words",
+            "title": "Instruction"
+          }
+        },
+        "title": "SectionRequest",
         "type": "object"
       },
       "Session": {
@@ -5736,6 +5842,327 @@
         ]
       }
     },
+    "/api/sessions/{session_id}/drafts/{file}/facts": {
+      "get": {
+        "description": "The facts from the saves a draft can cite (``F01``...), from the material of its run.",
+        "operationId": "draft_facts_api_sessions__session_id__drafts__file__facts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "title": "File",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Draft Facts Api Sessions  Session Id  Drafts  File  Facts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Draft Facts",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/drafts/{file}/sections": {
+      "get": {
+        "description": "The sections of a draft, each of which can be rewritten on its own.",
+        "operationId": "draft_sections_api_sessions__session_id__drafts__file__sections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "title": "File",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DraftSection"
+                  },
+                  "title": "Response Draft Sections Api Sessions  Session Id  Drafts  File  Sections Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Draft Sections",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/drafts/{file}/sections/{index}": {
+      "post": {
+        "description": "Rewrite one section of a draft as a job; the result is a new version of the note. A\npaid run needs ``confirmed_cost`` as for the whole journal.",
+        "operationId": "rewrite_section_api_sessions__session_id__drafts__file__sections__index__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "title": "File",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rewrite Section",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/drafts/{file}/sections/{index}/plan": {
+      "get": {
+        "description": "What rewriting one section with the model of the settings sends and the most it can\ncost (409 ``review_section_export`` with the prompt package).",
+        "operationId": "section_plan_api_sessions__session_id__drafts__file__sections__index__plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "title": "File",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instruction",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instruction"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Section Plan",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
     "/api/sessions/{session_id}/drafts/{file}/sources": {
       "get": {
         "description": "The claims of a chronicle draft and the sources they cite, checked against the material\nof its run (M2-10).",
@@ -5798,6 +6225,83 @@
           }
         ],
         "summary": "Draft Sources",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/drafts/{file}/versions": {
+      "post": {
+        "description": "Save the edited text of a draft as the next version of its note; the draft itself is\nnever changed. A chronicle's sources are checked again.",
+        "operationId": "save_version_api_sessions__session_id__drafts__file__versions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "title": "File",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Version",
         "tags": [
           "journal"
         ]

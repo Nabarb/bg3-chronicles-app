@@ -454,6 +454,37 @@ those counts, `target`, `unknown_refs` and `items` (every claim with `line`, `se
 `refs`, `unknown`, `uncertain`, `sourced`); 422 `sources_chronicle_only` for a chapter, 404
 `sources_no_material`. CLI: `bg3c session sources <id> [file]`.
 
+### Review (`bg3chronicles.write.review`, M2-11)
+
+A draft is never changed in place: the review adds versions of the same note to `drafts.json`.
+
+- **Edited by hand:** the whole text saved as the next version, `provider` `edit`, `based_on` the
+  file it was edited from, with that version's `run`, `material` and `summaries`, so its
+  citations are checked against the same ids (422 `review_empty`, `review_unchanged`).
+- **One section rewritten:** a section starts at a `##` or `###` heading (not in a code block, not
+  in the frontmatter) and ends before the next heading, a rule (`---`, which keeps a chapter's
+  closing link out) or the end of the note. The model gets the note's own system instructions
+  and the `sezione` template (`sezione.it.md.j2`, `sezione.en.md.j2`): the whole note, the
+  section, what to change in it (at most 2000 characters), the facts and, for the chapter, the
+  latest chronicle. The transcript goes in whole when it fits the provider's budget; otherwise a
+  chronicle section gets the lines around the ones it cites (40 events each side, trimmed to fit)
+  and a chapter section none. The reply replaces that section only (a code fence around it is
+  removed, a missing heading put back) and becomes a new version with its own run and material
+  file, `based_on` and `section` (its title). The reply limit is 4000 tokens. The prompt
+  package cannot rewrite a section (409 `review_section_export`). `TEMPLATE_VERSION` is 2.
+
+API: `POST /api/sessions/{id}/drafts/{file}/versions` `{text}` (201, the new entry);
+`GET .../drafts/{file}/sections` (`index`, `title`, `level`, `line`, `end_line`);
+`GET .../drafts/{file}/facts` (the facts of its run's material, without `path`, `file`, `t`);
+`GET .../drafts/{file}/sections/{index}/plan?instruction=` (the estimate, as for the journal);
+`POST .../drafts/{file}/sections/{index}` `{instruction, confirmed_cost}` (202, a `journal` job:
+one per session; 404 `review_section_not_found`, 409 `journal_not_confirmed`). CLI:
+`bg3c session edit <id> <file> <path>`, `bg3c session rewrite <id> <file> [section] [--note TEXT]
+[--yes]` (without a section, the sections are listed).
+
+The review page is `#/sessions/<id>/journal`; a line of the transcript opens at
+`#/sessions/<id>/transcript/<line id>`.
+
 API: `GET /api/sessions/{id}/journal` (language, drafts, material counts, plan or
 `plan_error`, latest packages), `POST` the same path (`kinds`, `confirmed_cost`; 202 with a
 `journal` job; 409 `journal_running`, `journal_no_chronicle`, `journal_not_confirmed`),

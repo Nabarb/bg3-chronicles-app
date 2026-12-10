@@ -680,6 +680,8 @@ class Draft(BaseModel):
     material: str
     summaries: str | None = None
     sources: DraftSources | None = Field(None, description="Chronicles only")
+    based_on: str | None = Field(None, description="The draft this version was edited from")
+    section: str | None = Field(None, description="The section rewritten by the model")
 
 
 class SourceClaim(BaseModel):
@@ -704,7 +706,7 @@ class DraftText(BaseModel):
 
 
 class JournalStep(BaseModel):
-    step: Literal["blocco", "cronaca", "racconto"]
+    step: Literal["blocco", "cronaca", "racconto", "sezione"]
     input_tokens: int
     output_tokens: int = Field(description="At most: the reply's token limit")
 
@@ -743,8 +745,29 @@ class JournalRequest(BaseModel):
 
 
 class JournalPartial(BaseModel):
-    step: Literal["blocco", "cronaca", "racconto"]
+    step: Literal["blocco", "cronaca", "racconto", "sezione"]
     text: str
+
+
+class DraftSection(BaseModel):
+    """A section of a note: from a ``##`` or ``###`` heading to the next heading or rule."""
+
+    index: int
+    title: str
+    level: int
+    line: int = Field(description="1-based line of the heading")
+    end_line: int = Field(description="1-based last line")
+
+
+class DraftEdit(BaseModel):
+    text: str = Field(description="The whole edited note, in Markdown")
+
+
+class SectionRequest(BaseModel):
+    instruction: str | None = Field(None, description="What to change, in the user's words")
+    confirmed_cost: float | None = Field(
+        default=None, description="The estimate the user accepted, needed for a paid run"
+    )
 
 
 class JournalKind(BaseModel):

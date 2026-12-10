@@ -123,6 +123,17 @@ dell'interfaccia. Una sessione lunga con un modello locale viene prima riassunta
 pacchetto prompt, **Prepara il pacchetto** apre una cartella: incolla i suoi file in qualsiasi
 chat, incolla la risposta in `risposta.md` e scegli **Importa la risposta**.
 
+**Come rivedo il diario?**
+**Rivedi e modifica**, sotto le bozze, mostra la cronaca e il racconto affiancati, in qualsiasi
+versione. Fai clic sul segno di un punto della cronaca (● con fonti, ○ senza) o su un id come
+`L0123` o `F07`: il pannello a destra mostra la riga della trascrizione, chi l'ha detta e
+quando, con un pulsante per ascoltarla e un link alla trascrizione, oppure il fatto dei
+salvataggi. **Riscrivi**, accanto al titolo di una sezione, fa riscrivere al modello solo
+quella sezione, se vuoi con cosa cambiare, dopo averne mostrato il costo; **Modifica** apre il
+Markdown della nota. In entrambi i casi il risultato è una nuova versione: nulla viene
+sovrascritto e le fonti della cronaca si ricontrollano. Con il pacchetto prompt le note si
+modificano a mano.
+
 **Come trascrivo una sessione?**
 Registra la chiamata con il bot Craig su Discord, scarica il suo zip (qualsiasi formato) e
 trascinalo sulla finestra, o importalo dalla pagina della sessione. Indica quale giocatore parla

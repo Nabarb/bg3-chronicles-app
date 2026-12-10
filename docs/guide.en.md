@@ -116,6 +116,16 @@ interface's. A long session on a local model is summarised in blocks first. With
 package, **Prepare the package** opens a folder: paste its files into any chat, paste the reply
 into `risposta.md` and choose **Import the reply**.
 
+**How do I review the journal?**
+**Review and edit**, under the drafts, shows the chronicle and the chapter side by side, any
+version of each. Click the marker of a chronicle point (● with sources, ○ without) or an id
+such as `L0123` or `F07`: the panel on the right shows the transcript line, who said it and
+when, with a button to hear it and a link to the transcript, or the fact from the saves.
+**Rewrite**, beside a section's heading, has the model write that section again, optionally with
+what to change, after showing the cost; **Edit** opens the note's Markdown. Either way the
+result is a new version: nothing is overwritten, and the chronicle's sources are checked again.
+With the prompt package the notes are edited by hand.
+
 **How do I transcribe a session?**
 Record the voice call with the Craig bot on Discord, download its zip (any format) and drop it
 on the window, or import it from the session page. Say which player speaks on each track, then

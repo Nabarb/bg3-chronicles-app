@@ -142,7 +142,7 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sactions = sess.add_subparsers(
         dest="action",
         metavar="{list,new,show,delete,recording,assign,transcribe,transcript,replace,line,"
-        "timeline,write,drafts,sources,package,import}",
+        "timeline,write,drafts,sources,edit,rewrite,package,import}",
     )
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
@@ -210,6 +210,18 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     ssr.add_argument("id", metavar=t("cli_session_id", loc))
     ssr.add_argument("file", nargs="?", help=t("cli_sources_file", loc))
     campaign_option(ssr)
+    sed = command(sactions, "edit", "cli_session_edit")
+    sed.add_argument("id", metavar=t("cli_session_id", loc))
+    sed.add_argument("file", help=t("cli_edit_file", loc))
+    sed.add_argument("path", type=Path, help=t("cli_edit_path", loc))
+    campaign_option(sed)
+    srw = command(sactions, "rewrite", "cli_session_rewrite")
+    srw.add_argument("id", metavar=t("cli_session_id", loc))
+    srw.add_argument("file", help=t("cli_rewrite_file", loc))
+    srw.add_argument("section", type=int, nargs="?", help=t("cli_rewrite_section", loc))
+    srw.add_argument("--note", help=t("cli_rewrite_note", loc))
+    srw.add_argument("--yes", action="store_true", help=t("cli_write_yes", loc))
+    campaign_option(srw)
     spk = command(sactions, "package", "cli_session_package")
     spk.add_argument("id", metavar=t("cli_session_id", loc))
     spk.add_argument("kind", choices=["cronaca", "racconto"])
@@ -658,7 +670,7 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
                 "dialog": t("cli_timeline_dialog", env.locale),
             }
             print(tl_mod.text(data, labels), end="", file=env.out)
-    elif args.action in ("write", "drafts", "sources", "package", "import"):
+    elif args.action in ("write", "drafts", "sources", "edit", "rewrite", "package", "import"):
         _journal(env, store, args)
     else:
         if not args.yes:
@@ -715,6 +727,9 @@ def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
     if args.action == "sources":
         _sources(env, store, args)
         return
+    if args.action == "edit":
+        _edit(env, store, args)
+        return
     try:
         cfg = load_campaign(store.root)
     except CampaignConfigError as err:
@@ -724,6 +739,9 @@ def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
         if args.action == "import":
             entry = journal.import_reply(store, args.id, args.kind, language)
             env.say("cli_draft_saved", file=entry["file"])
+            return
+        if args.action == "rewrite":
+            _rewrite(env, store, args, cfg)
             return
         m = material.build(store, args.id, cfg)
         provider, model, _ = llm.chosen(env.config)
@@ -757,6 +775,58 @@ def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
             env.say("cli_draft_saved", file=entry["file"])
     except (journal.JournalError, llm.LLMError, keys.SecretError) as err:
         raise CliError(err.code, **err.params) from err
+
+
+def _edit(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
+    """``session edit``: a Markdown file saved as the next version of a draft (M2-11)."""
+    from bg3chronicles.write import review
+
+    try:
+        text = args.path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as err:
+        raise CliError("edit_unreadable", path=str(args.path)) from err
+    try:
+        entry = review.save_edit(store, args.id, args.file, text)
+    except review.ReviewError as err:
+        raise CliError(err.code, **err.params) from err
+    except OSError as err:
+        raise CliError("draft_not_found", file=args.file) from err
+    env.say("cli_draft_saved", file=entry["file"])
+
+
+def _rewrite(
+    env: Env, store: SessionStore, args: argparse.Namespace, cfg: campaign_cfg.CampaignConfig | None
+) -> None:
+    """``session rewrite``: the sections of a draft, or one of them rewritten (M2-11)."""
+    from bg3chronicles.write import drafts, llm, material, review
+
+    try:
+        note = drafts.read(store, args.id, args.file)
+        entry = review.entry_of(store, args.id, args.file)
+    except OSError as err:
+        raise CliError("draft_not_found", file=args.file) from err
+    if args.section is None:
+        for sec in review.sections(note):
+            indent = "  " * (sec.level - 2)
+            print(f"{sec.index:>3}  {indent}{sec.title}", file=env.out)
+        return
+    m = material.build(store, args.id, cfg)
+    provider, model, _ = llm.chosen(env.config)
+    kind = entry["kind"]
+    chronicle = drafts.latest_text(store, args.id, "cronaca") if kind == "racconto" else None
+    try:
+        plan = review.plan(m, provider, model, entry["language"], kind, note, args.section,
+                           args.note, chronicle)  # fmt: skip
+    except review.ReviewError as err:
+        raise CliError(err.code, **err.params) from err
+    cost = "?" if plan.cost_usd is None else f"{plan.cost_usd:.2f} $"
+    env.say("cli_journal_plan", provider=provider, model=model or "-", steps=1, blocks=0,
+            input=plan.input_tokens, output=plan.output_tokens, cost=cost)  # fmt: skip
+    if plan.needs_confirmation and not args.yes:
+        raise CliError("journal_needs_yes", cost=cost)
+    written = review.regenerate(store, args.id, args.file, args.section, args.note, m, plan,
+                                llm.from_config(env.config))  # fmt: skip
+    env.say("cli_draft_saved", file=written["file"])
 
 
 def cmd_diff(env: Env, args: argparse.Namespace) -> None:

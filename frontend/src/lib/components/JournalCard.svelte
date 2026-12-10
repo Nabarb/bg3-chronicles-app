@@ -2,7 +2,7 @@
   // The journal of a session (M2-09): the chronicle and the chapter written by the language
   // model of the settings, after showing what will be sent and the most it can cost; with the
   // prompt package, a folder to paste into any chat and its reply imported back. The drafts are
-  // read here; the review editor comes with M2-11.
+  // read here and reviewed on their own page (M2-11).
   import { api, ApiError, call, type JobView, type Schemas } from '../api/client'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
@@ -218,7 +218,10 @@
     {/if}
 
     {#if status.drafts.length}
-      <h3>{t('journal_drafts')}</h3>
+      <div class="head">
+        <h3>{t('journal_drafts')}</h3>
+        <a class="button primary" href={href('sessions', session.session_id, 'journal')}>{t('review_open')}</a>
+      </div>
       <table>
         <thead>
           <tr>
