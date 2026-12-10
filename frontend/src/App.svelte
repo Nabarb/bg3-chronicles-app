@@ -18,6 +18,7 @@
   import Setup from './routes/Setup.svelte'
   import Snapshot from './routes/Snapshot.svelte'
   import Snapshots from './routes/Snapshots.svelte'
+  import Review from './routes/Review.svelte'
   import Transcript from './routes/Transcript.svelte'
 
   const main: Route[] = ['campaign', 'saves', 'snapshots', 'sessions', 'compare']
@@ -28,7 +29,9 @@
       : router.param && router.route === 'sessions'
         ? router.sub === 'transcript'
           ? Transcript
-          : Session
+          : router.sub === 'journal'
+            ? Review
+            : Session
         : views[router.route],
   )
 
@@ -37,6 +40,7 @@
   $effect(() => {
     void router.route
     void router.param
+    void router.sub
     scroller?.scrollTo(0, 0)
   })
 

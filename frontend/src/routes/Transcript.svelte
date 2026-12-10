@@ -38,6 +38,14 @@
     if (router.param) void load(router.param)
   })
 
+  // a line named in the address (`.../transcript/L0123`, from the journal's sources): shown at
+  // the centre and marked
+  const target = $derived(router.item)
+  $effect(() => {
+    if (!merged || !target) return
+    void tick().then(() => document.getElementById(`line-${target}`)?.scrollIntoView({ block: 'center' }))
+  })
+
   const id = $derived(session?.session_id ?? '')
   const lines = $derived(merged?.lines ?? [])
   const tracks = $derived([...new Set(lines.map((l) => l.track))].sort((a, b) => a - b))
@@ -314,6 +322,7 @@
             class="p{(line.track - 1) % 6}"
             class:active={active === line.id}
             class:found={needle && matches[at] === line.id}
+            class:target={target === line.id}
           >
             <button class="time num" onclick={() => play(line)} aria-label={t('transcript_play_from', { time: clock(line.start) })}>{clock(line.start)}</button>
             <strong class="who">{line.player ?? line.username}</strong>
@@ -442,7 +451,8 @@
   .lines li.active {
     background: var(--selected);
   }
-  .lines li.found {
+  .lines li.found,
+  .lines li.target {
     outline: 2px solid var(--gold);
   }
   .time {

@@ -1,0 +1,33 @@
+{# Una sola sezione da riscrivere (M2-11), con le istruzioni di sistema della sua nota. Versione: TEMPLATE_VERSION in write/journal.py #}
+{% block user %}
+Riscrivi una sola sezione {{ "della cronaca" if kind == "cronaca" else "del capitolo" }} della sessione {{ session.number }}, giocata il {{ session.played_on }}. Il resto della nota resta com'è: la sezione nuova deve legarsi a ciò che viene prima e dopo, senza ripeterlo.
+
+{% if instruction %}
+## Cosa cambiare
+{{ instruction }}
+
+{% endif %}
+## La sezione da riscrivere
+{{ section }}
+
+## La nota intera, com'è ora
+{{ note }}
+
+{% if chronicle %}
+## La cronaca della sessione
+{{ chronicle }}
+
+{% endif %}
+## Fatti dai salvataggi
+```json
+{{ facts_json }}
+```
+
+{% if transcript %}
+## Trascrizione{% if excerpt %} (estratto attorno alle righe citate nella sezione){% endif %}
+
+{{ transcript }}
+
+{% endif %}
+Rispondi solo con la sezione riscritta, in Markdown, cominciando dalla stessa intestazione (`{{ heading }}`), senza commenti prima o dopo{% if kind == "cronaca" %}; ogni punto con le sue fonti come nel resto della cronaca{% endif %}.
+{% endblock %}

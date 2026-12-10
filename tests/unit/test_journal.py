@@ -21,7 +21,7 @@ from tests.synth.transcriber import FakeTranscriber
 from tests.unit import test_timeline as TT
 
 # the template set of TEMPLATE_VERSION: change both when a template changes
-TEMPLATE_HASH = "bbd4cf700f0731c1148954eec37c9c857f0712582a539741ced0497af2f44034"
+TEMPLATE_HASH = "839e6d2fd05f1d66155f68118d7e6b5e4a62fe4db471461dd573a82406407395"
 
 BEFORE: dict[str, Any] = {
     "game_time_s": 1000,
@@ -201,7 +201,7 @@ def test_previous_chronicle(tmp_path: Path) -> None:
 def test_templates_are_versioned() -> None:
     """Changing a template changes what the drafts were written with: bump TEMPLATE_VERSION
     in write/journal.py and update TEMPLATE_HASH here."""
-    assert journal.TEMPLATE_VERSION == 1
+    assert journal.TEMPLATE_VERSION == 2  # 2: the section templates (M2-11)
     assert journal.template_hash() == TEMPLATE_HASH, journal.template_hash()
 
 
@@ -313,7 +313,7 @@ def test_run(tmp_path: Path) -> None:
                           progress=lambda *a: phases.append(a))  # fmt: skip
     assert [e["file"] for e in entries] == ["cronaca.v001.md", "racconto.v001.md"]
     chron = entries[0]
-    assert chron["run"] == 1 and chron["language"] == "en" and chron["template_version"] == 1
+    assert chron["run"] == 1 and chron["language"] == "en" and chron["template_version"] == 2
     assert chron["model"] == "claude-opus-5-5" and chron["input_tokens"] == 1_000
     assert chron["cost_usd"] == pytest.approx((1_000 * 4 + 200 * 20) / 1e6)
     assert chron["material"] == "material.v001.json" and chron["seconds"] == 1.5

@@ -558,20 +558,50 @@ def test_session_journal(saves: Path, tmp_path: Path, monkeypatch: pytest.Monkey
     code, _, err = run("session", "sources", sid, "cronaca.v009.md", "--campaign", root)
     assert code == 1 and "cronaca.v009.md" in err
 
+    # the review (M2-11): an edited file as a new version, the sections, one rewritten
+    from tests.unit.test_review import CHRONICLE, SectionBackend
+
+    edited = tmp_path / "edited.md"
+    edited.write_text(CHRONICLE, encoding="utf-8")
+    code, out, _ = run("session", "edit", sid, "cronaca.v001.md", str(edited), "--campaign", root)
+    assert code == 0 and "cronaca.v002.md" in out
+    code, _, err = run("session", "edit", sid, "cronaca.v002.md", str(edited), "--campaign", root)
+    assert code == 1 and "cronaca.v002.md" in err  # unchanged
+    code, _, err = run("session", "edit", sid, "cronaca.v009.md", str(edited), "--campaign", root)
+    assert code == 1 and "cronaca.v009.md" in err
+    code, _, err = run("session", "edit", sid, "cronaca.v002.md", str(tmp_path / "none.md"),
+                       "--campaign", root)  # fmt: skip
+    assert code == 1 and "none.md" in err
+    code, out, _ = run("session", "rewrite", sid, "cronaca.v002.md", "--campaign", root)
+    assert code == 0 and "  0  Cronaca della sessione" in out and "  1    1. L'arrivo" in out
+    code, out, err = run("session", "rewrite", sid, "cronaca.v002.md", "1", "--campaign", root)
+    assert code == 1 and "claude-opus-5-5" in out and "--yes" in err
+    code, _, err = run("session", "rewrite", sid, "cronaca.v002.md", "9", "--campaign", root)
+    assert code == 1 and "9" in err
+    code, _, err = run("session", "rewrite", sid, "cronaca.v009.md", "--campaign", root)
+    assert code == 1 and "cronaca.v009.md" in err
+    monkeypatch.setattr(llm, "from_config", lambda cfg: SectionBackend())
+    code, out, _ = run("session", "rewrite", sid, "cronaca.v002.md", "1", "--note", "breve",
+                       "--yes", "--campaign", root)  # fmt: skip
+    assert code == 0 and "cronaca.v003.md" in out
+    monkeypatch.setattr(llm, "from_config", lambda cfg: FakeBackend())
+
     run("llm", "use", "export")
+    code, _, err = run("session", "rewrite", sid, "cronaca.v002.md", "1", "--campaign", root)
+    assert code == 1 and "bg3c session edit" in err
     code, out, _ = run("session", "write", sid, "--campaign", root)
-    assert code == 0 and "package.cronaca.v003" in out  # the run number goes on
+    assert code == 0 and "package.cronaca.v004" in out  # the run number goes on
     code, _, err = run("session", "import", sid, "cronaca", "--campaign", root)
     assert code == 1 and "risposta.md" in err
-    folder = store.path(sid) / "drafts" / "package.cronaca.v003"
+    folder = store.path(sid) / "drafts" / "package.cronaca.v004"
     reply = "\n".join(["# Imported", "## Cronaca", "- x", "- y [L9999]"])
     (folder / package.REPLY).write_text(reply, encoding="utf-8")
     code, out, _ = run("session", "import", sid, "cronaca", "--campaign", root)
-    assert code == 0 and "cronaca.v002.md" in out
+    assert code == 0 and "cronaca.v004.md" in out
     code, out, _ = run("session", "sources", sid, "--campaign", root)
     assert "0 of 2 claims" in out and "line 3: x" in out and "material: L9999" in out
     code, out, _ = run("session", "package", sid, "racconto", "--campaign", root)
-    assert code == 0 and "package.racconto.v004" in out
+    assert code == 0 and "package.racconto.v005" in out
     code, _, err = run("session", "import", sid, "racconto", "--campaign", root)
     assert code == 1
     (store.root / "campaign.toml").write_text("schema_version = 99\n", encoding="utf-8")

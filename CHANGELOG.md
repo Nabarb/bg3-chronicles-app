@@ -53,6 +53,12 @@ All notable changes to BG3 Chronicles. The format follows
 - **Sources of the chronicle:** each chronicle draft shows how many of its points cite a
   transcript line or a save fact (the goal is 90 %); reading it lists the points without
   sources and the ids the model made up. Also `bg3c session sources`.
+- **Review the journal:** the chronicle and the chapter side by side, any version of each. A
+  click on a chronicle point or on an id shows the transcript line it cites (with its audio and
+  a link to the transcript) or the fact from the saves. Rewrite a single section with the model,
+  saying what to change, after seeing the cost; edit the Markdown by hand. Every change is a new
+  version, and the chronicle's sources are checked again. Also `bg3c session edit` and
+  `bg3c session rewrite`.
 - **Read and correct the transcript:** a page for the whole conversation, each player with a
   colour, with the recording's audio: click a line's time to hear it, the line playing is
   highlighted and followed. Search the text, replace a word or a name everywhere (whole words,

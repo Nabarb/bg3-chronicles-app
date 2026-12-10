@@ -1,5 +1,6 @@
 """The journal of a session (M2-09): what writing it would send and cost, writing it as a job
-with the language model of the settings, the drafts, and the prompt package round trip."""
+with the language model of the settings, the drafts, and the prompt package round trip; the
+review (M2-11): edited versions, one section rewritten, the facts a draft can cite."""
 
 from __future__ import annotations
 
@@ -14,14 +15,19 @@ from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
+    Draft,
+    DraftEdit,
+    DraftSection,
     DraftText,
     JobView,
     JournalKind,
     JournalLanguageUpdate,
     JournalPackage,
     JournalPartial,
+    JournalPlan,
     JournalRequest,
     JournalStatus,
+    SectionRequest,
     SourceReport,
 )
 from bg3chronicles.api.routers.llm import error as llm_error
@@ -29,7 +35,7 @@ from bg3chronicles.api.routers.sessions import _error as session_error
 from bg3chronicles.api.routers.sessions import sessions_or_409
 from bg3chronicles.i18n import normalize
 from bg3chronicles.sessions import SessionError, SessionStore
-from bg3chronicles.write import drafts, journal, llm, material
+from bg3chronicles.write import drafts, journal, llm, material, review
 
 router = APIRouter(tags=["journal"])
 
@@ -38,10 +44,15 @@ _STATUS = {
     "journal_reply_empty": 422,
     "sources_chronicle_only": 422,
     "sources_no_material": 404,
+    "review_empty": 422,
+    "review_unchanged": 422,
+    "review_section_not_found": 404,
+    "review_section_export": 409,
+    "review_instruction_too_long": 422,
 }
 
 
-def _journal_error(err: journal.JournalError) -> ApiError:
+def _journal_error(err: journal.JournalError | review.ReviewError) -> ApiError:
     return ApiError(_STATUS.get(err.code, 409), err.code, **err.params)
 
 
@@ -234,3 +245,107 @@ def set_language(req: JournalLanguageUpdate, ctx: Ctx) -> dict[str, Any]:
     except OSError as err:
         raise ApiError(422, "folder_not_writable", path=str(root), detail=repr(err)) from err
     return {"language": req.language}
+
+
+# ----------------------------------------------------------------------------- review (M2-11)
+
+
+def _text(store: SessionStore, session_id: str, file: str) -> str:
+    try:
+        return drafts.read(store, session_id, file)
+    except OSError as err:
+        raise ApiError(404, "draft_not_found", file=file) from err
+
+
+@router.post("/sessions/{session_id}/drafts/{file}/versions", response_model=Draft, status_code=201)
+def save_version(session_id: str, file: str, req: DraftEdit, ctx: Ctx) -> dict[str, Any]:
+    """Save the edited text of a draft as the next version of its note; the draft itself is
+    never changed. A chronicle's sources are checked again."""
+    store, _ = _session(ctx, session_id)
+    _text(store, session_id, file)
+    try:
+        return review.save_edit(store, session_id, file, req.text)
+    except review.ReviewError as err:
+        raise _journal_error(err) from err
+
+
+@router.get("/sessions/{session_id}/drafts/{file}/sections", response_model=list[DraftSection])
+def draft_sections(session_id: str, file: str, ctx: Ctx) -> list[dict[str, Any]]:
+    """The sections of a draft, each of which can be rewritten on its own."""
+    store, _ = _session(ctx, session_id)
+    return [s.to_json() for s in review.sections(_text(store, session_id, file))]
+
+
+@router.get("/sessions/{session_id}/drafts/{file}/facts", response_model=list[dict[str, Any]])
+def draft_facts(session_id: str, file: str, ctx: Ctx) -> list[dict[str, Any]]:
+    """The facts from the saves a draft can cite (``F01``...), from the material of its run."""
+    store, _ = _session(ctx, session_id)
+    try:
+        return review.facts(store, session_id, file)
+    except FileNotFoundError as err:
+        raise ApiError(404, "draft_not_found", file=file) from err
+
+
+def _section_plan(
+    ctx: Ctx, session_id: str, file: str, index: int, instruction: str | None
+) -> tuple[SessionStore, material.Material, journal.Plan]:
+    store, _ = _session(ctx, session_id)
+    note = _text(store, session_id, file)
+    cfg = _campaign(store)
+    m = _material(store, session_id, cfg)
+    try:
+        entry = review.entry_of(store, session_id, file)
+        kind = entry["kind"]
+        chronicle = drafts.latest_text(store, session_id, "cronaca") if kind == "racconto" else None
+        provider, model, _ = llm.chosen(ctx.config)
+        p = review.plan(m, provider, model, entry["language"], kind, note, index, instruction,
+                        chronicle)  # fmt: skip
+    except review.ReviewError as err:
+        raise _journal_error(err) from err
+    except FileNotFoundError as err:
+        raise ApiError(404, "draft_not_found", file=file) from err
+    return store, m, p
+
+
+@router.get(
+    "/sessions/{session_id}/drafts/{file}/sections/{index}/plan", response_model=JournalPlan
+)
+async def section_plan(
+    session_id: str, file: str, index: int, ctx: Ctx, instruction: str | None = None
+) -> dict[str, Any]:
+    """What rewriting one section with the model of the settings sends and the most it can
+    cost (409 ``review_section_export`` with the prompt package)."""
+    _, _, p = await run_in_threadpool(_section_plan, ctx, session_id, file, index, instruction)
+    return p.to_json()
+
+
+@router.post(
+    "/sessions/{session_id}/drafts/{file}/sections/{index}",
+    response_model=JobView,
+    status_code=202,
+)
+async def rewrite_section(
+    session_id: str, file: str, index: int, req: SectionRequest, ctx: Ctx
+) -> dict[str, Any]:
+    """Rewrite one section of a draft as a job; the result is a new version of the note. A
+    paid run needs ``confirmed_cost`` as for the whole journal."""
+    if running(ctx, session_id):
+        raise ApiError(409, "journal_running")
+
+    def prepare() -> tuple[SessionStore, material.Material, journal.Plan, llm.LLMBackend]:
+        store, m, p = _section_plan(ctx, session_id, file, index, req.instruction)
+        cost = p.cost_usd
+        if p.needs_confirmation and (
+            req.confirmed_cost is None or (cost is not None and req.confirmed_cost < cost)
+        ):
+            raise ApiError(409, "journal_not_confirmed", cost=cost)
+        try:
+            return store, m, p, llm.from_config(ctx.config)
+        except llm.LLMError as err:
+            raise llm_error(err) from err
+
+    store, m, p, backend = await run_in_threadpool(prepare)
+    job = review.job(store, session_id, file, index, req.instruction, m, p, backend)
+    _sessions[job.id] = session_id
+    ctx.jobs.add(job, describe=lambda r: {"drafts": [r]})
+    return ctx.jobs.view(job)

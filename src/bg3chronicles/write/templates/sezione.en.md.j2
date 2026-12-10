@@ -1,0 +1,33 @@
+{# One section to rewrite (M2-11), with the system instructions of its note. Version: TEMPLATE_VERSION in write/journal.py #}
+{% block user %}
+Rewrite a single section of the {{ "chronicle" if kind == "cronaca" else "chapter" }} of session {{ session.number }}, played on {{ session.played_on }}. The rest of the note stays as it is: the new section must connect with what comes before and after it, without repeating it.
+
+{% if instruction %}
+## What to change
+{{ instruction }}
+
+{% endif %}
+## The section to rewrite
+{{ section }}
+
+## The whole note, as it is now
+{{ note }}
+
+{% if chronicle %}
+## The session's chronicle
+{{ chronicle }}
+
+{% endif %}
+## Facts from the saves
+```json
+{{ facts_json }}
+```
+
+{% if transcript %}
+## Transcript{% if excerpt %} (an excerpt around the lines the section cites){% endif %}
+
+{{ transcript }}
+
+{% endif %}
+Reply with the rewritten section only, in Markdown, starting with the same heading (`{{ heading }}`), with no comments before or after{% if kind == "cronaca" %}; every bullet with its sources as in the rest of the chronicle{% endif %}.
+{% endblock %}

@@ -197,3 +197,77 @@ def test_language_not_writable(
     monkeypatch.setattr(campaign_cfg, "save", refuse)
     r = c.put("/api/campaign/journal-language", json={"language": "en"}, headers=AUTH)
     assert r.status_code == 422 and r.json()["error"]["code"] == "folder_not_writable"
+
+
+def test_review(app: tuple[TestClient, AppContext, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """M2-11: an edited version, the sections, the facts, one section rewritten as a job."""
+    from tests.unit.test_review import CHRONICLE, SectionBackend
+
+    c, _, sid = app
+    monkeypatch.setattr(llm, "from_config", lambda cfg: FakeBackend())
+    cost = c.get(url(sid), headers=AUTH).json()["plan"]["cost_usd"]
+    wait(c, c.post(url(sid), json={"confirmed_cost": cost}, headers=AUTH).json()["id"])
+    d = f"/api/sessions/{sid}/drafts"
+
+    r = c.post(f"{d}/cronaca.v001.md/versions", json={"text": CHRONICLE}, headers=AUTH)
+    assert r.status_code == 201
+    v2 = r.json()
+    assert v2["file"] == "cronaca.v002.md" and v2["provider"] == "edit"
+    assert v2["based_on"] == "cronaca.v001.md" and v2["sources"]["claims"] == 4
+    r = c.post(f"{d}/cronaca.v002.md/versions", json={"text": CHRONICLE}, headers=AUTH)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "review_unchanged"
+    r = c.post(f"{d}/cronaca.v009.md/versions", json={"text": "x"}, headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "draft_not_found"
+
+    secs = c.get(f"{d}/cronaca.v002.md/sections", headers=AUTH).json()
+    assert [s["title"] for s in secs][:2] == ["Cronaca della sessione", "1. L'arrivo"]
+    assert c.get(f"{d}/racconto.v001.md/sections", headers=AUTH).json() == []
+    facts = c.get(f"{d}/cronaca.v002.md/facts", headers=AUTH).json()
+    assert facts[0]["id"] == "F01" and "path" not in facts[0]
+    r = c.get(f"{d}/cronaca.v009.md/facts", headers=AUTH)
+    assert r.status_code == 404
+
+    plan = c.get(f"{d}/cronaca.v002.md/sections/1/plan", params={"instruction": "breve"},
+                 headers=AUTH).json()  # fmt: skip
+    assert [s["step"] for s in plan["steps"]] == ["sezione"] and plan["needs_confirmation"]
+    r = c.get(f"{d}/cronaca.v002.md/sections/9/plan", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "review_section_not_found"
+    r = c.get(f"{d}/cronaca.v009.md/sections/0/plan", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "draft_not_found"
+    r = c.post(f"{d}/cronaca.v002.md/sections/1", json={}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "journal_not_confirmed"
+
+    monkeypatch.setattr(llm, "from_config", lambda cfg: SectionBackend())
+    r = c.post(f"{d}/cronaca.v002.md/sections/1",
+               json={"instruction": "breve", "confirmed_cost": plan["cost_usd"]},
+               headers=AUTH)  # fmt: skip
+    assert r.status_code == 202 and r.json()["kind"] == "journal"
+    job = wait(c, r.json()["id"])
+    assert job["state"] == "done"
+    new = job["result"]["drafts"][0]
+    assert new["file"] == "cronaca.v003.md" and new["section"] == "1. L'arrivo"
+    text = c.get(f"{d}/cronaca.v003.md", headers=AUTH).json()["text"]
+    assert "- Arrivano tutti [L0002]" in text and "Qualcuno cade" not in text
+
+    def broken(cfg: Any) -> Any:
+        raise llm.LLMError("llm_key_missing", provider="anthropic")
+
+    monkeypatch.setattr(llm, "from_config", broken)
+    r = c.post(f"{d}/cronaca.v003.md/sections/1", json={"confirmed_cost": 1}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "llm_key_missing"
+
+    # with the prompt package no section can be rewritten
+    c.put("/api/llm/settings", json={"provider": "export"}, headers=AUTH)
+    r = c.get(f"{d}/cronaca.v003.md/sections/1/plan", headers=AUTH)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "review_section_export"
+
+
+def test_review_one_job_at_a_time(
+    app: tuple[TestClient, AppContext, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c, _ctx, sid = app
+    from bg3chronicles.api.routers import journal as router
+
+    monkeypatch.setattr(router, "running", lambda ctx, sid: True)
+    r = c.post(f"/api/sessions/{sid}/drafts/cronaca.v001.md/sections/0", json={}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "journal_running"

@@ -38,10 +38,10 @@ from bg3chronicles.write.material import Material
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 # bump when a template changes; the test of the hash below fails until it is bumped
-TEMPLATE_VERSION = 1
+TEMPLATE_VERSION = 2
 Language = Literal["it", "en"]
 LANGUAGES: tuple[Language, ...] = ("it", "en")
-Step = Literal["blocco", "cronaca", "racconto"]
+Step = Literal["blocco", "cronaca", "racconto", "sezione"]
 
 # input tokens per request; above it the transcript is summarised block by block
 BUDGET: dict[pricing.Provider, int] = {
@@ -51,7 +51,12 @@ BUDGET: dict[pricing.Provider, int] = {
     "export": 150_000,
 }
 # reply token limits per step, and what a reply usually takes (for the chapter's estimate)
-MAX_REPLY: dict[Step, int] = {"blocco": 3_000, "cronaca": 8_000, "racconto": 10_000}
+MAX_REPLY: dict[Step, int] = {
+    "blocco": 3_000,
+    "cronaca": 8_000,
+    "racconto": 10_000,
+    "sezione": 4_000,  # one section of a note (M2-11)
+}
 TYPICAL_CHRONICLE = 3_000
 # words in the note names, which the two notes use to link each other
 NAME_WORDS = {"it": ("Sessione", "Capitolo"), "en": ("Session", "Chapter")}
@@ -130,29 +135,34 @@ def render(
     summaries: list[str] | None = None,
     chronicle: str | None = None,
     block: tuple[int, int] | None = None,
+    **extra: Any,
 ) -> Prompt:
-    """The prompt of one step."""
-    tpl = _env().get_template(f"{step}.{language}.md.j2")
-    context = tpl.new_context(
-        {
-            "session": material.session,
-            "table": material.table,
-            "facts_json": material.facts_json(),
-            "previous": material.previous,
-            "transcript": transcript,
-            "summaries": summaries,
-            "chronicle": chronicle,
-            "chapter": roman(material.session["number"]),
-            "names": note_names(material, language),
-            "block": {"number": block[0], "total": block[1]} if block else None,
-        }
-    )
+    """The prompt of one step. ``sezione`` (one section of a note, M2-11) has no system block of
+    its own: it takes the one of its note, ``extra["kind"]``."""
+    env = _env()
+    tpl = env.get_template(f"{step}.{language}.md.j2")
+    values = {
+        "session": material.session,
+        "table": material.table,
+        "facts_json": material.facts_json(),
+        "previous": material.previous,
+        "transcript": transcript,
+        "summaries": summaries,
+        "chronicle": chronicle,
+        "chapter": roman(material.session["number"]),
+        "names": note_names(material, language),
+        "block": {"number": block[0], "total": block[1]} if block else None,
+        **extra,
+    }
 
-    def part(name: str) -> str:
-        text = "".join(tpl.blocks[name](context))
+    def part(t: jinja2.Template, name: str) -> str:
+        text = "".join(t.blocks[name](t.new_context(values)))
         return re.sub(r"\n{3,}", "\n\n", text).strip()
 
-    return Prompt(part("system"), part("user"), max_output=MAX_REPLY[step])
+    system = (
+        tpl if "system" in tpl.blocks else env.get_template(f"{extra['kind']}.{language}.md.j2")
+    )
+    return Prompt(part(system, "system"), part(tpl, "user"), max_output=MAX_REPLY[step])
 
 
 # ----------------------------------------------------------------------------- plan

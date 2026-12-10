@@ -329,5 +329,18 @@
   "cli_error_journal_no_snapshot": "La sessione non ha uno snapshot \"dopo\": sceglilo prima.",
   "cli_error_journal_no_chronicle": "Non c'è ancora una cronaca: il racconto si scrive da quella.",
   "cli_error_journal_no_package": "Non c'è ancora un pacchetto {kind}: scrivilo con bg3c session package.",
-  "cli_error_journal_reply_empty": "La risposta è vuota: incollala in {file} e salva."
+  "cli_error_journal_reply_empty": "La risposta è vuota: incollala in {file} e salva.",
+  "cli_session_edit": "salva un file Markdown modificato come nuova versione di una bozza",
+  "cli_edit_file": "la bozza da cui è stato modificato, per esempio cronaca.v002.md",
+  "cli_edit_path": "il file Markdown modificato",
+  "cli_session_rewrite": "elenca le sezioni di una bozza o ne riscrive una con il modello linguistico",
+  "cli_rewrite_file": "la bozza, per esempio racconto.v001.md",
+  "cli_rewrite_section": "il numero della sezione da riscrivere (senza, elenca le sezioni)",
+  "cli_rewrite_note": "cosa cambiare nella sezione",
+  "cli_error_edit_unreadable": "Non riesco a leggere {path} come testo UTF-8.",
+  "cli_error_review_empty": "La nota è vuota.",
+  "cli_error_review_unchanged": "Nulla è cambiato rispetto a {file}.",
+  "cli_error_review_section_not_found": "Non c'è la sezione {index}: lancia il comando senza per elencarle.",
+  "cli_error_review_section_export": "Il pacchetto di prompt non può riscrivere una sezione: modifica la nota a mano (bg3c session edit) o scegli un modello (bg3c llm use).",
+  "cli_error_review_instruction_too_long": "Cosa cambiare può avere al massimo {max} caratteri."
 }

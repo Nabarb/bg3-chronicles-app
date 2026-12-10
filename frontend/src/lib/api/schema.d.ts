@@ -466,6 +466,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/drafts/{file}/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Draft Facts
+         * @description The facts from the saves a draft can cite (``F01``...), from the material of its run.
+         */
+        get: operations["draft_facts_api_sessions__session_id__drafts__file__facts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/drafts/{file}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Draft Sections
+         * @description The sections of a draft, each of which can be rewritten on its own.
+         */
+        get: operations["draft_sections_api_sessions__session_id__drafts__file__sections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/drafts/{file}/sections/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrite Section
+         * @description Rewrite one section of a draft as a job; the result is a new version of the note. A
+         *     paid run needs ``confirmed_cost`` as for the whole journal.
+         */
+        post: operations["rewrite_section_api_sessions__session_id__drafts__file__sections__index__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/drafts/{file}/sections/{index}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Section Plan
+         * @description What rewriting one section with the model of the settings sends and the most it can
+         *     cost (409 ``review_section_export`` with the prompt package).
+         */
+        get: operations["section_plan_api_sessions__session_id__drafts__file__sections__index__plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/drafts/{file}/sources": {
         parameters: {
             query?: never;
@@ -481,6 +563,27 @@ export interface paths {
         get: operations["draft_sources_api_sessions__session_id__drafts__file__sources_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/drafts/{file}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Version
+         * @description Save the edited text of a draft as the next version of its note; the draft itself is
+         *     never changed. A chronicle's sources are checked again.
+         */
+        post: operations["save_version_api_sessions__session_id__drafts__file__versions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1401,6 +1504,11 @@ export interface components {
         };
         /** Draft */
         Draft: {
+            /**
+             * Based On
+             * @description The draft this version was edited from
+             */
+            based_on?: string | null;
             /** Chars */
             chars: number;
             /**
@@ -1436,6 +1544,11 @@ export interface components {
             run: number;
             /** Seconds */
             seconds?: number | null;
+            /**
+             * Section
+             * @description The section rewritten by the model
+             */
+            section?: string | null;
             /** @description Chronicles only */
             sources?: components["schemas"]["DraftSources"] | null;
             /** Summaries */
@@ -1446,6 +1559,36 @@ export interface components {
             truncated: boolean;
             /** Version */
             version: number;
+        };
+        /** DraftEdit */
+        DraftEdit: {
+            /**
+             * Text
+             * @description The whole edited note, in Markdown
+             */
+            text: string;
+        };
+        /**
+         * DraftSection
+         * @description A section of a note: from a ``##`` or ``###`` heading to the next heading or rule.
+         */
+        DraftSection: {
+            /**
+             * End Line
+             * @description 1-based last line
+             */
+            end_line: number;
+            /** Index */
+            index: number;
+            /** Level */
+            level: number;
+            /**
+             * Line
+             * @description 1-based line of the heading
+             */
+            line: number;
+            /** Title */
+            title: string;
         };
         /**
          * DraftSources
@@ -1763,7 +1906,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "blocco" | "cronaca" | "racconto";
+            step: "blocco" | "cronaca" | "racconto" | "sezione";
             /** Text */
             text: string;
         };
@@ -1867,7 +2010,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "blocco" | "cronaca" | "racconto";
+            step: "blocco" | "cronaca" | "racconto" | "sezione";
         };
         /** LineEdit */
         LineEdit: {
@@ -2222,6 +2365,19 @@ export interface components {
              * @description Snapshot of the open campaign holding it
              */
             snapshot_id: string | null;
+        };
+        /** SectionRequest */
+        SectionRequest: {
+            /**
+             * Confirmed Cost
+             * @description The estimate the user accepted, needed for a paid run
+             */
+            confirmed_cost?: number | null;
+            /**
+             * Instruction
+             * @description What to change, in the user's words
+             */
+            instruction?: string | null;
         };
         /** Session */
         Session: {
@@ -3919,6 +4075,180 @@ export interface operations {
             };
         };
     };
+    draft_facts_api_sessions__session_id__drafts__file__facts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    draft_sections_api_sessions__session_id__drafts__file__sections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftSection"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    rewrite_section_api_sessions__session_id__drafts__file__sections__index__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                file: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    section_plan_api_sessions__session_id__drafts__file__sections__index__plan_get: {
+        parameters: {
+            query?: {
+                instruction?: string | null;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+                file: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalPlan"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     draft_sources_api_sessions__session_id__drafts__file__sources_get: {
         parameters: {
             query?: never;
@@ -3938,6 +4268,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceReport"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_version_api_sessions__session_id__drafts__file__versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
                 };
             };
             /** @description Unauthorized */

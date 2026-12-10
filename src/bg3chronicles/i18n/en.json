@@ -329,5 +329,18 @@
   "cli_error_journal_no_snapshot": "The session has no \"after\" snapshot: choose one first.",
   "cli_error_journal_no_chronicle": "There is no chronicle yet: the chapter is written from it.",
   "cli_error_journal_no_package": "There is no {kind} package yet: write it with bg3c session package.",
-  "cli_error_journal_reply_empty": "The reply is empty: paste it into {file} and save."
+  "cli_error_journal_reply_empty": "The reply is empty: paste it into {file} and save.",
+  "cli_session_edit": "save an edited Markdown file as a new version of a draft",
+  "cli_edit_file": "the draft it was edited from, e.g. cronaca.v002.md",
+  "cli_edit_path": "the edited Markdown file",
+  "cli_session_rewrite": "list the sections of a draft, or rewrite one with the language model",
+  "cli_rewrite_file": "the draft, e.g. racconto.v001.md",
+  "cli_rewrite_section": "the number of the section to rewrite (without it, the sections are listed)",
+  "cli_rewrite_note": "what to change in the section",
+  "cli_error_edit_unreadable": "Can't read {path} as UTF-8 text.",
+  "cli_error_review_empty": "The note is empty.",
+  "cli_error_review_unchanged": "Nothing changed from {file}.",
+  "cli_error_review_section_not_found": "There is no section {index}: run without it to list them.",
+  "cli_error_review_section_export": "The prompt package can't rewrite a section: edit the note by hand (bg3c session edit) or choose a model (bg3c llm use).",
+  "cli_error_review_instruction_too_long": "What to change can be at most {max} characters."
 }
