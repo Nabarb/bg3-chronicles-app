@@ -789,5 +789,12 @@
   "export_copy": "Copia",
   "export_copied": "Copiato",
   "error_export_no_chapter": "Non c'è ancora un racconto.",
-  "error_export_unavailable": "L'esportazione «{item}» non si può ancora fare."
+  "error_export_unavailable": "L'esportazione «{item}» non si può ancora fare.",
+  "export_item_registro": "Registro della campagna",
+  "export_item_registro_hint": "La riga di questa sessione nella tabella Sessioni del registro, con i link alle note qui sopra; il resto del registro resta com'è.",
+  "export_change_created": "registro nuovo",
+  "export_change_added": "riga aggiunta",
+  "export_change_updated": "riga aggiornata",
+  "export_change_unchanged": "riga già aggiornata",
+  "error_registry_unreadable": "Non riesco a leggere il registro della campagna {path}."
 }

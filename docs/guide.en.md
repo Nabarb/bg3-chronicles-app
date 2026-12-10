@@ -131,7 +131,8 @@ With the prompt package the notes are edited by hand.
 (set it in **Campaign**; an Obsidian vault works well): the corrected transcript as a note and as
 subtitles, even before the journal is written; the chronicle, whose sources become links to the
 transcript lines; the chapter; the save note; one HTML page with chronicle and chapter for
-whoever wasn't there. Each shows its files and a preview before you export; existing files are
+whoever wasn't there; the session's row in the campaign log's Sessions table, which leaves
+the rest of the log as you wrote it. Each shows its files and a preview before you export; existing files are
 replaced only if you say so. **For Discord** cuts the chapter (or the chronicle, without its
 source ids) into posts of at most 2000 characters, each with a copy button.
 

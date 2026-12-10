@@ -10,6 +10,7 @@ they already exist, and their text. Folder names and labels follow the journal's
     <journal>/<story>/<chapter name>.md
     <journal>/<saves>/...                                           # the M1-19 note of "after"
     <journal>/HTML/<date> <Session NN>.html                         # chronicle and chapter
+    <journal>/<Campaign log>.md                                     # its row in the table (M2-13)
 
 The transcript note gives every line an Obsidian block id (``^L0123``), so the exported
 chronicle's citations become links to the line they cite. Discord gets the chapter (or the
@@ -27,15 +28,15 @@ from pathlib import Path
 from typing import Any, Literal
 
 from bg3chronicles.campaign import CampaignConfig
-from bg3chronicles.export import html
+from bg3chronicles.export import html, registry
 from bg3chronicles.export.markdown import ExportError, _safe_name, render_note
 from bg3chronicles.i18n import t
 from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.sessions.store import SessionStore
 from bg3chronicles.write import drafts, journal, material, sources
 
-Item = Literal["transcript", "cronaca", "racconto", "saves", "html"]
-ITEMS: tuple[Item, ...] = ("transcript", "cronaca", "racconto", "saves", "html")
+Item = Literal["transcript", "cronaca", "racconto", "saves", "html", "registro"]
+ITEMS: tuple[Item, ...] = ("transcript", "cronaca", "racconto", "saves", "html", "registro")
 DISCORD_LIMIT = 2000
 _CITATION = re.compile(r"[\[(]\s*((?:[LF]\d+(?:\s*[-–]\s*[LF]?\d+)?\s*[,;]?\s*)+)[\])]")  # noqa: RUF001
 _LINE_ID = re.compile(r"\b(L)0*(\d+)\b")
@@ -47,6 +48,7 @@ class File:
     relative: str  # "/" separated, under the export folder
     text: str | None = None  # what to write; None for a copy
     copy: Path | None = None  # a file to copy
+    merge: bool = False  # an existing file updated in place, not replaced
 
 
 @dataclass
@@ -55,6 +57,7 @@ class Export:
     files: list[File] = field(default_factory=list)
     missing: str | None = None  # why it cannot be made: an error code
     preview: str = ""  # the main text, as written
+    change: str | None = None  # the campaign log: created, added, updated, unchanged
 
     @property
     def available(self) -> bool:
@@ -270,6 +273,26 @@ def build(
         )
         name = _safe_name(f"{session['played_on']} {title}")
         ex.files = [File(f"{t('export_folder_journal', language)}/HTML/{name}.html", ex.preview)]
+
+    def link(item: Item, target: str) -> str | None:
+        return f"[[{target}]]" if out[item].available else None
+
+    ex = out["registro"] = Export("registro")
+    log = registry.name(language)
+    path = Path(cfg.export_dir) / log if cfg and cfg.export_dir else None
+    try:
+        current = path.read_bytes().decode("utf-8") if path and path.is_file() else None
+    except (OSError, UnicodeDecodeError) as err:
+        raise ExportError("registry_unreadable", path=str(path), detail=repr(err)) from err
+    saves = out["saves"].files[0].relative.rsplit("/", 1)[-1][:-3] if out["saves"].files else ""
+    text, ex.change = registry.update(current, {
+        "number": str(session["number"]), "date": session["played_on"],
+        "place": material.after_place(store, session),
+        "transcript": link("transcript", tname), "cronaca": link("cronaca", names["cronaca"]),
+        "racconto": link("racconto", names["racconto"]), "saves": link("saves", saves),
+    }, language)  # fmt: skip
+    ex.preview = registry.section(text)
+    ex.files = [File(log, text, merge=True)]
     return out
 
 
@@ -308,7 +331,8 @@ def write(
         if ex.missing:
             raise ExportError("export_unavailable", item=ex.item, reason=ex.missing)
     files = [f for ex in chosen for f in ex.files]
-    existing = [str(root / f.relative) for f in files if (root / f.relative).exists()]
+    existing = [str(root / f.relative) for f in files
+                if not f.merge and (root / f.relative).exists()]  # fmt: skip
     if existing and not overwrite:
         raise ExportError("export_exists", path=existing[0])
     written: list[Path] = []
@@ -331,5 +355,5 @@ def targets(root: str | None, ex: Export) -> list[dict[str, Any]]:
     for f in ex.files:
         path = Path(root) / f.relative if root else None
         out.append({"relative": f.relative, "path": str(path) if path else None,
-                    "exists": bool(path and path.exists())})  # fmt: skip
+                    "exists": bool(path and path.exists()), "merge": f.merge})  # fmt: skip
     return out

@@ -698,6 +698,7 @@ def test_export_preview_and_write(
     assert r["note"]["relative"].startswith("Diario campagna/Salvataggi/")
     assert r["data"] == {
         "relative": f"Diario campagna/dati/{sid}/state.json", "path": None, "exists": False,
+        "merge": False,
     }  # fmt: skip
     r = client.post("/api/export", headers=AUTH, json=body)
     assert r.status_code == 422 and r.json()["error"]["code"] == "no_export_dir"
@@ -714,6 +715,7 @@ def test_export_preview_and_write(
     again = client.post("/api/export/preview", headers=AUTH, json=body).json()
     assert again["note"] == {
         "relative": again["note"]["relative"], "path": written["note"], "exists": True,
+        "merge": False,
     }  # fmt: skip
     r = client.post("/api/export", headers=AUTH, json=body)
     assert r.status_code == 409

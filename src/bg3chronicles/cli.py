@@ -233,7 +233,7 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
 
     sex = command(sactions, "export", "cli_session_export")
     sex.add_argument("id", metavar=t("cli_session_id", loc))
-    items = ["transcript", "cronaca", "racconto", "saves", "html"]
+    items = ["transcript", "cronaca", "racconto", "saves", "html", "registro"]
     sex.add_argument("--only", nargs="+", choices=items, help=t("cli_sexport_only", loc))
     sex.add_argument("--overwrite", action="store_true", help=t("cli_export_overwrite", loc))
     sex.add_argument(

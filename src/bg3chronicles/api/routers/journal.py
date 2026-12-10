@@ -359,7 +359,8 @@ async def rewrite_section(
 
 # ----------------------------------------------------------------------------- exports (M2-12)
 
-_EXPORT_STATUS = {"export_exists": 409, "draft_not_found": 404, "no_export_dir": 409}
+_EXPORT_STATUS = {"export_exists": 409, "draft_not_found": 404, "no_export_dir": 409,
+                  "registry_unreadable": 422}  # fmt: skip
 
 
 def _export_error(err: ExportError) -> ApiError:
@@ -402,6 +403,7 @@ async def exports(
                     "missing": ex.missing,
                     "files": session_export.targets(root, ex),
                     "preview": ex.preview,
+                    "change": ex.change,
                 }
                 for ex in built.values()
             ],

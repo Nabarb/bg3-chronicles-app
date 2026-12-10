@@ -1746,6 +1746,12 @@ export interface components {
             /** Exists */
             exists: boolean;
             /**
+             * Merge
+             * @description Updated in place (the campaign log), not replaced
+             * @default false
+             */
+            merge: boolean;
+            /**
              * Path
              * @description Absolute path; null without an export folder
              */
@@ -2503,13 +2509,18 @@ export interface components {
         SessionExport: {
             /** Available */
             available: boolean;
+            /**
+             * Change
+             * @description The campaign log: what happens to the session's row
+             */
+            change?: ("created" | "added" | "updated" | "unchanged") | null;
             /** Files */
             files: components["schemas"]["ExportTarget"][];
             /**
              * Item
              * @enum {string}
              */
-            item: "transcript" | "cronaca" | "racconto" | "saves" | "html";
+            item: "transcript" | "cronaca" | "racconto" | "saves" | "html" | "registro";
             /**
              * Missing
              * @description Why it cannot be made: an error code
@@ -2534,7 +2545,7 @@ export interface components {
              */
             cronaca?: string | null;
             /** Items */
-            items: ("transcript" | "cronaca" | "racconto" | "saves" | "html")[];
+            items: ("transcript" | "cronaca" | "racconto" | "saves" | "html" | "registro")[];
             /**
              * Overwrite
              * @default false
