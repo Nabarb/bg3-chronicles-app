@@ -460,6 +460,20 @@ def test_session_transcript_text(
     assert code == 0 and out.splitlines()[0] == "[0:00:00]   Fede: 1-nabarb 0"
     code, out, _ = run("session", "timeline", sid, "--json")
     assert code == 0 and json.loads(out)["events"][0]["source"] == {"transcript": "L0001"}
+    # corrections (M2-06)
+    code, out, _ = run("session", "replace", sid, "NABARB", "Nab", "--preview")
+    assert code == 0 and out.startswith('"NABARB" occurs ')
+    assert run("session", "transcript", sid)[1].splitlines()[0] == "[0:00:00] Fede: 1-nabarb 0"
+    code, out, _ = run("session", "replace", sid, "NABARB", "Nab")
+    assert code == 0 and out.startswith('Replaced "NABARB" with "Nab"')
+    assert run("session", "transcript", sid)[1].splitlines()[0] == "[0:00:00] Fede: 1-Nab 0"
+    code, out, _ = run("session", "line", sid, "L0001", "Ciao  a tutti")
+    assert code == 0 and out.strip() == "L0001: Ciao a tutti"
+    assert run("session", "transcript", sid)[1].splitlines()[0] == "[0:00:00] Fede: Ciao a tutti"
+    code, _, err = run("session", "line", sid, "L9999", "x")
+    assert code == 1 and err.strip() == "The transcript has no line L9999."
+    code, _, err = run("session", "replace", sid, "  ", "x")
+    assert code == 1 and err.strip() == "Write the word or phrase to replace."
 
 
 def test_llm(saves: Path, monkeypatch: pytest.MonkeyPatch) -> None:

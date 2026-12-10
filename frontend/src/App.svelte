@@ -18,11 +18,18 @@
   import Setup from './routes/Setup.svelte'
   import Snapshot from './routes/Snapshot.svelte'
   import Snapshots from './routes/Snapshots.svelte'
+  import Transcript from './routes/Transcript.svelte'
 
   const main: Route[] = ['campaign', 'saves', 'snapshots', 'sessions', 'compare']
   const views = { campaign: Campaign, saves: Saves, snapshots: Snapshots, sessions: Sessions, compare: Compare, settings: Settings, setup: Setup }
   const View = $derived(
-    router.param && router.route === 'snapshots' ? Snapshot : router.param && router.route === 'sessions' ? Session : views[router.route],
+    router.param && router.route === 'snapshots'
+      ? Snapshot
+      : router.param && router.route === 'sessions'
+        ? router.sub === 'transcript'
+          ? Transcript
+          : Session
+        : views[router.route],
   )
 
   // only the main area scrolls (M1-25): a new page starts at its top

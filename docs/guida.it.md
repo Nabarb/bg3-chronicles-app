@@ -131,9 +131,17 @@ configurazione iniziale, in **Impostazioni** o direttamente nella pagina della s
 una volta sola quello che serve. Con una scheda video NVIDIA una sessione di 3 ore e
 mezza richiede circa un quarto d'ora; con il solo processore, un paio d'ore. Puoi interrompere e
 continuare più tardi: le tracce finite restano. Modello, dispositivo e lingua dell'audio sono in
-**Impostazioni**. Quando tutte le tracce sono pronte, **Mostra tutta la conversazione** le
-unisce in ordine di tempo, senza le frasi che Whisper inventa sul silenzio (elencate a parte,
-con il motivo).
+**Impostazioni**. Quando tutte le tracce sono pronte, **Leggi e correggi** apre tutta la
+conversazione in ordine di tempo, ogni giocatore con un colore, senza le frasi che Whisper
+inventa sul silenzio (elencate a parte, con il motivo).
+
+**Come correggo la trascrizione?**
+In **Leggi e correggi** fai clic sull'orario di una riga per ascoltarla da lì: la riga in
+riproduzione si evidenzia e la pagina segue l'audio. **Sostituisci ovunque** cambia una parola o
+un nome in tutte le righe (parole intere, maiuscole e minuscole uguali) e dice prima quante volte
+compare; **Correggi**, accanto a ogni riga, ne cambia il testo. Il testo di Whisper resta: ogni
+sostituzione si può annullare e una riga corretta può tornare a quello di Whisper. La linea
+temporale e il diario usano il testo corretto.
 
 **Whisper sbaglia i nomi: cosa posso fare?**
 **Campagna → Glossario per la trascrizione** elenca i nomi che Whisper riceve: giocatori,

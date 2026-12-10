@@ -186,6 +186,7 @@ is only read.
 sessions/<session id>/recording/recording.json
 sessions/<session id>/recording/info.txt
 sessions/<session id>/recording/tracks/1-nabarb.aac   # names as in the zip
+sessions/<session id>/recording/playback/1-nabarb.m4a # ADTS tracks rewritten for the player (M2-06)
 ```
 
 `recording.json` (`RECORDING_SCHEMA_VERSION` 1):
@@ -217,6 +218,7 @@ sessions/<session id>/transcript/1-nabarb.json   # named after the track file, n
 sessions/<session id>/transcript/1-nabarb.srt
 sessions/<session id>/transcript/transcript.json  # every track merged (M2-05)
 sessions/<session id>/transcript/merged.txt
+sessions/<session id>/transcript/corrections.json # replacements and line edits (M2-06)
 ```
 
 The track JSON (`TRACK_TRANSCRIPT_SCHEMA_VERSION` 1):
@@ -276,9 +278,10 @@ segments in one conversation, rewritten after each transcription and each change
 | Key | Meaning |
 |---|---|
 | `source` | `recording_sha256` as in the track files (a new recording makes it stale), `models` used |
-| `lines` | `id` (`L0001`…), `start`, `end` (seconds from the recording's start), `track`, `player` (from `recording.json`, null when unassigned), `username`, `text`, `confidence` |
+| `lines` | `id` (`L0001`…), `start`, `end` (seconds from the recording's start), `track`, `player` (from `recording.json`, null when unassigned), `username`, `text` (corrections applied), `confidence`; `original`, Whisper's text, only on lines a correction changed |
 | `dropped` | segments left out, with `track`, `start`, `end`, `text` and `reason` |
 | `dropped_by_reason` | count per reason |
+| `corrections` | what `corrections.json` changed: `replacements` and `edits` applied, `stale` (ids of edits not applied, see below); absent in files written before M2-06 |
 
 Lines are sorted by start, then track. `bg3chronicles.transcribe.hallucinations` leaves out the
 text Whisper invents over silence; the track files keep everything. Reasons, in order:
@@ -289,6 +292,35 @@ text Whisper invents over silence; the track files keep everything. Reasons, in 
 later). `merged.txt` has one line per entry: `[h:mm:ss] Player: text` (the Discord name when unassigned). API:
 `GET /api/sessions/{id}/transcript/merged` (404 `merged_missing` until every track is done);
 CLI: `bg3c session transcript <id>`.
+
+#### Corrections (`bg3chronicles.sessions.corrections`, M2-06)
+
+`corrections.json` (`CORRECTIONS_SCHEMA_VERSION` 1) keeps the corrections apart from what Whisper
+wrote; they are applied each time the tracks are merged, so `transcript.json`, `merged.txt`, the
+timeline, the journal's material and the exports read the corrected text, and removing a
+correction gives back the original.
+
+| Key | Meaning |
+|---|---|
+| `replacements` | in the order applied: `find`, `replace`, `created_at`. `find` matches as a whole word or phrase (no letter or digit just before or after), case ignored, any run of spaces between its words; `replace` is literal. At most 200 characters each |
+| `edits` | by line id: `from` (Whisper's text of the line), `text`, `edited_at`. Applied after the replacements, only while the line's text is still `from`: after a new transcription an edit of a line that changed is kept but not applied (`stale` in `transcript.json`). Setting a line back to Whisper's text, or to what the replacements alone give, removes its edit |
+
+API: `GET /api/sessions/{id}/transcript/corrections`;
+`GET …/transcript/occurrences?find=` (`count` and line ids, on the text as it reads now: the
+preview of a replacement); `POST …/transcript/replacements` `{find, replace}`;
+`DELETE …/transcript/replacements/{index}`; `PUT …/transcript/lines/{line_id}` `{text}`. Each
+change returns the transcript merged again. Errors: 404 `merged_missing`, `line_not_found`,
+`correction_not_found`; 422 `correction_empty`, `correction_too_long`. CLI:
+`bg3c session replace <id> <find> <new> [--preview]`, `bg3c session line <id> <line> <text>`.
+
+**Audio for the player.** `GET /api/sessions/{id}/recording/{n}/audio` returns `url` and
+`expires_at`: an address under `/media/…` signed with an HMAC of the session token, valid for one
+track and 12 hours, because an `<audio>` element cannot send the token header; the address itself
+carries no token. It answers Range requests. An ADTS `.aac` track is served as an MP4 copy made
+once in `recording/playback/` by `bg3chronicles.audio.mp4` (the same AAC frames, not re-encoded,
+with a sample table): a browser seeks a raw ADTS stream by guessing its bitrate, and Craig's
+mostly silent tracks are far from an even bitrate (Chromium read a 2 h 46 min track as 4 h 42
+min and seeked minutes off). Other formats are served as they are.
 
 ### Timeline (`bg3chronicles.sessions.timeline`, M2-07)
 

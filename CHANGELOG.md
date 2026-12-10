@@ -53,6 +53,13 @@ All notable changes to BG3 Chronicles. The format follows
 - **Sources of the chronicle:** each chronicle draft shows how many of its points cite a
   transcript line or a save fact (the goal is 90 %); reading it lists the points without
   sources and the ids the model made up. Also `bg3c session sources`.
+- **Read and correct the transcript:** a page for the whole conversation, each player with a
+  colour, with the recording's audio: click a line's time to hear it, the line playing is
+  highlighted and followed. Search the text, replace a word or a name everywhere (whole words,
+  any case, with the count first) and correct single lines. Whisper's text is kept: every
+  correction can be undone, and the timeline and the journal read the corrected text. Craig's
+  AAC tracks are rewritten once for the player, so a click lands on the right second. Also
+  `bg3c session replace` and `bg3c session line`.
 - **Playthrough of each save:** snapshots remember which playthrough their save belongs to (the
   game's `GameSessionID`, read again from older snapshots' copies when the campaign opens), and
   the campaign remembers its own (**Campaign → Playthrough**, proposed from the first snapshot).

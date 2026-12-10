@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "AudioUrl": {
+        "properties": {
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "description": "Address of the track for an audio element, Range requests",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "AudioUrl",
+        "type": "object"
+      },
       "CampaignCandidate": {
         "properties": {
           "classes": {
@@ -415,6 +434,61 @@
           }
         },
         "title": "ConfigUpdate",
+        "type": "object"
+      },
+      "Corrections": {
+        "description": "``corrections.json``: replacements in the order applied, then line edits by id.",
+        "properties": {
+          "edits": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LineEdit"
+            },
+            "title": "Edits",
+            "type": "object"
+          },
+          "replacements": {
+            "items": {
+              "$ref": "#/components/schemas/Replacement"
+            },
+            "title": "Replacements",
+            "type": "array"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "replacements",
+          "edits"
+        ],
+        "title": "Corrections",
+        "type": "object"
+      },
+      "CorrectionsApplied": {
+        "properties": {
+          "edits": {
+            "default": 0,
+            "description": "Line edits applied",
+            "title": "Edits",
+            "type": "integer"
+          },
+          "replacements": {
+            "default": 0,
+            "title": "Replacements",
+            "type": "integer"
+          },
+          "stale": {
+            "description": "Edited lines whose original text changed: not applied",
+            "items": {
+              "type": "string"
+            },
+            "title": "Stale",
+            "type": "array"
+          }
+        },
+        "title": "CorrectionsApplied",
         "type": "object"
       },
       "DemoRequest": {
@@ -1548,6 +1622,45 @@
         "title": "JournalStep",
         "type": "object"
       },
+      "LineEdit": {
+        "properties": {
+          "edited_at": {
+            "title": "Edited At",
+            "type": "string"
+          },
+          "from": {
+            "description": "What Whisper wrote",
+            "title": "From",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "text",
+          "edited_at"
+        ],
+        "title": "LineEdit",
+        "type": "object"
+      },
+      "LineUpdate": {
+        "properties": {
+          "text": {
+            "description": "Whisper's text, or empty, removes the edit",
+            "maxLength": 4000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "LineUpdate",
+        "type": "object"
+      },
       "LlmCheck": {
         "properties": {
           "detail": {
@@ -1894,6 +2007,18 @@
             "title": "Id",
             "type": "string"
           },
+          "original": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What Whisper wrote, when a correction changed the line",
+            "title": "Original"
+          },
           "player": {
             "anyOf": [
               {
@@ -1910,6 +2035,7 @@
             "type": "number"
           },
           "text": {
+            "description": "The text with the corrections (M2-06) applied",
             "title": "Text",
             "type": "string"
           },
@@ -1938,6 +2064,9 @@
       "MergedTranscript": {
         "description": "Every track of the recording in time order, without the segments Whisper invents.",
         "properties": {
+          "corrections": {
+            "$ref": "#/components/schemas/CorrectionsApplied"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -1982,6 +2111,33 @@
           "dropped_by_reason"
         ],
         "title": "MergedTranscript",
+        "type": "object"
+      },
+      "Occurrences": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "find": {
+            "title": "Find",
+            "type": "string"
+          },
+          "lines": {
+            "description": "Ids of the lines where it occurs",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "find",
+          "count",
+          "lines"
+        ],
+        "title": "Occurrences",
         "type": "object"
       },
       "PageReport": {
@@ -2217,6 +2373,51 @@
           "player"
         ],
         "title": "RecordingTrack",
+        "type": "object"
+      },
+      "Replacement": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "find": {
+            "title": "Find",
+            "type": "string"
+          },
+          "replace": {
+            "title": "Replace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "find",
+          "replace",
+          "created_at"
+        ],
+        "title": "Replacement",
+        "type": "object"
+      },
+      "ReplacementCreate": {
+        "properties": {
+          "find": {
+            "description": "Whole word or phrase, any case",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Find",
+            "type": "string"
+          },
+          "replace": {
+            "maxLength": 200,
+            "title": "Replace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "find",
+          "replace"
+        ],
+        "title": "ReplacementCreate",
         "type": "object"
       },
       "SaveItem": {
@@ -6192,6 +6393,73 @@
         ]
       }
     },
+    "/api/sessions/{session_id}/recording/{number}/audio": {
+      "get": {
+        "description": "A signed address of the track for an ``<audio>`` element (valid for a few hours).",
+        "operationId": "audio_url_api_sessions__session_id__recording__number__audio_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioUrl"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Audio Url",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
     "/api/sessions/{session_id}/timeline": {
       "get": {
         "description": "Transcript, saves and game dialogs in the time of the recording (M2-07); rebuilt and\nwritten to ``timeline.json`` at each call.",
@@ -6374,9 +6642,144 @@
         ]
       }
     },
+    "/api/sessions/{session_id}/transcript/corrections": {
+      "get": {
+        "description": "``corrections.json``: the replacements in the order applied and the line edits.",
+        "operationId": "corrections_api_sessions__session_id__transcript_corrections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Corrections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Corrections",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/transcript/lines/{line_id}": {
+      "put": {
+        "description": "Set the text of one line; Whisper's text (or an empty one) removes the edit.",
+        "operationId": "edit_line_api_sessions__session_id__transcript_lines__line_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergedTranscript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Line",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
     "/api/sessions/{session_id}/transcript/merged": {
       "get": {
-        "description": "Every track merged in time (M2-05); 404 ``merged_missing`` until all are done.",
+        "description": "Every track merged in time (M2-05), corrections applied (M2-06); 404 ``merged_missing``\nuntil all are done.",
         "operationId": "merged_transcript_api_sessions__session_id__transcript_merged_get",
         "parameters": [
           {
@@ -6427,6 +6830,208 @@
           }
         ],
         "summary": "Merged Transcript",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/transcript/occurrences": {
+      "get": {
+        "description": "How many times ``find`` occurs now (whole word, case ignored): a replacement's preview.",
+        "operationId": "occurrences_api_sessions__session_id__transcript_occurrences_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "find",
+            "required": true,
+            "schema": {
+              "title": "Find",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Occurrences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Occurrences",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/transcript/replacements": {
+      "post": {
+        "description": "Replace a word or phrase everywhere; returns the transcript merged again.",
+        "operationId": "add_replacement_api_sessions__session_id__transcript_replacements_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplacementCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergedTranscript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Replacement",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/transcript/replacements/{index}": {
+      "delete": {
+        "description": "Remove a replacement by its position; the lines it changed read as before.",
+        "operationId": "remove_replacement_api_sessions__session_id__transcript_replacements__index__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergedTranscript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Replacement",
         "tags": [
           "sessions"
         ]

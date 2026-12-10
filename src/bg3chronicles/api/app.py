@@ -1,6 +1,7 @@
 """The local API (ADR-002): FastAPI on loopback, one router per area, every ``/api`` route
-behind the session token. The built Svelte page is served from ``/`` without a token: the
-token reaches it in the URL fragment, which the browser never sends to a server."""
+behind the session token (``/media`` takes a signed address that ``/api`` hands out). The built
+Svelte page is served from ``/`` without a token: the token reaches it in the URL fragment, which
+the browser never sends to a server."""
 
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from bg3chronicles.api.routers import (
     jobs,
     journal,
     llm,
+    media,
     saves,
     sessions,
     setup,
@@ -72,6 +74,7 @@ def create_app(ctx: AppContext) -> FastAPI:
     ):
         api.include_router(r)
     app.include_router(api)
+    app.include_router(media.router)  # signed addresses, no token header (M2-06)
     if ctx.web_dir is not None and (ctx.web_dir / "index.html").is_file():
         app.mount("/", StaticFiles(directory=ctx.web_dir, html=True), name="web")
     return app

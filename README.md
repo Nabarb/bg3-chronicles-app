@@ -82,6 +82,7 @@ bg3c engine install                               # turn transcription on (engin
 bg3c session transcribe 2026-12-03_s04            # transcribed on this PC (Whisper)
 bg3c session transcript 2026-12-03_s04            # the whole conversation, in time order
 bg3c session timeline 2026-12-03_s04              # with the saves and the game's dialogs
+bg3c session replace 2026-12-03_s04 Lazel "Lae'zel"  # correct a name everywhere
 bg3c llm use anthropic                            # who writes the journal
 bg3c llm key anthropic                            # API key, into the Credential Manager
 bg3c llm check                                    # free connection test

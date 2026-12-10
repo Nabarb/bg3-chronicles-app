@@ -1,8 +1,8 @@
 <script lang="ts">
   // The transcript of a session's recording (M2-03): each track's state, transcribe the tracks
-  // not done yet (a stopped job resumes where it was), the text of one track. The full reading
-  // and correction view comes with M2-06. Without the engine it offers to turn transcription on
-  // (M2-17). Once every track is done, the whole conversation merged in time (M2-05).
+  // not done yet (a stopped job resumes where it was), the text of one track. Without the engine
+  // it offers to turn transcription on (M2-17). Once every track is done, a link to the page that
+  // reads and corrects the whole conversation with the audio (M2-06).
   import { api, ApiError, call, type JobView, type Schemas } from '../api/client'
   import { report } from '../errors.svelte'
   import { t } from '../i18n.svelte'
@@ -22,7 +22,6 @@
   let open = $state<number | null>(null)
   let text = $state<Schemas['TrackTranscript'] | null>(null)
   let askRedo = $state(false)
-  let merged = $state<Schemas['MergedTranscript'] | null>(null)
 
   async function load(id: string): Promise<void> {
     try {
@@ -64,18 +63,6 @@
     }
     await load(session.session_id)
     if (end?.state === 'done') onchange()
-  }
-
-  async function toggleMerged(): Promise<void> {
-    if (merged) {
-      merged = null
-      return
-    }
-    try {
-      merged = await call(api.GET('/api/sessions/{session_id}/transcript/merged', { params: { path: { session_id: session.session_id } } }))
-    } catch (err) {
-      report(err)
-    }
   }
 
   async function show(number: number): Promise<void> {
@@ -171,24 +158,7 @@
       </tbody>
     </table>
     {#if total && done === total}
-      <button class="link" aria-expanded={!!merged} onclick={toggleMerged}>{t(merged ? 'transcript_merged_hide' : 'transcript_merged_show')}</button>
-      {#if merged}
-        <ol class="merged">
-          {#each merged.lines as line (line.id)}
-            <li><span class="muted num">{clock(line.start)}</span> <strong>{line.player ?? line.username}</strong> {line.text}</li>
-          {/each}
-        </ol>
-        {#if merged.dropped.length}
-          <details>
-            <summary class="muted small">{t('transcript_dropped', { count: merged.dropped.length })}</summary>
-            <ul class="dropped small">
-              {#each merged.dropped as d, i (i)}
-                <li><span class="muted num">{clock(d.start)}</span> {d.text} <span class="muted">· {t(`transcript_reason_${d.reason}`)}</span></li>
-              {/each}
-            </ul>
-          </details>
-        {/if}
-      {/if}
+      <p><a class="button primary" href={href('sessions', session.session_id, 'transcript')}>{t('transcript_open')}</a></p>
     {/if}
     <p class="muted small">{t('transcript_local')}</p>
   </section>
@@ -236,21 +206,6 @@
   }
   .text li {
     padding: 2px 0;
-  }
-  .merged {
-    list-style: none;
-    margin: 8px 0;
-    padding: 0;
-    max-height: 420px;
-    overflow: auto;
-    border-top: 1px solid var(--line);
-  }
-  .merged li {
-    padding: 3px 0;
-  }
-  .dropped {
-    margin: 6px 0;
-    padding-left: 16px;
   }
   .link {
     background: none;
