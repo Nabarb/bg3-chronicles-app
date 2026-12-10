@@ -17,6 +17,10 @@ A snapshot can be deleted (to the recycle bin when the system has one, M1-26) an
 extracted again from its own copy of the save with the current parser and lookup tables, the
 copy and its hash unchanged (M1-27). A regeneration writes in ``snapshots/.regenerating-*`` and
 swaps the outputs in only when the extraction succeeded.
+
+``meta.json`` records the playthrough (``run_id``, from ``GameSessionID`` in the save's
+``meta.lsf``) and the load (``load_id``, from ``GameID``), M2-16. Snapshots imported before
+that get both from their copy of the save when the store opens, and again on regeneration.
 """
 
 from __future__ import annotations
@@ -53,8 +57,9 @@ _WORK = (".importing-", ".regenerating-")  # work folders of interrupted operati
 _CHUNK = 1 << 20
 _INDEX_FIELDS = (
     "snapshot_id", "save_time", "session_label", "save_name", "game_version", "lsv_sha256",
-    "honour", "party_level",
+    "honour", "party_level", "run_id",
 )  # fmt: skip
+_SAVE_IDS = ("run_id", "load_id", "leader")  # read from the copy's meta.lsf
 
 
 @dataclass(frozen=True)
@@ -91,12 +96,21 @@ def _dump(obj: Any, path: Path) -> None:
     os.replace(tmp, path)
 
 
+def other_run(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Whether two snapshots (``meta.json`` or index entries) are known to be from different
+    playthroughs: both have a ``run_id`` and they differ."""
+    return bool(a.get("run_id") and b.get("run_id") and a["run_id"] != b["run_id"])
+
+
 def same_run(
     before: tuple[dict[str, Any], dict[str, Any]], after: tuple[dict[str, Any], dict[str, Any]]
 ) -> bool:
-    """Whether the earlier snapshot can be from the same playthrough as the later one: same
-    Honour Mode setting and no less play time. A campaign folder may hold saves of other runs."""
+    """Whether the earlier snapshot can be from the same playthrough as the later one. When
+    both record a ``run_id`` (M2-16) it decides; otherwise: same Honour Mode setting and no
+    less play time. A campaign folder may hold saves of other runs."""
     (b_meta, b_state), (a_meta, a_state) = before, after
+    if b_meta.get("run_id") and a_meta.get("run_id"):
+        return bool(b_meta["run_id"] == a_meta["run_id"])
     return bool(b_meta.get("honour")) == bool(a_meta.get("honour")) and (
         b_state.get("game_time_s") or 0
     ) <= (a_state.get("game_time_s") or 0)
@@ -118,11 +132,40 @@ class SnapshotStore:
         for d in store.dir.iterdir():
             if d.is_dir() and d.name.startswith(_WORK):
                 shutil.rmtree(d, ignore_errors=True)
+        changed = store.backfill_save_ids()
         try:
             store._read_index()
         except (OSError, ValueError):
+            changed = True
+        if changed:
             store.rebuild_index()
         return store
+
+    def _save_ids(self, folder: Path, meta: dict[str, Any]) -> dict[str, Any]:
+        """``run_id``, ``load_id`` and ``leader`` read from the snapshot's copy of the save
+        (all None when the copy is missing or unreadable)."""
+        lsv = folder / str(meta.get("lsv_file") or "")
+        if not meta.get("lsv_file") or not lsv.is_file():
+            return dict.fromkeys(_SAVE_IDS)
+        s = read_summary(lsv)
+        return {"run_id": s.run_id, "load_id": s.load_id, "leader": s.leader}
+
+    def backfill_save_ids(self) -> bool:
+        """Add ``run_id``, ``load_id`` and ``leader`` to the ``meta.json`` of snapshots
+        imported before M2-16, from their copy of the save (only ``meta.lsf`` is read).
+        Recorded even when None, so each snapshot is read once. True if any file changed."""
+        changed = False
+        for meta in self._metas():
+            if all(k in meta for k in _SAVE_IDS):
+                continue
+            folder = self.path(meta["snapshot_id"])
+            ids = self._save_ids(folder, meta)
+            try:
+                _dump({**meta, **{k: meta.get(k, v) for k, v in ids.items()}}, folder / META)
+            except OSError:  # a read-only folder: try again next time
+                continue
+            changed = True
+        return changed
 
     # ------------------------------------------------------------------ index
 
@@ -211,7 +254,8 @@ class SnapshotStore:
         The copy must still match the recorded hash (``snapshot_copy_missing``,
         ``snapshot_copy_changed``). The outputs are replaced only when the extraction succeeds
         (``extraction_failed`` otherwise, old outputs kept); outputs the new extraction does not
-        write are removed. ``meta.json`` changes only in ``extraction``.
+        write are removed. ``meta.json`` changes only in ``extraction`` and in the ids read from
+        the save (``run_id``, ``load_id``, ``leader``).
         """
         token = cancel or CancelToken()
         self._require(snapshot_id)
@@ -248,6 +292,7 @@ class SnapshotStore:
                 "texts": ex.dialogs_text is not None,
                 "lookup": bool(lookup),
             }
+            meta.update(self._save_ids(folder, meta))
             _dump(meta, folder / META)
         finally:
             shutil.rmtree(work, ignore_errors=True)
@@ -375,6 +420,9 @@ class SnapshotStore:
                 "lsv_file": f"save/{source.name}",
                 "honour": summary.honour,
                 "party_level": summary.party_level,
+                "leader": summary.leader,
+                "run_id": summary.run_id,
+                "load_id": summary.load_id,
                 "extraction": extraction,
             }
             _dump(meta, tmp / META)

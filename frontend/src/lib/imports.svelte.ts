@@ -6,11 +6,14 @@ import { report } from './errors.svelte'
 import { track } from './jobs.svelte'
 
 export type ImportItem = { job: string; source: string; zip: boolean }
+/** A save imported from another playthrough than the campaign's (M2-16): a warning only. */
+export type OtherRun = { job: string; source: string; leader: string | null; save_time: string | null }
 
 let label = $state('')
 let items = $state<ImportItem[]>([])
 let bySave = $state<Record<string, string>>({})
 let finished = $state(0)
+let otherRuns = $state<OtherRun[]>([])
 
 export const imports = {
   get label(): string {
@@ -29,6 +32,13 @@ export const imports = {
   get finished(): number {
     return finished
   },
+  /** Imports that turned out to be of another playthrough, newest first. */
+  get otherRuns(): OtherRun[] {
+    return otherRuns
+  },
+  dismiss(job: string): void {
+    otherRuns = otherRuns.filter((w) => w.job !== job)
+  },
 }
 
 function sessionLabel(): string | undefined {
@@ -40,6 +50,8 @@ async function follow(view: JobView, source: string, zip: boolean): Promise<void
   if (!zip) bySave = { ...bySave, [source]: view.id }
   const end = await track(view).catch(() => null)
   if (end?.state === 'failed') report(new ApiError('job_failed', { error: end.error }))
+  const other = end?.state === 'done' ? (end.result?.other_run as Omit<OtherRun, 'job' | 'source'> | null) : null
+  if (other) otherRuns = [{ job: view.id, source, leader: other.leader, save_time: other.save_time }, ...otherRuns]
   finished += 1
 }
 

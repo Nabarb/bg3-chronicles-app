@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from bg3chronicles import campaign
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.snapshots import SnapshotStore
@@ -37,3 +38,10 @@ def campaign_or_409(ctx: AppContext) -> SnapshotStore:
     if ctx.campaign is None:
         raise ApiError(409, "no_campaign")
     return ctx.campaign
+
+
+def campaign_run(store: SnapshotStore | None) -> str | None:
+    """The playthrough the open campaign follows (M2-16): ``run_id`` in ``campaign.toml``, else
+    the first snapshot's; None without a campaign, or when neither is known. An unreadable
+    ``campaign.toml`` counts as one without ``run_id``."""
+    return campaign.current_run(store.root, store.snapshots()) if store else None

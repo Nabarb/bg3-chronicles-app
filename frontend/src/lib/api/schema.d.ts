@@ -357,7 +357,8 @@ export interface paths {
         /**
          * Saves
          * @description Saves newest first, read from their metadata only (fast, see M1-09). ``snapshot_id``
-         *     names the snapshot of the open campaign that holds the save, if any.
+         *     names the snapshot of the open campaign that holds the save, if any; ``other_run`` marks
+         *     saves of another playthrough than the campaign's (M2-16).
          */
         get: operations["saves_api_saves_get"];
         put?: never;
@@ -1323,6 +1324,11 @@ export interface components {
              * @default []
              */
             players: components["schemas"]["CampaignPlayer"][];
+            /**
+             * Run Id
+             * @description Playthrough the campaign follows (M2-16); proposed from the first snapshot
+             */
+            run_id?: string | null;
         };
         /** ClassLevel */
         ClassLevel: {
@@ -2192,10 +2198,21 @@ export interface components {
             modified: string;
             /** Name */
             name: string;
+            /**
+             * Other Run
+             * @description From another playthrough than the open campaign's
+             * @default false
+             */
+            other_run: boolean;
             /** Party Level */
             party_level: number | null;
             /** Party Size */
             party_size: number | null;
+            /**
+             * Run Id
+             * @description Playthrough (GameSessionID in meta.lsf), M2-16
+             */
+            run_id?: string | null;
             /** Saved At */
             saved_at: string | null;
             /** Size */
@@ -2393,6 +2410,11 @@ export interface components {
             lsv_sha256: string;
             /** Party Level */
             party_level: number | null;
+            /**
+             * Run Id
+             * @description Playthrough of the save, M2-16
+             */
+            run_id?: string | null;
             /** Save Name */
             save_name: string | null;
             /** Save Time */

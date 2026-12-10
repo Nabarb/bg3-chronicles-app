@@ -103,6 +103,15 @@
   </p>
 </section>
 
+{#each imports.otherRuns as w (w.job)}
+  <section class="card other-run" role="status">
+    <p>
+      {t('saves_other_run_imported', { source: w.source, leader: w.leader ?? '—', date: when(w.save_time) || '—' })}
+    </p>
+    <button onclick={() => imports.dismiss(w.job)}>{t('common_dismiss')}</button>
+  </section>
+{/each}
+
 {#if recentImports.length}
   <section class="card imports">
     <h2>{t('saves_zip_imports')}</h2>
@@ -132,6 +141,7 @@
           <div class="badges">
             {#if s.honour}<span class="pill honour">{t('saves_honour')}</span>{/if}
             {#if s.snapshot_id}<span class="pill good">{t('saves_imported')}</span>{/if}
+            {#if s.other_run}<span class="pill other" title={t('saves_other_run_hint')}>{t('saves_other_run')}</span>{/if}
           </div>
         </div>
         <div class="info">
@@ -284,6 +294,19 @@
   }
   .pill.honour {
     color: var(--bad);
+  }
+  .pill.other {
+    color: var(--gold-strong);
+  }
+  .other-run {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-left: 3px solid var(--gold);
+  }
+  .other-run p {
+    margin: 0;
   }
   .info {
     flex: 1;

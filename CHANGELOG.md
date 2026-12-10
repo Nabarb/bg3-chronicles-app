@@ -60,6 +60,13 @@ All notable changes to BG3 Chronicles. The format follows
   correction can be undone, and the timeline and the journal read the corrected text. Craig's
   AAC tracks are rewritten once for the player, so a click lands on the right second. Also
   `bg3c session replace` and `bg3c session line`.
+- **Playthrough of each save:** snapshots remember which playthrough their save belongs to (the
+  game's `GameSessionID`, read again from older snapshots' copies when the campaign opens), and
+  the campaign remembers its own (**Campaign → Playthrough**, proposed from the first snapshot).
+  Saves of another playthrough get an **Other playthrough** badge in the save browser and a
+  warning with party leader and date when imported (they are imported all the same); the session
+  proposal and the export's "what changed" leave them out. The session proposal now starts from
+  the previous session's "after" snapshot.
 - Errors of a background job (such as a recording that is already in another session) are now
   shown with their own message.
 

@@ -336,6 +336,18 @@
             },
             "title": "Players",
             "type": "array"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Playthrough the campaign follows (M2-16); proposed from the first snapshot",
+            "title": "Run Id"
           }
         },
         "title": "CampaignSettings",
@@ -2489,6 +2501,12 @@
             "title": "Name",
             "type": "string"
           },
+          "other_run": {
+            "default": false,
+            "description": "From another playthrough than the open campaign's",
+            "title": "Other Run",
+            "type": "boolean"
+          },
           "party_level": {
             "anyOf": [
               {
@@ -2510,6 +2528,18 @@
               }
             ],
             "title": "Party Size"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Playthrough (GameSessionID in meta.lsf), M2-16",
+            "title": "Run Id"
           },
           "saved_at": {
             "anyOf": [
@@ -3151,6 +3181,18 @@
               }
             ],
             "title": "Party Level"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Playthrough of the save, M2-16",
+            "title": "Run Id"
           },
           "save_name": {
             "anyOf": [
@@ -5196,7 +5238,7 @@
     },
     "/api/saves": {
       "get": {
-        "description": "Saves newest first, read from their metadata only (fast, see M1-09). ``snapshot_id``\nnames the snapshot of the open campaign that holds the save, if any.",
+        "description": "Saves newest first, read from their metadata only (fast, see M1-09). ``snapshot_id``\nnames the snapshot of the open campaign that holds the save, if any; ``other_run`` marks\nsaves of another playthrough than the campaign's (M2-16).",
         "operationId": "saves_api_saves_get",
         "responses": {
           "200": {

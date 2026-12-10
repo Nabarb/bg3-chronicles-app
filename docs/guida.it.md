@@ -168,6 +168,14 @@ Le tabelle non sono ancora costruite, o sono per un'altra lingua. Costruiscile i
 Chiedigli la cartella del salvataggio in uno zip e trascinalo in un punto qualsiasi della
 finestra: viene importato nella campagna aperta con l'etichetta di sessione corrente.
 
+**Un salvataggio ha il badge "Altra partita". Che vuol dire?**
+Ogni partita di Baldur's Gate 3 ha un suo identificativo, uguale in tutti i suoi salvataggi. La
+campagna ricorda quello della sua partita (**Campagna → Partita**, proposto dal primo snapshot):
+i salvataggi di un'altra partita hanno il badge nel browser e, se li importi, un avviso con il
+capo del gruppo e la data. L'importazione avviene comunque, ma quegli snapshot restano fuori
+dalla proposta delle sessioni e dai confronti dell'esportazione. Se la campagna segue la partita
+sbagliata, cambia l'identificativo in **Campagna → Partita**.
+
 **Dove stanno i miei dati?**
 La configurazione in `%APPDATA%\BG3Chronicles\config.toml`, le tabelle del gioco in
 `%LOCALAPPDATA%\BG3Chronicles\lookup`, snapshot e note nella cartella della campagna. Fai il

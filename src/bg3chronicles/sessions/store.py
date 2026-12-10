@@ -23,8 +23,9 @@ from typing import Any
 
 import send2trash
 
+from bg3chronicles import campaign
 from bg3chronicles.schemas import SESSION_INDEX_SCHEMA_VERSION, SESSION_SCHEMA_VERSION
-from bg3chronicles.snapshots import SnapshotStore, same_run
+from bg3chronicles.snapshots import SnapshotStore, other_run, same_run
 from bg3chronicles.snapshots.store import _dump, iso_utc
 
 SESSION = "session.json"
@@ -166,32 +167,44 @@ class SessionStore:
     def _state(self, snapshot_id: str) -> dict[str, Any] | None:
         return _read(self.snapshots.path(snapshot_id) / "state.json")
 
+    def _same_run(self, before: str, after: str) -> bool:
+        b_state, a_state = self._state(before), self._state(after)
+        return (
+            b_state is not None
+            and a_state is not None
+            and same_run(
+                (self.snapshots.meta(before), b_state), (self.snapshots.meta(after), a_state)
+            )
+        )
+
     def propose(self) -> dict[str, Any]:
-        """Defaults for a new session: the latest snapshot as "after", the one just before it
-        as "before" when it can be from the same playthrough (as the export does), the next
-        number and the day of the "after" save."""
+        """Defaults for a new session: the latest snapshot of the campaign's playthrough as
+        "after" (snapshots of another ``run_id`` are skipped, M2-16); as "before", the "after"
+        of the last session when it is an earlier snapshot of the same playthrough, else the
+        snapshot just before "after" when it can be from the same playthrough (as the export
+        does); the next number and the day of the "after" save."""
         entries = self.snapshots.snapshots()
-        after = entries[-1]["snapshot_id"] if entries else None
+        run = campaign.current_run(self.root, entries)
+        ours = [e for e in entries if not other_run(e, {"run_id": run})] or entries
+        after = ours[-1]["snapshot_id"] if ours else None
         before = None
-        if len(entries) > 1 and after is not None:
-            prev = entries[-2]["snapshot_id"]
-            p_state, a_state = self._state(prev), self._state(after)
-            if (
-                p_state is not None
-                and a_state is not None
-                and same_run(
-                    (self.snapshots.meta(prev), p_state), (self.snapshots.meta(after), a_state)
-                )
-            ):
-                before = prev
+        if after is not None:
+            order = {e["snapshot_id"]: i for i, e in enumerate(ours)}
+            sessions = self._entries()
+            last: str | None = sessions[-1].get("snapshot_after") if sessions else None
+            candidates = [last] if last is not None and last in order else []
+            candidates = [c for c in candidates if order[c] < order[after]]
+            if len(ours) > 1:
+                candidates.append(ours[-2]["snapshot_id"])
+            before = next((c for c in candidates if self._same_run(c, after)), None)
         numbers = [e["number"] for e in self._entries()]
         if numbers:
             number = max(numbers) + 1
         else:
-            label = (entries[-1].get("session_label") or "") if entries else ""
+            label = (ours[-1].get("session_label") or "") if ours else ""
             m = _LABEL_NUMBER.search(label)
             number = int(m.group(1)) if m else 1
-        played_on = play_day(entries[-1].get("save_time")) if entries else None
+        played_on = play_day(ours[-1].get("save_time")) if ours else None
         return {
             "number": number,
             "played_on": played_on or datetime.date.today().isoformat(),
