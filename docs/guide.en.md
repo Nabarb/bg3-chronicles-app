@@ -126,6 +126,15 @@ what to change, after showing the cost; **Edit** opens the note's Markdown. Eith
 result is a new version: nothing is overwritten, and the chronicle's sources are checked again.
 With the prompt package the notes are edited by hand.
 
+**How do I export a session?**
+**Export**, at the top of the session page, lists what can go into the campaign's export folder
+(set it in **Campaign**; an Obsidian vault works well): the corrected transcript as a note and as
+subtitles, even before the journal is written; the chronicle, whose sources become links to the
+transcript lines; the chapter; the save note; one HTML page with chronicle and chapter for
+whoever wasn't there. Each shows its files and a preview before you export; existing files are
+replaced only if you say so. **For Discord** cuts the chapter (or the chronicle, without its
+source ids) into posts of at most 2000 characters, each with a copy button.
+
 **How do I transcribe a session?**
 Record the voice call with the Craig bot on Discord, download its zip (any format) and drop it
 on the window, or import it from the session page. Say which player speaks on each track, then

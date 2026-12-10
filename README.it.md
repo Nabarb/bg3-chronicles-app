@@ -91,6 +91,7 @@ bg3c session write 2026-12-03_s04                 # la cronaca e il capitolo
 bg3c session drafts 2026-12-03_s04                # tutte le versioni scritte
 bg3c session sources 2026-12-03_s04               # quali affermazioni citano le fonti
 bg3c session rewrite 2026-12-03_s04 racconto.v001.md 3 --note "più breve"  # una sezione da capo
+bg3c session export 2026-12-03_s04                # trascrizione, diario, HTML nel vault
 bg3c diff                      # gli ultimi due snapshot
 bg3c export --print            # la nota dell'ultimo snapshot
 ```

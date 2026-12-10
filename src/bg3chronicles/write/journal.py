@@ -116,9 +116,15 @@ def roman(n: int) -> str:
 
 def note_names(material: Material, language: Language) -> dict[str, str]:
     """The file names (without ``.md``) of the two notes, so each can link the other."""
-    s = material.session
+    return names(material.session, material.state.get("place"), language)
+
+
+def names(session: dict[str, Any], place: str | None, language: Language) -> dict[str, str]:
+    """The note names of a session (``number``, ``played_on``) whose party ended in ``place``;
+    the exports (M2-12) use them too."""
+    s = session
     session_word, chapter_word = NAME_WORDS[language]
-    place = " ".join(_UNSAFE.sub(" ", material.state.get("place") or "").split())
+    place = " ".join(_UNSAFE.sub(" ", place or "").split())
     tail = f" - {place}" if place else ""
     return {
         "cronaca": f"{s['played_on']} {session_word} {s['number']:02d}{tail}",

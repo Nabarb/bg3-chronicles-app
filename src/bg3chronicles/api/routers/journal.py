@@ -1,6 +1,7 @@
 """The journal of a session (M2-09): what writing it would send and cost, writing it as a job
 with the language model of the settings, the drafts, and the prompt package round trip; the
-review (M2-11): edited versions, one section rewritten, the facts a draft can cite."""
+review (M2-11): edited versions, one section rewritten, the facts a draft can cite; the
+session's exports (M2-12)."""
 
 from __future__ import annotations
 
@@ -28,11 +29,16 @@ from bg3chronicles.api.models import (
     JournalRequest,
     JournalStatus,
     SectionRequest,
+    SessionExportResult,
+    SessionExports,
+    SessionExportWrite,
     SourceReport,
 )
 from bg3chronicles.api.routers.llm import error as llm_error
 from bg3chronicles.api.routers.sessions import _error as session_error
 from bg3chronicles.api.routers.sessions import sessions_or_409
+from bg3chronicles.export import ExportError
+from bg3chronicles.export import session as session_export
 from bg3chronicles.i18n import normalize
 from bg3chronicles.sessions import SessionError, SessionStore
 from bg3chronicles.write import drafts, journal, llm, material, review
@@ -349,3 +355,80 @@ async def rewrite_section(
     _sessions[job.id] = session_id
     ctx.jobs.add(job, describe=lambda r: {"drafts": [r]})
     return ctx.jobs.view(job)
+
+
+# ----------------------------------------------------------------------------- exports (M2-12)
+
+_EXPORT_STATUS = {"export_exists": 409, "draft_not_found": 404, "no_export_dir": 409}
+
+
+def _export_error(err: ExportError) -> ApiError:
+    return ApiError(_EXPORT_STATUS.get(err.code, 422), err.code, **err.params)
+
+
+@router.get("/sessions/{session_id}/export", response_model=SessionExports)
+async def exports(
+    session_id: str, ctx: Ctx, cronaca: str | None = None, racconto: str | None = None
+) -> dict[str, Any]:
+    """Every export of the session with its files and text, and the Discord posts; the
+    drafts are the latest unless chosen."""
+    store, _ = _session(ctx, session_id)
+    cfg = _campaign(store)
+    language = _language(ctx, cfg)
+    picked = {k: v for k, v in (("cronaca", cronaca), ("racconto", racconto)) if v}
+
+    def run() -> dict[str, Any]:
+        try:
+            built = session_export.build(store, session_id, cfg, language, picked)
+            posts = {
+                k: session_export.discord_posts(store, session_id, k, picked.get(k))
+                for k in drafts.KINDS
+                if picked.get(k) or drafts.latest(store, session_id, k)
+            }
+        except ExportError as err:
+            raise _export_error(err) from err
+        root = cfg.export_dir if cfg else None
+        return {
+            "export_dir": root,
+            "language": language,
+            "drafts": {
+                k: picked.get(k) or (drafts.latest(store, session_id, k) or {}).get("file")
+                for k in drafts.KINDS
+            },
+            "items": [
+                {
+                    "item": ex.item,
+                    "available": ex.available,
+                    "missing": ex.missing,
+                    "files": session_export.targets(root, ex),
+                    "preview": ex.preview,
+                }
+                for ex in built.values()
+            ],
+            "discord": posts,
+        }
+
+    return await run_in_threadpool(run)
+
+
+@router.post("/sessions/{session_id}/export", response_model=SessionExportResult)
+async def write_exports(session_id: str, req: SessionExportWrite, ctx: Ctx) -> dict[str, Any]:
+    """Write the chosen exports under the campaign's export folder (409 ``export_exists``
+    unless ``overwrite``, ``no_export_dir``; 422 ``export_unavailable``)."""
+    store, _ = _session(ctx, session_id)
+    cfg = _campaign(store)
+    language = _language(ctx, cfg)
+    picked: dict[str, str] = {k: v for k in drafts.KINDS if (v := getattr(req, k))}
+
+    def run() -> dict[str, Any]:
+        try:
+            written = session_export.write(store, session_id, cfg, language, list(req.items),
+                                           overwrite=req.overwrite, picked=picked)  # fmt: skip
+        except ExportError as err:
+            raise _export_error(err) from err
+        except OSError as err:
+            root = cfg.export_dir if cfg else ""
+            raise ApiError(422, "folder_not_writable", path=str(root), detail=repr(err)) from err
+        return {"written": [str(p) for p in written]}
+
+    return await run_in_threadpool(run)

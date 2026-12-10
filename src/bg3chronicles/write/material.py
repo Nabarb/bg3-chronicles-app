@@ -252,6 +252,20 @@ def previous_chronicle(store: SessionStore, session: dict[str, Any]) -> str | No
     return drafts.latest_text(store, last["session_id"], "cronaca")
 
 
+def place(state: dict[str, Any]) -> str | None:
+    """Where the party is in a state: the place of its latest dialog."""
+    places = [d for d in state.get("dialogs") or [] if d.get("place")]
+    places.sort(key=lambda d: (d.get("day") or 0, d.get("t") or 0))
+    return places[-1]["place"] if places else None
+
+
+def after_place(store: SessionStore, session: dict[str, Any]) -> str | None:
+    """The place at the end of a session, from its "after" snapshot; None without one."""
+    sid = session.get("snapshot_after")
+    state = _read(store.snapshots.path(sid) / "state.json") if sid else None
+    return place(state) if state else None
+
+
 def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> Material:
     """The material of a session; works without a transcript or a "before" snapshot."""
     session = store.get(session_id)
@@ -305,8 +319,6 @@ def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> M
                             "place": e.get("place"),
                         }
                     )
-    places = [d for d in after.get("dialogs") or [] if d.get("place")]
-    places.sort(key=lambda d: (d.get("day") or 0, d.get("t") or 0))
     rec = session.get("recording") or {}
     return Material(
         session={
@@ -318,7 +330,7 @@ def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> M
         },
         table=table(cfg),
         state={
-            "place": places[-1]["place"] if places else None,
+            "place": place(after),
             "game_day": after.get("game_day"),
             "honour": bool(snaps.meta(after_id).get("honour")),
             "party": _party(after),

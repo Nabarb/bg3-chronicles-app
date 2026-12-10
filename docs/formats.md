@@ -621,3 +621,41 @@ targets (`relative`, absolute `path` or null without `export_dir`, `exists`). `P
 takes the same body plus `overwrite` and returns the written paths; the note is written through a
 temporary file. Errors: `snapshot_not_found` (404), `snapshot_not_extracted`, `no_export_dir`,
 `export_exists` with `path` (409), `folder_not_writable`, `campaign_config_unreadable`.
+
+### Session exports (`bg3chronicles.export.session`, M2-12)
+
+A session's exports go under `export_dir`, with folder names and labels in the journal's
+language (`Diario campagna/Trascrizioni`, `Cronache`, `Racconto`, `Salvataggi` in Italian):
+
+```
+<export_dir>/Campaign journal/Transcripts/<date> Session NN - Transcript.md
+<export_dir>/Campaign journal/Transcripts/<date> Session NN - Transcript.srt
+<export_dir>/Campaign journal/Chronicles/<chronicle name>.md      # names as in the journal
+<export_dir>/Campaign journal/Story/<chapter name>.md
+<export_dir>/Campaign journal/Saves/...                            # the M1-19 note of "after"
+<export_dir>/Campaign journal/HTML/<date> Session NN[ - label].html
+```
+
+- **Transcript:** the merged, corrected transcript, also without drafts: a frontmatter (`tags`,
+  `session`, `date`), links to the chronicle and the chapter when they exist, then one list
+  item per line, `` - `h:mm:ss` **Player:** text ^L0123 ``, whose Obsidian block id is the
+  line's id. The `.srt` has each line as `Player: text`.
+- **Chronicle:** the chosen version (default the latest), with every transcript id in a
+  citation group linked to its block: `[L0123, F07]` becomes
+  `([[<transcript note>#^L0123|L0123]], F07)`. Ids the transcript doesn't have stay as text.
+- **Chapter:** as written. **Saves:** the M1-19 note of the session's `snapshot_after`, with
+  the portraits and a copy of `state.json`, without game texts.
+- **HTML:** one standalone file (no scripts or outside resources, light and dark themes) with
+  the chronicle and the chapter, wikilinks as their label.
+
+Discord posts: the chapter, or the chronicle without its citations, with no frontmatter, rules
+or wikilinks, cut into posts of at most 2000 characters between paragraphs, then lines,
+sentences, words.
+
+`GET /api/sessions/{id}/export?cronaca=&racconto=` returns `export_dir`, `language`, the drafts
+used, every item (`item`, `available`, `missing` as an error code, `files` as targets,
+`preview`) and `discord` (posts per kind with a draft). `POST /api/sessions/{id}/export`
+`{items, overwrite, cronaca?, racconto?}` writes the chosen items and returns `written`; it
+checks every target first and writes nothing if one exists without `overwrite`. Errors:
+`no_export_dir`, `export_exists` (409), `export_unavailable` with `item` and `reason`,
+`draft_not_found` (404), `folder_not_writable`.

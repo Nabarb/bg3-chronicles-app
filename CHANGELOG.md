@@ -53,6 +53,13 @@ All notable changes to BG3 Chronicles. The format follows
 - **Sources of the chronicle:** each chronicle draft shows how many of its points cite a
   transcript line or a save fact (the goal is 90 %); reading it lists the points without
   sources and the ids the model made up. Also `bg3c session sources`.
+- **Export a session:** from the session page, into the campaign's export folder (an Obsidian
+  vault): the corrected transcript as a note, one entry per line with its id, and as subtitles
+  (SRT), even without the journal; the chronicle, whose sources become links to their line in
+  the transcript note; the chapter; the save note; a single HTML page with chronicle and chapter
+  to send to whoever wasn't there. Each export shows its files, whether they exist, and a
+  preview before anything is written. The chapter or the chronicle can also be copied as
+  Discord posts of at most 2000 characters, cut between paragraphs. Also `bg3c session export`.
 - **Review the journal:** the chronicle and the chapter side by side, any version of each. A
   click on a chronicle point or on an id shows the transcript line it cites (with its audio and
   a link to the transcript) or the fact from the saves. Rewrite a single section with the model,

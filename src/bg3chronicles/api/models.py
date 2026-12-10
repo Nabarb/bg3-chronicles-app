@@ -285,6 +285,40 @@ class ExportPreview(BaseModel):
     export_dir: str | None
 
 
+SessionExportItem = Literal["transcript", "cronaca", "racconto", "saves", "html"]
+
+
+class SessionExport(BaseModel):
+    """One export of a session (M2-12): its files, whether it can be made, its text."""
+
+    item: SessionExportItem
+    available: bool
+    missing: str | None = Field(description="Why it cannot be made: an error code")
+    files: list[ExportTarget]
+    preview: str = Field(description="The main file's text, as it would be written")
+
+
+class SessionExports(BaseModel):
+    export_dir: str | None
+    language: Literal["it", "en"] = Field(description="The journal's: folders and labels")
+    drafts: dict[str, str | None] = Field(description="The draft file exported, per kind")
+    items: list[SessionExport]
+    discord: dict[str, list[str]] = Field(
+        description="Posts of at most 2000 characters, per kind with a draft"
+    )
+
+
+class SessionExportWrite(BaseModel):
+    items: list[SessionExportItem]
+    overwrite: bool = False
+    cronaca: str | None = Field(None, description="The chronicle draft; default the latest")
+    racconto: str | None = Field(None, description="The chapter draft; default the latest")
+
+
+class SessionExportResult(BaseModel):
+    written: list[str]
+
+
 class ExportResult(BaseModel):
     note: str
     data: str

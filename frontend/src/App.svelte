@@ -19,6 +19,7 @@
   import Snapshot from './routes/Snapshot.svelte'
   import Snapshots from './routes/Snapshots.svelte'
   import Review from './routes/Review.svelte'
+  import SessionExport from './routes/SessionExport.svelte'
   import Transcript from './routes/Transcript.svelte'
 
   const main: Route[] = ['campaign', 'saves', 'snapshots', 'sessions', 'compare']
@@ -31,7 +32,9 @@
           ? Transcript
           : router.sub === 'journal'
             ? Review
-            : Session
+            : router.sub === 'export'
+              ? SessionExport
+              : Session
         : views[router.route],
   )
 
