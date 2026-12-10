@@ -37,7 +37,7 @@ from bg3chronicles.diff import semantic_diff
 from bg3chronicles.i18n import Locale, format_date, format_number, t
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.save import PORTRAITS_INDEX
-from bg3chronicles.snapshots import SnapshotStore, same_run
+from bg3chronicles.snapshots import SnapshotStore, other_run, same_run
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 COMPLETED = "CompletedQuests"
@@ -455,8 +455,11 @@ def render_note(
     texts = _read(folder / "state_text.json")
     texts = upgrade_state_text(texts) if texts is not None else None
     previous = None
-    if index > 0:
-        prev_id = entries[index - 1]["snapshot_id"]
+    # the latest earlier snapshot not known to be of another playthrough (M2-16)
+    prev_id = next(
+        (e["snapshot_id"] for e in reversed(entries[:index]) if not other_run(e, meta)), None
+    )
+    if prev_id is not None:
         p_state = _read(store.path(prev_id) / "state.json")
         if p_state is not None and same_run((store.meta(prev_id), p_state), (meta, state)):
             p_texts = _read(store.path(prev_id) / "state_text.json")

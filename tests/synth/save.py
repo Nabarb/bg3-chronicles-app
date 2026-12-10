@@ -98,14 +98,17 @@ def save_info() -> dict[str, Any]:
     }
 
 
-def meta_lsf() -> bytes:
+def meta_lsf(run_id: str | None = None, load_id: str | None = None) -> bytes:
+    """``run_id`` and ``load_id`` become ``GameSessionID`` and ``GameID`` (M2-16), absent when
+    None as in an older save."""
     names = ("GustavX", "SynthMod", "GustavDev", "OtherMod")
     mods = N("Mods", children=[N("ModuleShortDesc", {"Name": (22, n)}) for n in names])
-    meta = N(
-        "MetaData",
-        {"SaveTime": (5, 1_764_240_000), "LeaderName": (22, "Tav il Grigio")},
-        [N("ModuleSettings", children=[mods])],
-    )
+    attrs: dict[str, Any] = {"SaveTime": (5, 1_764_240_000), "LeaderName": (22, "Tav il Grigio")}
+    if run_id is not None:
+        attrs["GameSessionID"] = (22, run_id)
+    if load_id is not None:
+        attrs["GameID"] = (22, load_id)
+    meta = N("MetaData", attrs, [N("ModuleSettings", children=[mods])])
     return lsf_bytes([N("save", children=[meta])], version=6, extended=False, method=2)
 
 
@@ -335,11 +338,17 @@ def story_save() -> bytes:
     return bytes(c ^ 0xAD for c in text)
 
 
-def build_save(path: Path, newage: bytes | None = None) -> Path:
+def build_save(
+    path: Path,
+    newage: bytes | None = None,
+    *,
+    run_id: str | None = None,
+    load_id: str | None = None,
+) -> Path:
     """Write the synthetic ``.lsv`` to ``path``."""
     files = {
         "SaveInfo.json": (json.dumps(save_info()).encode(), 0),
-        "meta.lsf": (meta_lsf(), 2),
+        "meta.lsf": (meta_lsf(run_id, load_id), 2),
         "Globals.lsf": (globals_lsf(newage), 3),
         "StorySave.bin": (story_save(), 1),
     }

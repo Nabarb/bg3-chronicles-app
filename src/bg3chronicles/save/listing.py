@@ -33,13 +33,18 @@ class SaveSummary:
     party_level: int | None = None
     party_size: int | None = None
     # meta.lsf ``TimeStamp``: seconds, larger than the play time the game shows in save names
-    # (it seems to include loading and menus), so the GUI must not label it as play time.
+    # (it seems to include loading and menus), so the GUI must not label it as play time. In the
+    # snapshots checked it equals state.json ``game_time_s`` (M2-16).
     timestamp_s: int | None = None
     game_version: str | None = None
     level: str | None = None
     leader: str | None = None
     difficulty: list[str] = field(default_factory=list)
     save_type: int | None = None
+    # meta.lsf ``GameSessionID``: the same in every save of one playthrough (M2-16)
+    run_id: str | None = None
+    # meta.lsf ``GameID``: changes on every load, so at most it names a sitting
+    load_id: str | None = None
     thumbnail: Path | None = None
     error: str | None = None
     detail: str | None = None
@@ -51,6 +56,10 @@ def _sibling_thumbnail(lsv: Path) -> Path | None:
         if p.is_file():
             return p
     return None
+
+
+def _guid(value: Any) -> str | None:
+    return (value.strip().lower() or None) if isinstance(value, str) else None
 
 
 def read_summary(lsv: str | os.PathLike[str]) -> SaveSummary:
@@ -90,6 +99,8 @@ def read_summary(lsv: str | os.PathLike[str]) -> SaveSummary:
         leader=meta.get("LeaderName"),
         difficulty=list(difficulty),
         save_type=save_type,
+        run_id=_guid(meta.get("GameSessionID")),
+        load_id=_guid(meta.get("GameID")),
     )
 
 

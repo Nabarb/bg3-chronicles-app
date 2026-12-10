@@ -141,6 +141,10 @@ class CampaignSettings(BaseModel):
     journal_language: Literal["it", "en"] | None = Field(
         default=None, description="Language of the session journal; null: the interface's"
     )
+    run_id: str | None = Field(
+        default=None,
+        description="Playthrough the campaign follows (M2-16); proposed from the first snapshot",
+    )
 
 
 class ClassLevel(BaseModel):
@@ -204,6 +208,12 @@ class SaveItem(BaseModel):
     has_thumbnail: bool
     error: str | None
     snapshot_id: str | None = Field(description="Snapshot of the open campaign holding it")
+    run_id: str | None = Field(
+        default=None, description="Playthrough (GameSessionID in meta.lsf), M2-16"
+    )
+    other_run: bool = Field(
+        default=False, description="From another playthrough than the open campaign's"
+    )
 
 
 # ----------------------------------------------------------------------------- snapshots
@@ -218,6 +228,7 @@ class SnapshotEntry(BaseModel):
     lsv_sha256: str
     honour: bool | None
     party_level: int | None
+    run_id: str | None = Field(default=None, description="Playthrough of the save, M2-16")
 
 
 class SnapshotFiles(BaseModel):

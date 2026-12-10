@@ -28,6 +28,7 @@
   let extra = $state<string[]>([])
   let exclude = $state<string[]>([])
   let newTerm = $state('')
+  let runId = $state('')
 
   function settings(): Schemas['CampaignSettings'] {
     return {
@@ -37,6 +38,7 @@
       characters: rows.map((r) => ({ template: r.template, name: r.name.trim(), kind: r.kind, player: r.player || null })),
       glossary: [...extra],
       glossary_exclude: [...exclude],
+      run_id: runId.trim() || null,
     }
   }
 
@@ -50,6 +52,7 @@
     rows = v.candidates.map((c) => ({ ...c, kind: c.kind ?? 'player', player: c.player ?? null }))
     extra = [...(v.settings.glossary ?? [])]
     exclude = [...(v.settings.glossary_exclude ?? [])]
+    runId = v.settings.run_id ?? ''
     saved = JSON.stringify(settings())
   }
 
@@ -312,6 +315,13 @@
       </ul>
     </section>
 
+    <section class="card">
+      <h2>{t('campaign_run')}</h2>
+      <label class="field" for="run-id"><span class="muted">{t('campaign_run_id')}</span></label>
+      <input id="run-id" class="mono" bind:value={runId} spellcheck="false" />
+      <p class="muted small">{t('campaign_run_hint')}</p>
+    </section>
+
     <div class="actions">
       {#if justSaved}<span class="pill good">{t('campaign_saved')}</span>{:else if dirty}<span class="muted">{t('campaign_unsaved')}</span>{/if}
       <button class="primary" disabled={busy || !dirty}>{t('campaign_save')}</button>
@@ -442,6 +452,10 @@
   }
   .small {
     font-size: 12px;
+  }
+  .mono {
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    width: 100%;
   }
   .actions {
     display: flex;

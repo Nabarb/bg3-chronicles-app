@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 
 from bg3chronicles.api.context import AppContext
-from bg3chronicles.api.deps import Ctx
+from bg3chronicles.api.deps import Ctx, campaign_run
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import SaveItem
 from bg3chronicles.save import SaveSummary, list_saves, read_thumbnail
@@ -45,7 +45,9 @@ def imported(ctx: AppContext) -> dict[tuple[str | None, str | None], str]:
     return {(e["save_name"], e["save_time"]): e["snapshot_id"] for e in ctx.campaign.snapshots()}
 
 
-def _item(s: SaveSummary, known: dict[tuple[str | None, str | None], str]) -> dict[str, Any]:
+def _item(
+    s: SaveSummary, known: dict[tuple[str | None, str | None], str], run: str | None
+) -> dict[str, Any]:
     return {
         "folder": s.folder,
         "name": s.name,
@@ -62,15 +64,19 @@ def _item(s: SaveSummary, known: dict[tuple[str | None, str | None], str]) -> di
         "has_thumbnail": s.thumbnail is not None,
         "error": s.error,
         "snapshot_id": known.get((s.name, iso_utc(s.saved_at))) if s.saved_at else None,
+        "run_id": s.run_id,
+        "other_run": bool(run and s.run_id and s.run_id != run),
     }
 
 
 @router.get("", response_model=list[SaveItem])
 def saves(ctx: Ctx) -> list[dict[str, Any]]:
     """Saves newest first, read from their metadata only (fast, see M1-09). ``snapshot_id``
-    names the snapshot of the open campaign that holds the save, if any."""
+    names the snapshot of the open campaign that holds the save, if any; ``other_run`` marks
+    saves of another playthrough than the campaign's (M2-16)."""
     known = imported(ctx)
-    return [_item(s, known) for s in list_saves(save_folder(ctx))]
+    run = campaign_run(ctx.campaign)
+    return [_item(s, known, run) for s in list_saves(save_folder(ctx))]
 
 
 @router.get(

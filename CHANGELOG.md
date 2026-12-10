@@ -53,6 +53,13 @@ All notable changes to BG3 Chronicles. The format follows
 - **Sources of the chronicle:** each chronicle draft shows how many of its points cite a
   transcript line or a save fact (the goal is 90 %); reading it lists the points without
   sources and the ids the model made up. Also `bg3c session sources`.
+- **Playthrough of each save:** snapshots remember which playthrough their save belongs to (the
+  game's `GameSessionID`, read again from older snapshots' copies when the campaign opens), and
+  the campaign remembers its own (**Campaign → Playthrough**, proposed from the first snapshot).
+  Saves of another playthrough get an **Other playthrough** badge in the save browser and a
+  warning with party leader and date when imported (they are imported all the same); the session
+  proposal and the export's "what changed" leave them out. The session proposal now starts from
+  the previous session's "after" snapshot.
 - Errors of a background job (such as a recording that is already in another session) are now
   shown with their own message.
 
