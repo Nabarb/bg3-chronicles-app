@@ -590,6 +590,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exports
+         * @description Every export of the session with its files and text, and the Discord posts; the
+         *     drafts are the latest unless chosen.
+         */
+        get: operations["exports_api_sessions__session_id__export_get"];
+        put?: never;
+        /**
+         * Write Exports
+         * @description Write the chosen exports under the campaign's export folder (409 ``export_exists``
+         *     unless ``overwrite``, ``no_export_dir``; 422 ``export_unavailable``).
+         */
+        post: operations["write_exports_api_sessions__session_id__export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/journal": {
         parameters: {
             query?: never;
@@ -2470,6 +2496,83 @@ export interface components {
             snapshot_before: string | null;
             stages: components["schemas"]["SessionStages"];
         };
+        /**
+         * SessionExport
+         * @description One export of a session (M2-12): its files, whether it can be made, its text.
+         */
+        SessionExport: {
+            /** Available */
+            available: boolean;
+            /** Files */
+            files: components["schemas"]["ExportTarget"][];
+            /**
+             * Item
+             * @enum {string}
+             */
+            item: "transcript" | "cronaca" | "racconto" | "saves" | "html";
+            /**
+             * Missing
+             * @description Why it cannot be made: an error code
+             */
+            missing: string | null;
+            /**
+             * Preview
+             * @description The main file's text, as it would be written
+             */
+            preview: string;
+        };
+        /** SessionExportResult */
+        SessionExportResult: {
+            /** Written */
+            written: string[];
+        };
+        /** SessionExportWrite */
+        SessionExportWrite: {
+            /**
+             * Cronaca
+             * @description The chronicle draft; default the latest
+             */
+            cronaca?: string | null;
+            /** Items */
+            items: ("transcript" | "cronaca" | "racconto" | "saves" | "html")[];
+            /**
+             * Overwrite
+             * @default false
+             */
+            overwrite: boolean;
+            /**
+             * Racconto
+             * @description The chapter draft; default the latest
+             */
+            racconto?: string | null;
+        };
+        /** SessionExports */
+        SessionExports: {
+            /**
+             * Discord
+             * @description Posts of at most 2000 characters, per kind with a draft
+             */
+            discord: {
+                [key: string]: string[];
+            };
+            /**
+             * Drafts
+             * @description The draft file exported, per kind
+             */
+            drafts: {
+                [key: string]: string | null;
+            };
+            /** Export Dir */
+            export_dir: string | null;
+            /** Items */
+            items: components["schemas"]["SessionExport"][];
+            /**
+             * Language
+             * @description The journal's: folders and labels
+             * @enum {string}
+             */
+            language: "it" | "en";
+        };
         /** SessionProposal */
         SessionProposal: {
             /** Number */
@@ -4313,6 +4416,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    exports_api_sessions__session_id__export_get: {
+        parameters: {
+            query?: {
+                cronaca?: string | null;
+                racconto?: string | null;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionExports"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    write_exports_api_sessions__session_id__export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionExportWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionExportResult"];
                 };
             };
             /** @description Unauthorized */

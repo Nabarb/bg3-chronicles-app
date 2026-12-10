@@ -2970,6 +2970,193 @@
         "title": "SessionEntry",
         "type": "object"
       },
+      "SessionExport": {
+        "description": "One export of a session (M2-12): its files, whether it can be made, its text.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ExportTarget"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "item": {
+            "enum": [
+              "transcript",
+              "cronaca",
+              "racconto",
+              "saves",
+              "html"
+            ],
+            "title": "Item",
+            "type": "string"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it cannot be made: an error code",
+            "title": "Missing"
+          },
+          "preview": {
+            "description": "The main file's text, as it would be written",
+            "title": "Preview",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "available",
+          "missing",
+          "files",
+          "preview"
+        ],
+        "title": "SessionExport",
+        "type": "object"
+      },
+      "SessionExportResult": {
+        "properties": {
+          "written": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Written",
+            "type": "array"
+          }
+        },
+        "required": [
+          "written"
+        ],
+        "title": "SessionExportResult",
+        "type": "object"
+      },
+      "SessionExportWrite": {
+        "properties": {
+          "cronaca": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The chronicle draft; default the latest",
+            "title": "Cronaca"
+          },
+          "items": {
+            "items": {
+              "enum": [
+                "transcript",
+                "cronaca",
+                "racconto",
+                "saves",
+                "html"
+              ],
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "overwrite": {
+            "default": false,
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "racconto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The chapter draft; default the latest",
+            "title": "Racconto"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SessionExportWrite",
+        "type": "object"
+      },
+      "SessionExports": {
+        "properties": {
+          "discord": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Posts of at most 2000 characters, per kind with a draft",
+            "title": "Discord",
+            "type": "object"
+          },
+          "drafts": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "The draft file exported, per kind",
+            "title": "Drafts",
+            "type": "object"
+          },
+          "export_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Dir"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SessionExport"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "language": {
+            "description": "The journal's: folders and labels",
+            "enum": [
+              "it",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "export_dir",
+          "language",
+          "drafts",
+          "items",
+          "discord"
+        ],
+        "title": "SessionExports",
+        "type": "object"
+      },
       "SessionProposal": {
         "properties": {
           "number": {
@@ -6302,6 +6489,162 @@
           }
         ],
         "summary": "Save Version",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/export": {
+      "get": {
+        "description": "Every export of the session with its files and text, and the Discord posts; the\ndrafts are the latest unless chosen.",
+        "operationId": "exports_api_sessions__session_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cronaca",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cronaca"
+            }
+          },
+          {
+            "in": "query",
+            "name": "racconto",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Racconto"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionExports"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Exports",
+        "tags": [
+          "journal"
+        ]
+      },
+      "post": {
+        "description": "Write the chosen exports under the campaign's export folder (409 ``export_exists``\nunless ``overwrite``, ``no_export_dir``; 422 ``export_unavailable``).",
+        "operationId": "write_exports_api_sessions__session_id__export_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionExportWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionExportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Write Exports",
         "tags": [
           "journal"
         ]

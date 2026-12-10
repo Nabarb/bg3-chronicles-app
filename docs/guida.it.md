@@ -134,6 +134,16 @@ Markdown della nota. In entrambi i casi il risultato è una nuova versione: null
 sovrascritto e le fonti della cronaca si ricontrollano. Con il pacchetto prompt le note si
 modificano a mano.
 
+**Come esporto una sessione?**
+**Esporta**, in cima alla pagina della sessione, elenca cosa può andare nella cartella di
+esportazione della campagna (si imposta in **Campagna**; un vault di Obsidian va benissimo): la
+trascrizione corretta come nota e come sottotitoli, anche prima di scrivere il diario; la
+cronaca, le cui fonti diventano link alle righe della trascrizione; il racconto; la nota del
+salvataggio; una pagina HTML con cronaca e racconto per chi non c'era. Ognuna mostra i suoi file
+e un'anteprima prima di esportare; i file che esistono si sostituiscono solo se lo chiedi.
+**Per Discord** taglia il racconto (o la cronaca, senza gli id delle fonti) in messaggi di al
+massimo 2000 caratteri, ognuno con il suo pulsante per copiarlo.
+
 **Come trascrivo una sessione?**
 Registra la chiamata con il bot Craig su Discord, scarica il suo zip (qualsiasi formato) e
 trascinalo sulla finestra, o importalo dalla pagina della sessione. Indica quale giocatore parla

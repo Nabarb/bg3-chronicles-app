@@ -116,6 +116,7 @@
 {#if session}
   <PageHeader eyebrow={t('nav_sessions')} title={sessionTitle(session)}>
     <a class="button" href={href('sessions')}>{t('common_back')}</a>
+    <a class="button" href={href('sessions', session.session_id, 'export')}>{t('export_open')}</a>
     <button class="danger" onclick={() => (asking = true)}>{t('session_delete')}</button>
   </PageHeader>
   <p class="muted">{playedOn(session.played_on)}</p>

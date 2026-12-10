@@ -142,7 +142,7 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sactions = sess.add_subparsers(
         dest="action",
         metavar="{list,new,show,delete,recording,assign,transcribe,transcript,replace,line,"
-        "timeline,write,drafts,sources,edit,rewrite,package,import}",
+        "timeline,write,drafts,sources,edit,rewrite,package,import,export}",
     )
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
@@ -230,6 +230,16 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sim.add_argument("id", metavar=t("cli_session_id", loc))
     sim.add_argument("kind", choices=["cronaca", "racconto"])
     campaign_option(sim)
+
+    sex = command(sactions, "export", "cli_session_export")
+    sex.add_argument("id", metavar=t("cli_session_id", loc))
+    items = ["transcript", "cronaca", "racconto", "saves", "html"]
+    sex.add_argument("--only", nargs="+", choices=items, help=t("cli_sexport_only", loc))
+    sex.add_argument("--overwrite", action="store_true", help=t("cli_export_overwrite", loc))
+    sex.add_argument(
+        "--discord", choices=["cronaca", "racconto"], help=t("cli_sexport_discord", loc)
+    )
+    campaign_option(sex)
 
     eng = command(sub, "engine", "cli_engine")
     eactions = eng.add_subparsers(dest="action", metavar="{status,install,remove}")
@@ -670,7 +680,16 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
                 "dialog": t("cli_timeline_dialog", env.locale),
             }
             print(tl_mod.text(data, labels), end="", file=env.out)
-    elif args.action in ("write", "drafts", "sources", "edit", "rewrite", "package", "import"):
+    elif args.action in (
+        "write",
+        "drafts",
+        "sources",
+        "edit",
+        "rewrite",
+        "package",
+        "import",
+        "export",
+    ):
         _journal(env, store, args)
     else:
         if not args.yes:
@@ -734,6 +753,13 @@ def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
         cfg = load_campaign(store.root)
     except CampaignConfigError as err:
         raise CliError(err.code, **err.params) from err
+    if args.action == "export":
+        _export(env, store, args, cfg)
+        return
+    try:
+        cfg = load_campaign(store.root)
+    except CampaignConfigError as err:
+        raise CliError(err.code, **err.params) from err
     language = journal.language_for(cfg, env.locale)
     try:
         if args.action == "import":
@@ -775,6 +801,39 @@ def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
             env.say("cli_draft_saved", file=entry["file"])
     except (journal.JournalError, llm.LLMError, keys.SecretError) as err:
         raise CliError(err.code, **err.params) from err
+
+
+def _export(
+    env: Env, store: SessionStore, args: argparse.Namespace, cfg: campaign_cfg.CampaignConfig | None
+) -> None:
+    """``session export``: the session's exports into the export folder, or Discord posts
+    (M2-12)."""
+    from bg3chronicles.export import session as session_export
+    from bg3chronicles.write import journal
+
+    language = journal.language_for(cfg, env.locale)
+    try:
+        if args.discord:
+            posts = session_export.discord_posts(store, args.id, args.discord)
+            for n, post in enumerate(posts, 1):
+                env.say("cli_sexport_post", n=n, total=len(posts), chars=len(post))
+                print(post, file=env.out)
+            return
+        built = session_export.build(store, args.id, cfg, language)
+        items = args.only or [i for i, ex in built.items() if ex.available]
+        for i, ex in built.items():
+            if ex.missing and i not in items:
+                env.say("cli_sexport_skipped", item=i, reason=t(f"cli_error_{ex.missing}",
+                         env.locale, id=args.id))  # fmt: skip
+        written = session_export.write(store, args.id, cfg, language, items,
+                                       overwrite=args.overwrite)  # fmt: skip
+    except ExportError as err:
+        raise CliError(err.code, **err.params) from err
+    except OSError as err:
+        raise CliError("folder_not_writable", path=cfg.export_dir if cfg else "",
+                       detail=repr(err)) from err  # fmt: skip
+    for path in written:
+        env.say("cli_sexport_written", path=str(path))
 
 
 def _edit(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
