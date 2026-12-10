@@ -276,6 +276,7 @@ class ExportTarget(BaseModel):
     relative: str = Field(description="Path under the export folder, '/' separated")
     path: str | None = Field(description="Absolute path; null without an export folder")
     exists: bool
+    merge: bool = Field(False, description="Updated in place (the campaign log), not replaced")
 
 
 class ExportPreview(BaseModel):
@@ -285,7 +286,7 @@ class ExportPreview(BaseModel):
     export_dir: str | None
 
 
-SessionExportItem = Literal["transcript", "cronaca", "racconto", "saves", "html"]
+SessionExportItem = Literal["transcript", "cronaca", "racconto", "saves", "html", "registro"]
 
 
 class SessionExport(BaseModel):
@@ -296,6 +297,9 @@ class SessionExport(BaseModel):
     missing: str | None = Field(description="Why it cannot be made: an error code")
     files: list[ExportTarget]
     preview: str = Field(description="The main file's text, as it would be written")
+    change: Literal["created", "added", "updated", "unchanged"] | None = Field(
+        None, description="The campaign log: what happens to the session's row"
+    )
 
 
 class SessionExports(BaseModel):

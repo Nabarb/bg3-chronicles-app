@@ -52,7 +52,7 @@
 
   const items = $derived(data?.items ?? [])
   const selected = $derived(items.filter((ex) => ex.available && chosen[ex.item]))
-  const exists = $derived(selected.some((ex) => ex.files.some((f) => f.exists)))
+  const exists = $derived(selected.some((ex) => ex.files.some((f) => f.exists && !f.merge)))
   const canWrite = $derived(!!data?.export_dir && selected.length > 0 && !writing && (!exists || overwrite))
   const posts = $derived(data?.discord[post] ?? [])
 
@@ -134,7 +134,7 @@
             {#if ex.available}
               <ul class="files small">
                 {#each ex.files as f (f.relative)}
-                  <li><code>{f.relative}</code>{#if f.exists} <span class="pill bad">{t('export_file_exists')}</span>{/if}</li>
+                  <li><code>{f.relative}</code>{#if f.merge}{#if ex.change} <span class="pill">{t(`export_change_${ex.change}`)}</span>{/if}{:else if f.exists} <span class="pill bad">{t('export_file_exists')}</span>{/if}</li>
                 {/each}
               </ul>
               <button class="link small" aria-expanded={open === ex.item} onclick={() => (open = open === ex.item ? null : ex.item)}>

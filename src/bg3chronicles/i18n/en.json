@@ -362,5 +362,16 @@
   "cli_sexport_skipped": "Skipped {item}: {reason}",
   "cli_sexport_written": "Written: {path}",
   "cli_error_export_no_chapter": "There is no chapter yet.",
-  "cli_error_export_unavailable": "The export {item} can't be made yet ({reason})."
+  "cli_error_export_unavailable": "The export {item} can't be made yet ({reason}).",
+  "registry_note": "Campaign log",
+  "registry_section": "Sessions",
+  "registry_tag": "log",
+  "registry_col_number": "#",
+  "registry_col_date": "Date",
+  "registry_col_place": "Place",
+  "registry_col_cronaca": "Chronicle",
+  "registry_col_racconto": "Chapter",
+  "registry_col_saves": "Save",
+  "registry_none": "n/a",
+  "cli_error_registry_unreadable": "Cannot read the campaign log {path}: {detail}"
 }

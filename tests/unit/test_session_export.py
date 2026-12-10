@@ -115,7 +115,8 @@ def test_build_without_drafts_or_transcript(tmp_path: Path) -> None:
     built = S.build(store, sid, cfg, "it")
     assert {k: ex.missing for k, ex in built.items()} == {
         "transcript": "merged_missing", "cronaca": "journal_no_chronicle",
-        "racconto": "export_no_chapter", "saves": None, "html": "journal_no_chronicle"}  # fmt: skip
+        "racconto": "export_no_chapter", "saves": None, "html": "journal_no_chronicle",
+        "registro": None}  # fmt: skip
     store.update(sid, snapshot_after=None)
     assert S.build(store, sid, cfg, "it")["saves"].missing == "journal_no_snapshot"
 
@@ -154,13 +155,40 @@ def test_write(tmp_path: Path) -> None:
     assert saved[1].read_bytes() == (store.snapshots.path("s04") / "state.json").read_bytes()
     t = S.targets(str(vault), S.build(store, sid, cfg, "it")["html"])
     assert t == [{"relative": "Diario campagna/HTML/2026-12-03 Sessione 04.html",
-                  "path": str(written[2]), "exists": True}]  # fmt: skip
+                  "path": str(written[2]), "exists": True, "merge": False}]  # fmt: skip
     assert S.targets(None, S.build(store, sid, cfg, "it")["html"])[0]["path"] is None
     store.update(sid, snapshot_after=None)
     with pytest.raises(ExportError) as err:
         S.write(store, sid, cfg, "it", ["saves"])
     assert err.value.code == "export_unavailable"
     assert err.value.params == {"item": "saves", "reason": "journal_no_snapshot"}
+
+
+def test_registry(tmp_path: Path) -> None:
+    """M2-13: the session's row in the campaign log, updated in place, never "existing"."""
+    store, sid, _ = _with_drafts(tmp_path)
+    vault = tmp_path / "vault"
+    cfg = _cfg(store, vault)
+    ex = S.build(store, sid, cfg, "it")["registro"]
+    assert ex.change == "created" and ex.files[0].merge
+    assert ex.files[0].relative == "Diario campagna/Registro della campagna.md"
+    row = ("| 04 | 2026-12-03 | Camp | [[2026-12-03 Sessione 04 - Camp]] | "
+           "[[2026-12-03 Capitolo IV - Camp]] | "
+           "[[2026-12-03 Stato del salvataggio dopo Sessione 04]] |")  # fmt: skip
+    assert ex.preview.startswith("## Sessioni") and row in ex.preview
+    log = vault / "Diario campagna" / "Registro della campagna.md"
+    assert S.write(store, sid, cfg, "it", ["registro"]) == [log]
+    assert S.write(store, sid, cfg, "it", ["registro"]) == [log]  # no export_exists
+    assert S.build(store, sid, cfg, "it")["registro"].change == "unchanged"
+    assert S.targets(str(vault), ex)[0]["merge"] is True
+    log.write_bytes(b"\xff\xfe")
+    with pytest.raises(ExportError) as err:
+        S.build(store, sid, cfg, "it")
+    assert err.value.code == "registry_unreadable"
+    # without a transcript or drafts the row has what there is
+    bare, sid2 = session(tmp_path / "other", transcript=False)
+    row = S.build(bare, sid2, _cfg(bare, None), "it")["registro"].preview.split("\n")[-1]
+    assert row.startswith("| 04 |") and "| n.d. | n.d. | [[" in row
 
 
 def test_discord_posts(tmp_path: Path) -> None:
@@ -230,7 +258,7 @@ def test_cli(tmp_path: Path) -> None:
     assert code == 1 and "--overwrite" in err
     code, out, err = run("session", "export", sid, "--overwrite", "--campaign", root)
     assert code == 0, err
-    assert out.count("Written: ") == 7 and "Skipped" not in out
+    assert out.count("Written: ") == 8 and "Skipped" not in out
     code, _, err = run("session", "export", sid, "--discord", "cronaca", "--campaign", str(vault))
     assert code == 1
 

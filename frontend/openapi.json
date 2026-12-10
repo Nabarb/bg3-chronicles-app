@@ -1001,6 +1001,12 @@
             "title": "Exists",
             "type": "boolean"
           },
+          "merge": {
+            "default": false,
+            "description": "Updated in place (the campaign log), not replaced",
+            "title": "Merge",
+            "type": "boolean"
+          },
           "path": {
             "anyOf": [
               {
@@ -2977,6 +2983,24 @@
             "title": "Available",
             "type": "boolean"
           },
+          "change": {
+            "anyOf": [
+              {
+                "enum": [
+                  "created",
+                  "added",
+                  "updated",
+                  "unchanged"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The campaign log: what happens to the session's row",
+            "title": "Change"
+          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/ExportTarget"
@@ -2990,7 +3014,8 @@
               "cronaca",
               "racconto",
               "saves",
-              "html"
+              "html",
+              "registro"
             ],
             "title": "Item",
             "type": "string"
@@ -3060,7 +3085,8 @@
                 "cronaca",
                 "racconto",
                 "saves",
-                "html"
+                "html",
+                "registro"
               ],
               "type": "string"
             },

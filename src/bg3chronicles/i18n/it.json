@@ -362,5 +362,16 @@
   "cli_sexport_skipped": "Saltata {item}: {reason}",
   "cli_sexport_written": "Scritto: {path}",
   "cli_error_export_no_chapter": "Non c'è ancora un racconto.",
-  "cli_error_export_unavailable": "L'esportazione {item} non si può ancora fare ({reason})."
+  "cli_error_export_unavailable": "L'esportazione {item} non si può ancora fare ({reason}).",
+  "registry_note": "Registro della campagna",
+  "registry_section": "Sessioni",
+  "registry_tag": "registro",
+  "registry_col_number": "#",
+  "registry_col_date": "Data",
+  "registry_col_place": "Luogo",
+  "registry_col_cronaca": "Cronaca",
+  "registry_col_racconto": "Racconto",
+  "registry_col_saves": "Salvataggio",
+  "registry_none": "n.d.",
+  "cli_error_registry_unreadable": "Non riesco a leggere il registro della campagna {path}: {detail}"
 }

@@ -139,7 +139,9 @@ modificano a mano.
 esportazione della campagna (si imposta in **Campagna**; un vault di Obsidian va benissimo): la
 trascrizione corretta come nota e come sottotitoli, anche prima di scrivere il diario; la
 cronaca, le cui fonti diventano link alle righe della trascrizione; il racconto; la nota del
-salvataggio; una pagina HTML con cronaca e racconto per chi non c'era. Ognuna mostra i suoi file
+salvataggio; una pagina HTML con cronaca e racconto per chi non c'era; la riga della
+sessione nella tabella Sessioni del Registro della campagna, che lascia il resto del
+registro come l'hai scritto. Ognuna mostra i suoi file
 e un'anteprima prima di esportare; i file che esistono si sostituiscono solo se lo chiedi.
 **Per Discord** taglia il racconto (o la cronaca, senza gli id delle fonti) in messaggi di al
 massimo 2000 caratteri, ognuno con il suo pulsante per copiarlo.

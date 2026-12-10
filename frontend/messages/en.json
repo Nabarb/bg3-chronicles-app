@@ -789,5 +789,12 @@
   "export_copy": "Copy",
   "export_copied": "Copied",
   "error_export_no_chapter": "There is no chapter yet.",
-  "error_export_unavailable": "The export “{item}” can't be made yet."
+  "error_export_unavailable": "The export “{item}” can't be made yet.",
+  "export_item_registro": "Campaign log",
+  "export_item_registro_hint": "This session's row in the Sessions table of the campaign log, with links to the notes above; the rest of the log stays as it is.",
+  "export_change_created": "new log",
+  "export_change_added": "row added",
+  "export_change_updated": "row updated",
+  "export_change_unchanged": "row already up to date",
+  "error_registry_unreadable": "Can't read the campaign log {path}."
 }

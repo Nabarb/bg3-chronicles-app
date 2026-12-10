@@ -634,6 +634,7 @@ language (`Diario campagna/Trascrizioni`, `Cronache`, `Racconto`, `Salvataggi` i
 <export_dir>/Campaign journal/Story/<chapter name>.md
 <export_dir>/Campaign journal/Saves/...                            # the M1-19 note of "after"
 <export_dir>/Campaign journal/HTML/<date> Session NN[ - label].html
+<export_dir>/Campaign journal/Campaign log.md                     # one row updated (M2-13)
 ```
 
 - **Transcript:** the merged, corrected transcript, also without drafts: a frontmatter (`tags`,
@@ -647,6 +648,17 @@ language (`Diario campagna/Trascrizioni`, `Cronache`, `Racconto`, `Salvataggi` i
   the portraits and a copy of `state.json`, without game texts.
 - **HTML:** one standalone file (no scripts or outside resources, light and dark themes) with
   the chronicle and the chapter, wikilinks as their label.
+- **Campaign log** (`bg3chronicles.export.registry`, M2-13; `Registro della campagna.md` in
+  Italian): the session's row in the first table under the heading `Sessions`/`Sessioni`
+  (levels 1–3). Columns are matched by header in either language (`#`, `Date`/`Data`,
+  `Place`/`Luogo`, `Transcript`/`Trascrizione`, `Chronicle`/`Cronaca`, `Chapter`/`Racconto`,
+  `Save`/`Salvataggio`, …); others keep their cells. The row with the session's number is
+  updated, else a row is inserted in number order. A cell the app has no value for keeps what it
+  had (`n.d.`/`n/a` in a new row). Links go to the notes this export makes when they can be
+  made; pipes are escaped, wikilink aliases included. A missing log is created with a
+  frontmatter, a title and the table; a log without the section gets it at the end; line
+  endings are kept. Its file is updated in place, so it never counts as existing; `change` says
+  `created`, `added`, `updated` or `unchanged`, and the preview is the section.
 
 Discord posts: the chapter, or the chronicle without its citations, with no frontmatter, rules
 or wikilinks, cut into posts of at most 2000 characters between paragraphs, then lines,
@@ -654,8 +666,9 @@ sentences, words.
 
 `GET /api/sessions/{id}/export?cronaca=&racconto=` returns `export_dir`, `language`, the drafts
 used, every item (`item`, `available`, `missing` as an error code, `files` as targets,
-`preview`) and `discord` (posts per kind with a draft). `POST /api/sessions/{id}/export`
+`preview`, `change` for the log; targets also carry `merge`) and `discord` (posts per kind
+with a draft). `POST /api/sessions/{id}/export`
 `{items, overwrite, cronaca?, racconto?}` writes the chosen items and returns `written`; it
 checks every target first and writes nothing if one exists without `overwrite`. Errors:
 `no_export_dir`, `export_exists` (409), `export_unavailable` with `item` and `reason`,
-`draft_not_found` (404), `folder_not_writable`.
+`draft_not_found` (404), `folder_not_writable`, `registry_unreadable` (422).

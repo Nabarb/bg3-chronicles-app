@@ -60,6 +60,10 @@ All notable changes to BG3 Chronicles. The format follows
   to send to whoever wasn't there. Each export shows its files, whether they exist, and a
   preview before anything is written. The chapter or the chronicle can also be copied as
   Discord posts of at most 2000 characters, cut between paragraphs. Also `bg3c session export`.
+- **Campaign log:** the export also adds or updates the session's row in the Sessions table of
+  the campaign log (`Campaign log.md` in the journal folder, created if missing), with the date,
+  the place and links to the chronicle, the chapter and the save note. Only that row changes:
+  the rest of the log, edited by hand, stays as it is.
 - **Review the journal:** the chronicle and the chapter side by side, any version of each. A
   click on a chronicle point or on an id shows the transcript line it cites (with its audio and
   a link to the transcript) or the fact from the saves. Rewrite a single section with the model,
