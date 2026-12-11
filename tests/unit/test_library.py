@@ -43,18 +43,22 @@ def snapshot(root: Path, sid: str, save_time: str, run: str | None, thumb: bool 
 # ----------------------------------------------------------------------------- registry
 
 
+# an absolute folder on the system running the tests: on Linux (CI) a backslash is no separator
+ONORE = r"C:\Campagne\Onore" if os.name == "nt" else "/campagne/Onore"
+
+
 def test_ids_come_from_the_path_and_spellings_meet() -> None:
     cfg = Config()
-    a = cfg.add_campaign(r"C:\Campagne\Onore")
+    a = cfg.add_campaign(ONORE)
     assert config.CAMPAIGN_ID.match(a.id) and a.name == "Onore"
     if os.name == "nt":  # case and a trailing separator do not make another campaign
         assert cfg.add_campaign("c:/campagne/onore/") is a
-    again = Config().add_campaign(r"C:\Campagne\Onore")
+    again = Config().add_campaign(ONORE)
     assert again.id == a.id
     # another folder already holds that id: the next free one
     clash = Config(campaigns=[CampaignEntry(id=a.id, path="X:/other"),
                               CampaignEntry(id=f"{a.id}-2", path="X:/third")])  # fmt: skip
-    assert clash.add_campaign(r"C:\Campagne\Onore").id == f"{a.id}-3"
+    assert clash.add_campaign(ONORE).id == f"{a.id}-3"
 
 
 def test_remember_order_archive_and_remove() -> None:
