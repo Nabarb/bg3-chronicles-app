@@ -4,6 +4,7 @@ package; the language model is a fake that records what it is sent."""
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -173,12 +174,15 @@ def test_material_speaker_with_character(tmp_path: Path) -> None:
 
 def test_material_without_transcript_or_before(tmp_path: Path) -> None:
     store, sid = session(tmp_path, transcript=False)
-    store.update(sid, snapshot_before=None)
+    shutil.rmtree(store.snapshots.path("s03"))  # no snapshot before: no "before"
+    store.snapshots.rebuild_index()
     m = material.build(store, sid, None)
     assert not m.has_transcript and m.events == [] and m.table == []
     # without "before" every quest is new
     assert {f["kind"] for f in m.facts} == {"quest_new", "quest_completed", "dialog"}
-    store.update(sid, snapshot_after=None)
+    store.update(
+        sid, interval={"start": "2027-01-01T20:00:00Z", "end": "2027-01-01T21:00:00Z"}
+    )  # no snapshot inside: no "after"
     with pytest.raises(journal.JournalError, match="journal_no_snapshot"):
         material.build(store, sid, None)
     store.update(sid, snapshot_after="s04")

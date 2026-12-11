@@ -106,7 +106,9 @@ def import_zip_job(
                 if found.thumbnail is not None:
                     thumb = work / f"{lsv.stem}.WebP"
                     _unpack(zf, found.thumbnail, thumb, lambda *_: None, token)
-            return store.import_save(lsv, session_label, progress=progress, cancel=token, **kwargs)
+            return store.import_save(
+                lsv, session_label, progress=progress, cancel=token, origin="zip", **kwargs
+            )
         finally:
             shutil.rmtree(work, ignore_errors=True)
             if delete_zip:

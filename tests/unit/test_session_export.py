@@ -117,7 +117,7 @@ def test_build_without_drafts_or_transcript(tmp_path: Path) -> None:
         "transcript": "merged_missing", "cronaca": "journal_no_chronicle",
         "racconto": "export_no_chapter", "saves": None, "html": "journal_no_chronicle",
         "registro": None}  # fmt: skip
-    store.update(sid, snapshot_after=None)
+    store.update(sid, interval={"start": "2027-01-01T20:00:00Z", "end": "2027-01-01T21:00:00Z"})
     assert S.build(store, sid, cfg, "it")["saves"].missing == "journal_no_snapshot"
 
 
@@ -157,7 +157,7 @@ def test_write(tmp_path: Path) -> None:
     assert t == [{"relative": "Diario campagna/HTML/2026-12-03 Sessione 04.html",
                   "path": str(written[2]), "exists": True, "merge": False}]  # fmt: skip
     assert S.targets(None, S.build(store, sid, cfg, "it")["html"])[0]["path"] is None
-    store.update(sid, snapshot_after=None)
+    store.update(sid, interval={"start": "2027-01-01T20:00:00Z", "end": "2027-01-01T21:00:00Z"})
     with pytest.raises(ExportError) as err:
         S.write(store, sid, cfg, "it", ["saves"])
     assert err.value.code == "export_unavailable"

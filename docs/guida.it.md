@@ -134,6 +134,14 @@ Markdown della nota. In entrambi i casi il risultato è una nuova versione: null
 sovrascritto e le fonti della cronaca si ricontrollano. Con il pacchetto prompt le note si
 modificano a mano.
 
+**Quali istantanee usa una sessione?**
+Una sessione sa quando è stata giocata: dalla registrazione o, senza, dai salvataggi di quella
+sera (la pagina della sessione mostra gli orari). "Dopo" è l'ultimo salvataggio fatto mentre si
+giocava, o entro 15 minuti dalla fine; "prima" l'ultimo salvato prima. Si aggiornano da soli
+quando aggiungi una registrazione o importi un salvataggio. Per usare un'altra istantanea
+sceglila nella pagina della sessione (viene segnata *scelto a mano*); **Automatico** torna alle
+regole.
+
 **Come esporto una sessione?**
 **Esporta**, in cima alla pagina della sessione, elenca cosa può andare nella cartella di
 esportazione della campagna (si imposta in **Campagna**; un vault di Obsidian va benissimo): la

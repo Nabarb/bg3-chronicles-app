@@ -1,7 +1,8 @@
 <script lang="ts">
-  // One play session (M2-01): number, title, day, the snapshots before and after (with a link to
-  // their comparison), the Craig recording with its tracks (M2-02), the stages of the journal and
-  // delete. Transcript and drafts arrive with the next tasks of M2.
+  // One play session (M2-01): number, title, day, when it was played and the snapshots before
+  // and after (derived from the times since M3-01, ADR-014; the selects choose an override, with
+  // "automatic" first), the link to their comparison, the recording (M2-02), transcript, drafts,
+  // the stages of the journal and delete.
   import { api, call, type Schemas } from '../lib/api/client'
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
   import JournalCard from '../lib/components/JournalCard.svelte'
@@ -12,7 +13,7 @@
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
   import { go, href, router } from '../lib/router.svelte'
-  import { playedOn, sessionTitle, stages } from '../lib/session'
+  import { playedFromTo, playedOn, sessionTitle, stages } from '../lib/session'
 
   type Session = Schemas['Session']
   type Snap = Schemas['SnapshotEntry']
@@ -33,8 +34,8 @@
     number = s.number
     label = s.label ?? ''
     day = s.played_on
-    before = s.snapshot_before ?? ''
-    after = s.snapshot_after ?? ''
+    before = s.overrides.snapshot_before ?? ''
+    after = s.overrides.snapshot_after ?? ''
   }
 
   const dirty = $derived(
@@ -42,8 +43,8 @@
       (number !== session.number ||
         label.trim() !== (session.label ?? '') ||
         day !== session.played_on ||
-        before !== (session.snapshot_before ?? '') ||
-        after !== (session.snapshot_after ?? '')),
+        before !== (session.overrides.snapshot_before ?? '') ||
+        after !== (session.overrides.snapshot_after ?? '')),
   )
 
   async function load(id: string): Promise<void> {
@@ -69,7 +70,9 @@
     if (!session) return
     try {
       const s = await call(api.GET('/api/sessions/{session_id}', { params: { path: { session_id: session.session_id } } }))
-      session = { ...session, recording: s.recording, stages: s.stages }
+      // a new recording moves the interval and so the derived snapshots
+      const { recording, stages, interval, derived, snapshots_inside, snapshot_before, snapshot_after } = s
+      session = { ...session, recording, stages, interval, derived, snapshots_inside, snapshot_before, snapshot_after }
     } catch (err) {
       report(err)
     }
@@ -111,6 +114,14 @@
     const when = s.save_time ? new Date(s.save_time).toLocaleString(i18n.locale, { dateStyle: 'medium', timeStyle: 'short' }) : ''
     return [s.session_label || s.save_name || s.snapshot_id, when].filter(Boolean).join(' · ')
   }
+
+  /** The first option of a select: the snapshot the rules give, or none. */
+  function automatic(id: string | null): string {
+    const snap = snaps.find((s) => s.snapshot_id === id)
+    return t('session_automatic', { snapshot: snap ? snapLabel(snap) : id ?? t('session_no_snapshot') })
+  }
+
+  const interval = $derived(session ? playedFromTo(session.interval) : null)
 </script>
 
 {#if session}
@@ -136,17 +147,18 @@
         <span class="muted">{t('session_label')}</span>
         <input bind:value={label} maxlength="80" placeholder={t('session_label_placeholder')} />
       </label>
+      <p class="wide muted" data-testid="interval">{interval ?? t('session_interval_day')}</p>
       <label class="field">
-        <span class="muted">{t('session_before')}</span>
+        <span class="muted">{t('session_before')}{#if before} <span class="pill">{t('session_forced')}</span>{/if}</span>
         <select bind:value={before}>
-          <option value="">{t('session_no_snapshot')}</option>
+          <option value="">{automatic(session.derived.snapshot_before)}</option>
           {#each snaps as s (s.snapshot_id)}<option value={s.snapshot_id}>{snapLabel(s)}</option>{/each}
         </select>
       </label>
       <label class="field">
-        <span class="muted">{t('session_after')}</span>
+        <span class="muted">{t('session_after')}{#if after} <span class="pill">{t('session_forced')}</span>{/if}</span>
         <select bind:value={after}>
-          <option value="">{t('session_no_snapshot')}</option>
+          <option value="">{automatic(session.derived.snapshot_after)}</option>
           {#each snaps as s (s.snapshot_id)}<option value={s.snapshot_id}>{snapLabel(s)}</option>{/each}
         </select>
       </label>

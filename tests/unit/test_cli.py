@@ -283,16 +283,17 @@ def test_sessions(saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert rows[2].split()[-1] == "—"
 
     code, out, _ = run("session", "show", "2026-12-03_s04")
-    assert code == 0 and out.splitlines()[:3] == [
+    lines = out.splitlines()
+    assert code == 0 and lines[:2] + lines[3:4] == [
         "Session 4 Goblins · 2026-12-03",
         "Snapshots: s03 → s04",
         "  snapshots: done",
     ]
+    assert lines[2].startswith("Played: ") and lines[2].endswith(" (from the saves)")
     shutil.rmtree(store.path("s03"))
     store.rebuild_index()
-    assert (
-        "snapshot s03 is no longer in the campaign" in run("session", "show", "2026-12-03_s04")[1]
-    )
+    # "before" is derived (M3-01): it moves to what is left
+    assert "Snapshots: — → s04" in run("session", "show", "2026-12-03_s04")[1]
 
     code, _, err = run("session", "new", "--number", "4")
     assert code == 1 and err == "There is already a session number 4.\n"
@@ -380,6 +381,8 @@ def test_session_transcribe(saves: Path, tmp_path: Path, monkeypatch: pytest.Mon
 def test_engine_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from bg3chronicles.transcribe import runtime
 
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))  # not an engine installed here
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     run("setup", "--ui-language", "en")
     code, out, _ = run("engine", "status")
     assert code == 0 and out.startswith("Transcription is on (engine from the Python")

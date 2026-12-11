@@ -43,12 +43,37 @@ def test_crud(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     listed = client.get("/api/sessions", headers=AUTH).json()
     assert [e["session_id"] for e in listed] == [sid] and "drafts" not in listed[0]
 
-    r = client.patch(f"/api/sessions/{sid}", json={"snapshot_before": None, "number": 5,
-                     "played_on": "2026-12-05"}, headers=AUTH)  # fmt: skip
+    assert s["overrides"] == {"snapshot_before": None, "snapshot_after": None}
+    assert s["derived"] == {"snapshot_before": "s03", "snapshot_after": "s04"}
+    assert s["interval"]["precision"] == "saves" and s["snapshots_inside"] == ["s04"]
+    r = client.patch(f"/api/sessions/{sid}", json={"snapshot_after": "s03", "number": 5},
+                     headers=AUTH)  # fmt: skip
     assert r.status_code == 200
+    forced = r.json()
+    # "after" chosen by hand; "before" derived from it: nothing was saved before s03
+    assert forced["snapshot_after"] == "s03" and forced["derived"]["snapshot_after"] == "s04"
+    assert forced["overrides"]["snapshot_after"] == "s03" and forced["snapshot_before"] is None
+    r = client.patch(f"/api/sessions/{sid}", json={"snapshot_after": "s04"}, headers=AUTH)
+    assert r.json()["overrides"]["snapshot_after"] is None  # equal to the derived one: dropped
+    r = client.patch(f"/api/sessions/{sid}", json={"snapshot_before": None,
+                     "played_on": "2026-12-05"}, headers=AUTH)  # fmt: skip
     u = r.json()
-    assert u["snapshot_before"] is None and u["snapshot_after"] == "s04"
+    # a day without saves: no interval, so no derived snapshots (ADR-014, precision "day")
+    assert u["snapshot_before"] is None and u["interval"]["precision"] == "day"
     assert u["number"] == 5 and u["played_on"] == "2026-12-05" and u["label"] == "Goblins"
+    r = client.patch(f"/api/sessions/{sid}", headers=AUTH,
+                     json={"interval": {"start": "2026-12-03T23:00:00Z",
+                                        "end": "2026-12-04T00:30:00Z"}})  # fmt: skip
+    m = r.json()
+    assert m["interval"] == {"start": "2026-12-03T23:00:00.000Z", "end": "2026-12-04T00:30:00.000Z",
+                             "precision": "exact", "sources": ["manual"]}  # fmt: skip
+    assert (m["snapshot_before"], m["snapshot_after"]) == ("s03", "s04")
+    r = client.patch(f"/api/sessions/{sid}", headers=AUTH,
+                     json={"interval": {"start": "2026-12-04T00:30:00Z",
+                                        "end": "2026-12-03T23:00:00Z"}})  # fmt: skip
+    assert r.status_code == 422 and r.json()["error"]["code"] == "session_bad_interval"
+    u = client.patch(f"/api/sessions/{sid}", json={"interval": None}, headers=AUTH).json()
+    assert u["interval"]["precision"] == "day"
     assert (
         client.patch(f"/api/sessions/{sid}", json={"number": None}, headers=AUTH).json()["number"]
         == 5

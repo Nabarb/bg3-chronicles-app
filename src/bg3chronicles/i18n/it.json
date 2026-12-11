@@ -373,5 +373,12 @@
   "registry_col_racconto": "Racconto",
   "registry_col_saves": "Salvataggio",
   "registry_none": "n.d.",
-  "cli_error_registry_unreadable": "Non riesco a leggere il registro della campagna {path}: {detail}"
+  "cli_error_registry_unreadable": "Non riesco a leggere il registro della campagna {path}: {detail}",
+  "cli_error_session_overlap": "La sessione si sovrapporrebbe alla sessione {other}.",
+  "cli_error_session_bad_interval": "La sessione deve finire dopo l'inizio.",
+  "cli_session_interval": "Giocata: {start} → {end} ({source})",
+  "cli_session_interval_day": "Giocata: si conosce solo il giorno",
+  "cli_session_interval_recording": "dalla registrazione",
+  "cli_session_interval_saves": "dai salvataggi",
+  "cli_session_interval_manual": "impostato a mano"
 }

@@ -33,7 +33,7 @@ from bg3chronicles.jobs import ProgressFn
 from bg3chronicles.lookup import build_cache, cache_status, default_root, languages
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.save import list_saves
-from bg3chronicles.sessions import SessionError, SessionStore
+from bg3chronicles.sessions import SessionError, SessionStore, intervals
 from bg3chronicles.sessions import corrections as fix_mod
 from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions import timeline as tl_mod
@@ -537,6 +537,18 @@ def _pick(store: SnapshotStore, ids: list[str], count: int) -> list[str]:
     return entries[-count:]
 
 
+def _interval(env: Env, iv: dict[str, Any]) -> None:
+    """When the session was played (ADR-014), in local time."""
+    start, end = intervals.parse(iv["start"]), intervals.parse(iv["end"])
+    if start is None or end is None:
+        env.say("cli_session_interval_day")
+        return
+    source = "manual" if "manual" in iv["sources"] else iv["sources"][0]
+    env.say("cli_session_interval", start=f"{start.astimezone():%H:%M}",
+            end=f"{end.astimezone():%H:%M}",
+            source=t(f"cli_session_interval_{source}", env.locale))  # fmt: skip
+
+
 def _snapshot_opt(value: str | None) -> Any:
     """``--before``/``--after``: an id, ``none`` for no snapshot, or left out (proposed)."""
     if value is None:
@@ -629,6 +641,7 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
                 day=s["played_on"])  # fmt: skip
         env.say("cli_session_snapshots", before=s["snapshot_before"] or "—",
                 after=s["snapshot_after"] or "—")  # fmt: skip
+        _interval(env, s["interval"])
         for sid in s["missing"]:
             env.say("cli_session_missing", id=sid)
         for key, done in s["stages"].items():
