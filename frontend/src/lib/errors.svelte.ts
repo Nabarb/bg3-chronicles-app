@@ -19,6 +19,11 @@ export function report(err: unknown): void {
   list = [...list.filter((x) => x.code !== e.code), { id: next++, code: e.code, params: e.params }]
 }
 
+/** Forget every error shown (another campaign was opened: they were about the old one). */
+export function clearErrors(): void {
+  list = []
+}
+
 export function dismiss(id: number): void {
   list = list.filter((x) => x.id !== id)
 }

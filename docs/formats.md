@@ -565,16 +565,16 @@ Every entry has `path`, a JSON Pointer into the state it comes from, and `in` (`
 ## Global configuration (M1-14)
 
 `%APPDATA%\BG3Chronicles\config.toml` (`BG3C_CONFIG` overrides the path), read by
-`bg3chronicles.config.load` and replaced atomically by `save`. `schema_version` is 1. A missing or
-unreadable file gives the defaults, so the first-run wizard starts; unknown keys are ignored.
+`bg3chronicles.config.load` and replaced atomically by `save`. `schema_version` is 2 (2: the
+campaign library, M3-05). A missing or unreadable file gives the defaults, so the first-run
+wizard starts; unknown keys are ignored.
 
 | Key | Meaning |
 | --- | --- |
 | `ui_language` | `en` or `it`; absent: follow Windows |
 | `game_path` | game folder chosen by hand; absent: Steam, then GOG |
 | `game_language` | name of a `Localization/<name>.pak` for the game texts; absent: `English` |
-| `campaign` | campaign folder opened last, reopened at start |
-| `recent_campaigns` | up to 8 folders, newest first |
+| `campaign` | folder of the open campaign, reopened at start; absent when none is open |
 | `setup_done` | the wizard reached its end |
 | `transcription_model` | `large-v3-turbo` (absent: default), `large-v3` or `small` (M2-03) |
 | `transcription_device` | `cuda` or `cpu`; absent: `auto` (the NVIDIA GPU if ctranslate2 sees one) |
@@ -584,6 +584,53 @@ unreadable file gives the defaults, so the first-run wizard starts; unknown keys
 | `ollama_url` | address of the Ollama server; absent: `http://localhost:11434` |
 
 API keys are never in this file: see the language model section below.
+
+### Campaign library (`bg3chronicles.library`, M3-05, ADR-017)
+
+After the plain keys, one `[[campaigns]]` table per campaign folder the app knows. Each campaign
+stays a folder of its own: the library writes nothing into it.
+
+| Key | Meaning |
+| --- | --- |
+| `id` | 8 hex digits, the start of the SHA-256 of the folder's normalized path (`os.path.normcase` of the absolute path) when it was added; then fixed. `-2`, `-3`... when taken. Removing and adding the same folder again gives the same id. Local to this PC |
+| `path` | the campaign folder, absolute |
+| `name` | copy of `name` in `campaign.toml`, else the folder's name |
+| `run_id` | copy of the campaign's playthrough (`campaign.current_run`, M2-16) |
+| `cover` | snapshot id of the cover: the latest snapshot of the campaign's playthrough that has a `thumbnail.webp` (with no playthrough, or none of it with one, the latest with one); absent if none |
+| `last_opened` | UTC with milliseconds (`2026-12-11T20:15:02.123Z`); absent if never opened from the library |
+| `archived` | `true` when archived; absent means `false` |
+
+`name`, `run_id` and `cover` are copies: the folder stays the source. They are refreshed when the
+campaign opens, when `campaign.toml` is saved and each time the library is listed, reading only
+`campaign.toml` and `index.json`; a missing folder keeps its last copies. Entries without a valid
+`id` or `path`, or repeating one, are dropped; a `campaign` folder not in the library is added.
+Entries are listed by `last_opened`, newest first, then the ones never opened in file order.
+
+Archiving hides a campaign from the main list; opening an archived one restores it. Removing
+takes the entry out; the folder is never deleted. Archiving or removing the open campaign closes
+it (`campaign` empties).
+
+**Migration from schema 1.** Each folder of `recent_campaigns` (newest first), then `campaign`
+if it was not among them, becomes an entry in that order, without `last_opened`. At start the
+app reads the copies from the folders and rewrites the file in schema 2. An older version reading
+schema 2 still finds `campaign` and ignores `[[campaigns]]`.
+
+**API.** `GET /api/library` (`current`, the open campaign's id, and `campaigns`, each with
+`has_cover`, `missing`, `snapshots` and `last_save` read from its folder); `POST /api/library`
+`{root, name?}` creates the folder if needed, writes `name` to a new `campaign.toml`, adds it and
+opens it; `POST /api/library/{id}/open`; `PATCH /api/library/{id}` `{archived}`;
+`DELETE /api/library/{id}`; `GET /api/library/{id}/cover` (`image/webp`). Errors:
+`campaign_not_found` (404), `campaign_missing` (409, folder not there), `cover_not_found` (404),
+`path_not_absolute`, `not_a_folder`, `folder_not_writable` (422). Opening a campaign replaces
+the one every other route reads (`/api/campaign`, `/api/snapshots`, `/api/sessions`...), so
+after the switch they answer for the new campaign only; jobs already running keep the campaign
+they started in. `POST /api/campaign/open` still works and goes through the library;
+`GET /api/campaign` adds `id` and `name`.
+
+**CLI.** `bg3c campaign <folder>` adds the folder to the library and opens it;
+`bg3c library list [--all]`, `bg3c library open|archive|restore|remove <campaign>` with the
+campaign given by id, name or folder. `--campaign <folder>` of the other commands does not change
+the library.
 
 The API exposes it through `GET /api/setup/status`, `PUT /api/setup/config` (only the fields
 sent change, `null` resets one) and `POST /api/setup/complete`.

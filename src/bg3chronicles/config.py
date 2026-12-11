@@ -7,21 +7,27 @@ and replaced atomically. A missing or unreadable file gives the defaults: the wi
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import tomllib
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
 from bg3chronicles.schemas import CONFIG_SCHEMA_VERSION
 
 FILENAME = "config.toml"
-MAX_RECENT = 8
 DEVICES = ("auto", "cuda", "cpu")
 LLM_PROVIDERS = ("anthropic", "openai", "ollama", "export")
 LANGUAGE = re.compile(r"^[a-z]{2,3}$")
+CAMPAIGN_ID = re.compile(r"^[0-9a-f]{8}(-[0-9]+)?$")
+
+
+def folder_key(path: str) -> str:
+    """How two spellings of one folder compare: absolute, case and separators normalized."""
+    return os.path.normcase(os.path.abspath(path))
 
 
 def default_path(env: Mapping[str, str] = os.environ) -> Path:
@@ -31,12 +37,25 @@ def default_path(env: Mapping[str, str] = os.environ) -> Path:
 
 
 @dataclass
+class CampaignEntry:
+    """A campaign of the library (ADR-017). ``name``, ``run_id`` and ``cover`` (a snapshot id)
+    are copies of what the folder says, kept so the library shows a folder that is missing."""
+
+    id: str
+    path: str
+    name: str = ""
+    run_id: str | None = None
+    cover: str | None = None
+    last_opened: str | None = None  # UTC with milliseconds, e.g. 2026-12-11T20:15:02.123Z
+    archived: bool = False
+
+
+@dataclass
 class Config:
     ui_language: str | None = None  # "en" or "it"; None: follow Windows
     game_path: str | None = None  # chosen by hand; None: detect (Steam, GOG)
     game_language: str | None = None  # Localization .pak name, e.g. "English", "Italian"
-    campaign: str | None = None  # campaign folder opened last
-    recent_campaigns: list[str] = field(default_factory=list)
+    campaign: str | None = None  # folder of the open campaign, reopened at start
     setup_done: bool = False
     # transcription (M2-03): None means the default (large-v3-turbo, auto, detected per track)
     transcription_model: str | None = None
@@ -46,31 +65,123 @@ class Config:
     llm_provider: str | None = None  # "anthropic", "openai", "ollama" or "export"
     llm_model: str | None = None
     ollama_url: str | None = None
+    campaigns: list[CampaignEntry] = field(default_factory=list)  # the library (M3-05)
 
-    def remember_campaign(self, folder: str) -> None:
-        self.campaign = folder
-        rest = [c for c in self.recent_campaigns if os.path.normcase(c) != os.path.normcase(folder)]
-        self.recent_campaigns = [folder, *rest][:MAX_RECENT]
+    def entry(self, campaign_id: str) -> CampaignEntry | None:
+        return next((c for c in self.campaigns if c.id == campaign_id), None)
+
+    def entry_for(self, folder: str) -> CampaignEntry | None:
+        key = folder_key(folder)
+        return next((c for c in self.campaigns if folder_key(c.path) == key), None)
+
+    @property
+    def current(self) -> CampaignEntry | None:
+        """The entry of the open campaign, if any."""
+        return self.entry_for(self.campaign) if self.campaign else None
+
+    def add_campaign(self, folder: str) -> CampaignEntry:
+        """The library entry of ``folder``, added (last) if missing. Its id comes from the path,
+        so removing and adding the same folder again gives the same id."""
+        found = self.entry_for(folder)
+        if found is not None:
+            return found
+        base = hashlib.sha256(folder_key(folder).encode("utf-8")).hexdigest()[:8]
+        taken = {c.id for c in self.campaigns}
+        cid, n = base, 1
+        while cid in taken:
+            n += 1
+            cid = f"{base}-{n}"
+        entry = CampaignEntry(id=cid, path=os.path.abspath(folder), name=Path(folder).name)
+        self.campaigns.append(entry)
+        return entry
+
+    def remember_campaign(self, folder: str, now: str | None = None) -> CampaignEntry:
+        """Make ``folder`` the open campaign: in the library, not archived, opened ``now``."""
+        entry = self.add_campaign(folder)
+        entry.archived = False
+        if now is not None:
+            entry.last_opened = now
+        self.campaign = entry.path
+        return entry
+
+    def close_campaign(self, campaign_id: str) -> None:
+        """Forget that ``campaign_id`` is open (archived or removed)."""
+        current = self.current
+        if current is not None and current.id == campaign_id:
+            self.campaign = None
+
+    def remove_campaign(self, campaign_id: str) -> None:
+        """Take the entry out of the library; the folder is not touched."""
+        self.close_campaign(campaign_id)
+        self.campaigns = [c for c in self.campaigns if c.id != campaign_id]
+
+    def library(self) -> list[CampaignEntry]:
+        """Entries, the one opened last first; never opened ones keep their order, at the end."""
+        opened = sorted((c for c in self.campaigns if c.last_opened),
+                        key=lambda c: c.last_opened or "", reverse=True)  # fmt: skip
+        return opened + [c for c in self.campaigns if not c.last_opened]
 
 
 def _str(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
+def _entries(data: dict[str, Any]) -> list[CampaignEntry]:
+    out: list[CampaignEntry] = []
+    tables = data.get("campaigns")
+    for t in tables if isinstance(tables, list) else []:
+        if not isinstance(t, dict) or not _str(t.get("path")):
+            continue
+        cid = t.get("id")
+        if not isinstance(cid, str) or not CAMPAIGN_ID.match(cid):
+            continue
+        if any(c.id == cid or folder_key(c.path) == folder_key(t["path"]) for c in out):
+            continue
+        out.append(CampaignEntry(
+            id=cid,
+            path=t["path"],
+            name=t["name"] if isinstance(t.get("name"), str) else "",
+            run_id=_str(t.get("run_id")),
+            cover=_str(t.get("cover")),
+            last_opened=_str(t.get("last_opened")),
+            archived=t.get("archived") is True,
+        ))  # fmt: skip
+    return out
+
+
 def load(path: Path) -> Config:
+    """The configuration in ``path``. A schema 1 file has no library: its ``recent_campaigns``
+    (newest first) and ``campaign`` become entries, in that order (ADR-017)."""
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return Config()
-    recent = data.get("recent_campaigns")
+    cfg = _load(data)
+    if "campaigns" not in data:
+        recent = data.get("recent_campaigns")
+        for folder in recent if isinstance(recent, list) else []:
+            if isinstance(folder, str) and folder:
+                cfg.add_campaign(folder)
+    if cfg.campaign:
+        cfg.campaign = cfg.add_campaign(cfg.campaign).path
+    return cfg
+
+
+def needs_upgrade(path: Path) -> bool:
+    """Whether the file exists in an older schema (to rewrite it once, at start)."""
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return data.get("schema_version") != CONFIG_SCHEMA_VERSION
+
+
+def _load(data: dict[str, Any]) -> Config:
     return Config(
         ui_language=data["ui_language"] if data.get("ui_language") in ("en", "it") else None,
         game_path=_str(data.get("game_path")),
         game_language=_str(data.get("game_language")),
         campaign=_str(data.get("campaign")),
-        recent_campaigns=[r for r in recent if isinstance(r, str)][:MAX_RECENT]
-        if isinstance(recent, list)
-        else [],
         setup_done=data.get("setup_done") is True,
         transcription_model=_str(data.get("transcription_model")),
         transcription_device=data["transcription_device"]
@@ -82,6 +193,7 @@ def load(path: Path) -> Config:
         llm_provider=data["llm_provider"] if data.get("llm_provider") in LLM_PROVIDERS else None,
         llm_model=_str(data.get("llm_model")),
         ollama_url=_str(data.get("ollama_url")),
+        campaigns=_entries(data),
     )
 
 
@@ -105,9 +217,13 @@ def toml_value(value: Any) -> str:
 def dumps(config: Config) -> str:
     lines = ["# BG3 Chronicles: global settings (edit with the app closed)",
              f"schema_version = {CONFIG_SCHEMA_VERSION}"]  # fmt: skip
-    for key, value in asdict(config).items():
-        if value is not None:
-            lines.append(f"{key} = {toml_value(value)}")
+    for f in fields(config):
+        value = getattr(config, f.name)
+        if value is not None and f.name != "campaigns":
+            lines.append(f"{f.name} = {toml_value(value)}")
+    for entry in config.campaigns:  # tables come after the plain keys
+        lines += ["", "[[campaigns]]"]
+        lines += [f"{k} = {toml_value(v)}" for k, v in asdict(entry).items() if v is not None]
     return "\n".join(lines) + "\n"
 
 

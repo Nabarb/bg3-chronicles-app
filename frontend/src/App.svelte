@@ -2,6 +2,7 @@
   import logoDark from './assets/logo-dark.svg'
   import logoLight from './assets/logo-light.svg'
   import ErrorBanner from './lib/components/ErrorBanner.svelte'
+  import { loadCampaign, openCampaign } from './lib/campaign.svelte'
   import { loadStatus } from './lib/config.svelte'
   import { report } from './lib/errors.svelte'
   import { t } from './lib/i18n.svelte'
@@ -11,6 +12,7 @@
   import { go, href, router, type Route } from './lib/router.svelte'
   import Campaign from './routes/Campaign.svelte'
   import Compare from './routes/Compare.svelte'
+  import Library from './routes/Library.svelte'
   import Saves from './routes/Saves.svelte'
   import Session from './routes/Session.svelte'
   import Sessions from './routes/Sessions.svelte'
@@ -23,7 +25,7 @@
   import Transcript from './routes/Transcript.svelte'
 
   const main: Route[] = ['campaign', 'saves', 'snapshots', 'sessions', 'compare']
-  const views = { campaign: Campaign, saves: Saves, snapshots: Snapshots, sessions: Sessions, compare: Compare, settings: Settings, setup: Setup }
+  const views = { library: Library, campaign: Campaign, saves: Saves, snapshots: Snapshots, sessions: Sessions, compare: Compare, settings: Settings, setup: Setup }
   const View = $derived(
     router.param && router.route === 'snapshots'
       ? Snapshot
@@ -47,9 +49,11 @@
     scroller?.scrollTo(0, 0)
   })
 
-  // The first start (no configuration yet), or one left halfway, goes to the wizard.
-  loadStatus().then((status) => {
+  // The first start (no configuration yet), or one left halfway, goes to the wizard; with no
+  // campaign open (none yet, or its folder is missing) the app starts from the library (M3-05).
+  Promise.all([loadStatus(), loadCampaign()]).then(([status, campaign]) => {
     if (status && !status.setup_done) go('setup')
+    else if (status && !campaign && router.route === 'campaign') go('library')
   })
 
   // A zip dropped anywhere is imported into the open campaign (M1-16). Without these handlers
@@ -137,6 +141,13 @@
         <div class="tag">{t('app_tagline')}</div>
       </div>
     </div>
+    <a class="nav" href={href('library')} aria-current={router.route === 'library' ? 'page' : undefined}>{t('nav_library')}</a>
+    {#if openCampaign.info}
+      <div class="current" title={openCampaign.info.root}>
+        <span class="eyebrow">{t('nav_current_campaign')}</span>
+        <span class="current-name">{openCampaign.info.name}</span>
+      </div>
+    {/if}
     {#each main as route (route)}
       <a class="nav" href={href(route)} aria-current={router.route === route ? 'page' : undefined}>{t(`nav_${route}`)}</a>
     {/each}
@@ -146,7 +157,8 @@
 
   <main bind:this={scroller}>
     <ErrorBanner />
-    <View />
+    <!-- another campaign opened: every view mounts again and reloads its data -->
+    {#key openCampaign.epoch}<View />{/key}
   </main>
 </div>
 {/if}
@@ -215,6 +227,24 @@
   }
   .spacer {
     flex: 1;
+  }
+  .current {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 12px 0 8px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+  }
+  .current .eyebrow {
+    font-size: 10px;
+  }
+  .current-name {
+    font-family: var(--font-title);
+    color: var(--gold-strong);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   main {
     flex: 1;

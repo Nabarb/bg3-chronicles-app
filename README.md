@@ -73,7 +73,8 @@ the installed app is the window only, for now. In the examples, `bg3c` stands fo
 
 ```powershell
 bg3c setup --game "C:\Program Files (x86)\Steam\steamapps\common\Baldurs Gate 3" --game-language English
-bg3c campaign "C:\Users\me\Documents\BG3 campaign"
+bg3c campaign "C:\Users\me\Documents\BG3 campaign"   # open a folder, add it to the library
+bg3c library list               # the campaigns of the library; open|archive|restore|remove one
 bg3c saves --honour
 bg3c snapshot import HonourMode --label "Session 05"
 bg3c session new               # a play session with the last two snapshots

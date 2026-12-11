@@ -27,7 +27,7 @@ A wizard walks you through five steps. Every choice can be changed later in **Se
    them later from Settings: until then you see internal codes instead of names.
 5. **Campaign:** choose a folder for this campaign, for example
    `Documents\BG3 campaign`. An empty folder starts a new campaign; it is created if it does not
-   exist. Snapshots and notes live there.
+   exist. Snapshots and notes live there. Campaigns you already have show up below the field.
 
 Press **Go to the saves**.
 
@@ -194,8 +194,20 @@ get a warning with the party leader and the date. They are imported all the same
 snapshots are left out of the session proposal and of the export's comparisons. If the campaign
 follows the wrong playthrough, change the id in **Campaign → Playthrough**.
 
+**How do I play two campaigns, for example an Honour Mode run and a normal one?**
+Open **Library**, at the top of the menu. Each campaign is a card with the screenshot of its
+latest save; the open one is marked and its name is under the logo. To start another campaign,
+choose an empty folder and a name under **New or existing campaign**; to bring back one you
+already have, choose its folder. **Open** switches the whole app to that campaign without
+restarting: saves, snapshots, sessions and comparisons then show only its data. A job already
+running (an import, a transcription) finishes in the campaign it started in. **Archive** hides
+a campaign you no longer play in the **Archived** section; **Remove from list** forgets it. In
+both cases its folder stays on disk, untouched, and you can add it again any time. The app
+reopens the last campaign at start; if its folder was moved or its drive is unplugged, it starts
+from the library, which shows that campaign as **Folder not found**.
+
 **Where is my data?**
-Configuration in `%APPDATA%\BG3Chronicles\config.toml`, game tables in
+Configuration (with the campaign library) in `%APPDATA%\BG3Chronicles\config.toml`, game tables in
 `%LOCALAPPDATA%\BG3Chronicles\lookup`, snapshots and notes in the campaign folder. Back up the
 campaign folder to keep the history.
 

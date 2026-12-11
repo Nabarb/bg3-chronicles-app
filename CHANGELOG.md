@@ -86,6 +86,18 @@ All notable changes to BG3 Chronicles. The format follows
   the previous session's "after" snapshot.
 - Errors of a background job (such as a recording that is already in another session) are now
   shown with their own message.
+- **Campaign library:** a **Library** page lists your campaigns with the screenshot of their
+  latest save as cover, the number of snapshots and when you last opened them. Create a campaign
+  in a new folder, add an existing one, open another one without restarting (every page then
+  shows only its data), archive the ones you no longer play or remove them from the list: their
+  folders always stay on disk. The app opens the last campaign at start, the library when there
+  is none. Also `bg3c library list|open|archive|restore|remove`.
+
+### Changed
+
+- The list of recent campaigns in `config.toml` (`recent_campaigns`, at most 8) becomes the
+  campaign library (`[[campaigns]]`, schema 2); the old list is converted the first time the app
+  starts. Opening a campaign folder moves from the **Campaign** page to the **Library**.
 
 ### Changed
 

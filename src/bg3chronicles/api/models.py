@@ -83,7 +83,6 @@ class SetupStatus(BaseModel):
     game_path: str | None = Field(description="Game folder chosen by hand, if any")
     game_language: str
     campaign: str | None
-    recent_campaigns: list[str]
 
 
 class ConfigUpdate(BaseModel):
@@ -110,6 +109,41 @@ class CampaignInfo(BaseModel):
     root: str
     campaign_id: str | None
     snapshots: int
+    id: str | None = Field(description="id in the campaign library (ADR-017)")
+    name: str = Field(description="name in campaign.toml, else the folder's")
+
+
+# ----------------------------------------------------------------------------- library
+
+
+class LibraryEntry(BaseModel):
+    """A campaign of the library; ``name``, ``run_id`` and ``cover`` are copies of what its
+    folder says, the last known ones when the folder is missing."""
+
+    id: str
+    path: str
+    name: str
+    run_id: str | None
+    has_cover: bool
+    last_opened: str | None = Field(description="UTC with milliseconds; null: never opened")
+    archived: bool
+    missing: bool = Field(description="the folder is not there (moved, drive unplugged)")
+    snapshots: int | None = Field(description="null when the folder is missing")
+    last_save: str | None = Field(description="save time of the latest snapshot")
+
+
+class LibraryView(BaseModel):
+    current: str | None = Field(description="id of the open campaign")
+    campaigns: list[LibraryEntry] = Field(description="the one opened last first")
+
+
+class LibraryAdd(BaseModel):
+    root: str = Field(min_length=1, description="absolute folder; created if missing")
+    name: str = Field(default="", max_length=200, description="written to a new campaign.toml")
+
+
+class LibraryUpdate(BaseModel):
+    archived: bool
 
 
 CharacterKind = Literal["player", "companion", "hireling"]

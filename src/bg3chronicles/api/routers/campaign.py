@@ -1,17 +1,17 @@
-"""Campaign: open a campaign folder (its snapshot store) and edit its ``campaign.toml``
-(players, characters, export folder; M1-15)."""
+"""Campaign: the open campaign, open a campaign folder (through the library, ADR-017) and edit
+its ``campaign.toml`` (players, characters, export folder; M1-15)."""
 
 from __future__ import annotations
 
 import dataclasses
 import json
 import logging
-from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter
 
 from bg3chronicles import campaign as campaign_cfg
+from bg3chronicles import library
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
@@ -21,6 +21,7 @@ from bg3chronicles.api.models import (
     CampaignOpen,
     CampaignSettings,
 )
+from bg3chronicles.api.routers import library as library_routes
 from bg3chronicles.api.routers.snapshots import extraction_inputs
 from bg3chronicles.campaign import glossary
 from bg3chronicles.export import note_paths
@@ -35,34 +36,28 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/campaign", tags=["campaign"])
 
 
-def _info(store: SnapshotStore) -> dict[str, Any]:
+def _info(ctx: AppContext, store: SnapshotStore) -> dict[str, Any]:
+    entry = ctx.config.entry_for(str(store.root))
     return {
         "root": str(store.root),
         "campaign_id": store.campaign_id,
         "snapshots": len(store.snapshots()),
+        "id": entry.id if entry else None,
+        "name": entry.name if entry and entry.name else store.root.name,
     }
 
 
 @router.get("", response_model=CampaignInfo | None)
 def current(ctx: Ctx) -> dict[str, Any] | None:
-    return _info(ctx.campaign) if ctx.campaign else None
+    return _info(ctx, ctx.campaign) if ctx.campaign else None
 
 
 @router.post("/open", response_model=CampaignInfo)
 def open_campaign(req: CampaignOpen, ctx: Ctx) -> dict[str, Any]:
-    """Open (or create) the campaign folder ``root``."""
-    root = Path(req.root)
-    if not root.is_absolute():
-        raise ApiError(422, "path_not_absolute", path=req.root)
-    if root.exists() and not root.is_dir():
-        raise ApiError(422, "not_a_folder", path=req.root)
-    try:
-        ctx.campaign = SnapshotStore.open(root, req.campaign_id)
-    except OSError as err:
-        raise ApiError(422, "folder_not_writable", path=req.root, detail=repr(err)) from err
-    ctx.config.remember_campaign(str(ctx.campaign.root))
-    ctx.save_config()
-    return _info(ctx.campaign)
+    """Open (or create) the campaign folder ``root``; it joins the library (ADR-017)."""
+    library_routes.open_folder(ctx, req.root, campaign_id=req.campaign_id)
+    assert ctx.campaign is not None
+    return _info(ctx, ctx.campaign)
 
 
 def _roster(ctx: AppContext, store: SnapshotStore, sid: str) -> list[dict[str, Any]] | None:
@@ -161,4 +156,8 @@ def put_config(
         raise ApiError(422, err.code, **err.params) from err
     except OSError as err:
         raise ApiError(422, "folder_not_writable", path=str(store.root), detail=repr(err)) from err
+    entry = ctx.config.entry_for(str(store.root))
+    if entry is not None:  # the library keeps a copy of the name and the playthrough
+        library.refresh(entry)
+        ctx.save_config()
     return _view(ctx, store, written, lang)

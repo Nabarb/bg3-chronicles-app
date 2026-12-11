@@ -3,11 +3,13 @@
 // views can reload.
 import { api, ApiError, call, type JobView } from './api/client'
 import { report } from './errors.svelte'
+import { onSwitch } from './campaign.svelte'
 import { TERMINAL, jobs, track } from './jobs.svelte'
 
 const ALL = '*'
 let byId = $state<Record<string, string>>({})
 let changed = $state(0)
+onSwitch(() => (byId = {})) // the snapshot ids are another campaign's
 
 export const snapshotJobs = {
   /** The regeneration job of one snapshot, or of all of them with no id. */
