@@ -824,7 +824,7 @@
   "library_remove_body": "Sparisce solo la voce: la cartella {path}, con i suoi snapshot e le sue sessioni, resta sul disco. Puoi aggiungerla di nuovo quando vuoi.",
   "error_campaign_not_found": "La campagna {campaign} non è nella biblioteca.",
   "error_campaign_missing": "La cartella della campagna {path} non esiste.",
-  "error_cover_not_found": "Questa campagna non ha ancora una copertina."
+  "error_cover_not_found": "Questa campagna non ha ancora una copertina.",
   "error_session_overlap": "La sessione si sovrapporrebbe alla sessione {other}.",
   "error_session_bad_interval": "La sessione deve finire dopo l'inizio.",
   "session_automatic": "Automatico ({snapshot})",

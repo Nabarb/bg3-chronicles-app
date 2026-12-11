@@ -399,7 +399,7 @@
   "cli_library_remove_done": "Tolta {name} dalla biblioteca: la cartella resta in {path}.",
   "cli_error_campaign_not_found": "Nessuna campagna '{campaign}' nella biblioteca: vedi 'bg3c library list --all'.",
   "cli_error_not_a_folder": "{path} è un file, non una cartella.",
-  "cli_error_path_not_absolute": "Indica il percorso completo della cartella: {path}"
+  "cli_error_path_not_absolute": "Indica il percorso completo della cartella: {path}",
   "cli_error_session_overlap": "La sessione si sovrapporrebbe alla sessione {other}.",
   "cli_error_session_bad_interval": "La sessione deve finire dopo l'inizio.",
   "cli_session_interval": "Giocata: {start} → {end} ({source})",

@@ -824,7 +824,7 @@
   "library_remove_body": "Only the entry goes away: the folder {path}, with its snapshots and sessions, stays on disk. You can add it again later.",
   "error_campaign_not_found": "Campaign {campaign} is not in the library.",
   "error_campaign_missing": "The campaign folder {path} does not exist.",
-  "error_cover_not_found": "This campaign has no cover yet."
+  "error_cover_not_found": "This campaign has no cover yet.",
   "error_session_overlap": "The session would overlap session {other}.",
   "error_session_bad_interval": "The session must end after it starts.",
   "session_automatic": "Automatic ({snapshot})",
