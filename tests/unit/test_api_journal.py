@@ -160,7 +160,11 @@ def test_prompt_package(app: tuple[TestClient, AppContext, str]) -> None:
 
 def test_without_after_snapshot(app: tuple[TestClient, AppContext, str]) -> None:
     c, _, sid = app
-    assert c.patch(f"/api/sessions/{sid}", json={"snapshot_after": None},
+    far = {
+        "start": "2027-01-01T20:00:00Z",
+        "end": "2027-01-01T21:00:00Z",
+    }  # no snapshot inside: no "after" (M3-01)
+    assert c.patch(f"/api/sessions/{sid}", json={"interval": far},
                    headers=AUTH).status_code == 200  # fmt: skip
     s = c.get(url(sid), headers=AUTH).json()
     assert s["plan"] is None and s["plan_error"] == {"code": "journal_no_snapshot", "params": {}}

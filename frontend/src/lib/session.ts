@@ -10,6 +10,15 @@ export function sessionTitle(s: { number: number; label: string | null }): strin
   return s.label ? t('session_title_label', { number: s.number, label: s.label }) : t('session_title', { number: s.number })
 }
 
+/** When a session was played (ADR-014): "21:25 → 00:10 · from the recording", or null when only
+ * the day is known. */
+export function playedFromTo(iv: SessionEntry['interval']): string | null {
+  if (!iv.start || !iv.end) return null
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(i18n.locale, { timeStyle: 'short' })
+  const source = iv.sources.includes('manual') ? 'manual' : iv.precision === 'exact' ? 'recording' : 'saves'
+  return t('session_interval', { start: time(iv.start), end: time(iv.end), source: t(`session_interval_${source}`) })
+}
+
 export function playedOn(day: string): string {
   // a calendar day, not an instant: format it at noon so no time zone moves it
   return new Date(`${day}T12:00:00`).toLocaleDateString(i18n.locale, { dateStyle: 'long' })

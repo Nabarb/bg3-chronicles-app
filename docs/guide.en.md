@@ -126,6 +126,13 @@ what to change, after showing the cost; **Edit** opens the note's Markdown. Eith
 result is a new version: nothing is overwritten, and the chronicle's sources are checked again.
 With the prompt package the notes are edited by hand.
 
+**Which snapshots does a session use?**
+A session knows when it was played: from the recording, or without one from the saves of that
+evening (the session page shows the hours). "After" is the last save made while playing, or
+within 15 minutes of the end; "before" is the last one saved earlier. They follow by themselves
+when you add a recording or import a save. To use another snapshot, choose it on the session
+page (it is marked *chosen by hand*); **Automatic** goes back to the rules.
+
 **How do I export a session?**
 **Export**, at the top of the session page, lists what can go into the campaign's export folder
 (set it in **Campaign**; an Obsidian vault works well): the corrected transcript as a note and as

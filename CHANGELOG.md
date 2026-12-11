@@ -99,6 +99,16 @@ All notable changes to BG3 Chronicles. The format follows
   campaign library (`[[campaigns]]`, schema 2); the old list is converted the first time the app
   starts. Opening a campaign folder moves from the **Campaign** page to the **Library**.
 
+### Changed
+
+- **When a session was played:** a session now knows its hours of play, from the recording or,
+  without one, from the saves of that evening, and the snapshots before and after it follow from
+  them: "after" is the last save made while playing (or within 15 minutes of the end), "before"
+  the last one saved earlier. They update by themselves when a recording or a save is added. You
+  can still choose either by hand on the session page; **Automatic** goes back to the rules.
+  Existing sessions keep their snapshots: their files are converted when the campaign opens, and
+  the old version is kept beside them as `session.v1.json`.
+
 ## [0.1.0] - 2026-12-05
 
 First public preview, milestone "Save Insight": read your Baldur's Gate 3 saves, keep a

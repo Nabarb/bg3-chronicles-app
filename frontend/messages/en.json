@@ -825,4 +825,13 @@
   "error_campaign_not_found": "Campaign {campaign} is not in the library.",
   "error_campaign_missing": "The campaign folder {path} does not exist.",
   "error_cover_not_found": "This campaign has no cover yet."
+  "error_session_overlap": "The session would overlap session {other}.",
+  "error_session_bad_interval": "The session must end after it starts.",
+  "session_automatic": "Automatic ({snapshot})",
+  "session_forced": "chosen by hand",
+  "session_interval": "Played {start} → {end} · {source}",
+  "session_interval_recording": "from the recording",
+  "session_interval_saves": "from the saves",
+  "session_interval_manual": "set by hand",
+  "session_interval_day": "Only the day is known: no recording and no save that day."
 }

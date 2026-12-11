@@ -2578,6 +2578,8 @@ export interface components {
         Session: {
             /** Created At */
             created_at?: string | null;
+            /** @description Before and after from the rules (ADR-014) */
+            derived: components["schemas"]["SessionSnapshots"];
             /**
              * Drafts
              * @default []
@@ -2585,6 +2587,7 @@ export interface components {
             drafts: {
                 [key: string]: unknown;
             }[];
+            interval: components["schemas"]["SessionInterval"];
             /** Label */
             label: string | null;
             /**
@@ -2594,6 +2597,8 @@ export interface components {
             missing: string[];
             /** Number */
             number: number;
+            /** @description Chosen by hand; null: derived */
+            overrides: components["schemas"]["SessionSnapshots"];
             /**
              * Played On
              * @description Day of play, YYYY-MM-DD
@@ -2605,10 +2610,21 @@ export interface components {
             } | null;
             /** Session Id */
             session_id: string;
-            /** Snapshot After */
+            /**
+             * Snapshot After
+             * @description In effect: the override, else derived
+             */
             snapshot_after: string | null;
-            /** Snapshot Before */
+            /**
+             * Snapshot Before
+             * @description In effect: the override, else derived
+             */
             snapshot_before: string | null;
+            /**
+             * Snapshots Inside
+             * @description Snapshots saved during the session
+             */
+            snapshots_inside: string[];
             stages: components["schemas"]["SessionStages"];
             /** Transcript */
             transcript?: {
@@ -2643,6 +2659,9 @@ export interface components {
         };
         /** SessionEntry */
         SessionEntry: {
+            /** @description Before and after from the rules (ADR-014) */
+            derived: components["schemas"]["SessionSnapshots"];
+            interval: components["schemas"]["SessionInterval"];
             /** Label */
             label: string | null;
             /**
@@ -2652,6 +2671,8 @@ export interface components {
             missing: string[];
             /** Number */
             number: number;
+            /** @description Chosen by hand; null: derived */
+            overrides: components["schemas"]["SessionSnapshots"];
             /**
              * Played On
              * @description Day of play, YYYY-MM-DD
@@ -2659,10 +2680,21 @@ export interface components {
             played_on: string;
             /** Session Id */
             session_id: string;
-            /** Snapshot After */
+            /**
+             * Snapshot After
+             * @description In effect: the override, else derived
+             */
             snapshot_after: string | null;
-            /** Snapshot Before */
+            /**
+             * Snapshot Before
+             * @description In effect: the override, else derived
+             */
             snapshot_before: string | null;
+            /**
+             * Snapshots Inside
+             * @description Snapshots saved during the session
+             */
+            snapshots_inside: string[];
             stages: components["schemas"]["SessionStages"];
         };
         /**
@@ -2747,12 +2779,50 @@ export interface components {
              */
             language: "it" | "en";
         };
+        /**
+         * SessionInterval
+         * @description The real time of a session (ADR-014): UTC with milliseconds.
+         */
+        SessionInterval: {
+            /** End */
+            end: string | null;
+            /**
+             * Precision
+             * @description exact: recording or set by hand; saves: first and last save; day: neither
+             * @enum {string}
+             */
+            precision: "exact" | "saves" | "day";
+            /** Sources */
+            sources: ("recording" | "log" | "saves" | "manual")[];
+            /** Start */
+            start: string | null;
+        };
+        /** SessionIntervalEdit */
+        SessionIntervalEdit: {
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
         /** SessionProposal */
         SessionProposal: {
             /** Number */
             number: number;
             /** Played On */
             played_on: string;
+            /** Snapshot After */
+            snapshot_after: string | null;
+            /** Snapshot Before */
+            snapshot_before: string | null;
+        };
+        /** SessionSnapshots */
+        SessionSnapshots: {
             /** Snapshot After */
             snapshot_after: string | null;
             /** Snapshot Before */
@@ -2774,9 +2844,11 @@ export interface components {
         };
         /**
          * SessionUpdate
-         * @description Only the fields sent change; null clears a snapshot or the label.
+         * @description Only the fields sent change. A snapshot becomes an override (null: back to the derived
+         *     one); ``interval`` is set by hand (null: back to the derived one); null clears the label.
          */
         SessionUpdate: {
+            interval?: components["schemas"]["SessionIntervalEdit"] | null;
             /** Label */
             label?: string | null;
             /** Number */

@@ -825,4 +825,13 @@
   "error_campaign_not_found": "La campagna {campaign} non è nella biblioteca.",
   "error_campaign_missing": "La cartella della campagna {path} non esiste.",
   "error_cover_not_found": "Questa campagna non ha ancora una copertina."
+  "error_session_overlap": "La sessione si sovrapporrebbe alla sessione {other}.",
+  "error_session_bad_interval": "La sessione deve finire dopo l'inizio.",
+  "session_automatic": "Automatico ({snapshot})",
+  "session_forced": "scelto a mano",
+  "session_interval_recording": "dalla registrazione",
+  "session_interval_saves": "dai salvataggi",
+  "session_interval": "Giocata {start} → {end} · {source}",
+  "session_interval_manual": "impostato a mano",
+  "session_interval_day": "Si conosce solo il giorno: nessuna registrazione e nessun salvataggio quel giorno."
 }

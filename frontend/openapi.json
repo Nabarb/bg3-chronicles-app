@@ -2890,6 +2890,10 @@
             ],
             "title": "Created At"
           },
+          "derived": {
+            "$ref": "#/components/schemas/SessionSnapshots",
+            "description": "Before and after from the rules (ADR-014)"
+          },
           "drafts": {
             "default": [],
             "items": {
@@ -2898,6 +2902,9 @@
             },
             "title": "Drafts",
             "type": "array"
+          },
+          "interval": {
+            "$ref": "#/components/schemas/SessionInterval"
           },
           "label": {
             "anyOf": [
@@ -2921,6 +2928,10 @@
           "number": {
             "title": "Number",
             "type": "integer"
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/SessionSnapshots",
+            "description": "Chosen by hand; null: derived"
           },
           "played_on": {
             "description": "Day of play, YYYY-MM-DD",
@@ -2952,6 +2963,7 @@
                 "type": "null"
               }
             ],
+            "description": "In effect: the override, else derived",
             "title": "Snapshot After"
           },
           "snapshot_before": {
@@ -2963,7 +2975,16 @@
                 "type": "null"
               }
             ],
+            "description": "In effect: the override, else derived",
             "title": "Snapshot Before"
+          },
+          "snapshots_inside": {
+            "description": "Snapshots saved during the session",
+            "items": {
+              "type": "string"
+            },
+            "title": "Snapshots Inside",
+            "type": "array"
           },
           "stages": {
             "$ref": "#/components/schemas/SessionStages"
@@ -2988,6 +3009,10 @@
           "played_on",
           "snapshot_before",
           "snapshot_after",
+          "interval",
+          "snapshots_inside",
+          "derived",
+          "overrides",
           "stages",
           "missing"
         ],
@@ -3080,6 +3105,13 @@
       },
       "SessionEntry": {
         "properties": {
+          "derived": {
+            "$ref": "#/components/schemas/SessionSnapshots",
+            "description": "Before and after from the rules (ADR-014)"
+          },
+          "interval": {
+            "$ref": "#/components/schemas/SessionInterval"
+          },
           "label": {
             "anyOf": [
               {
@@ -3103,6 +3135,10 @@
             "title": "Number",
             "type": "integer"
           },
+          "overrides": {
+            "$ref": "#/components/schemas/SessionSnapshots",
+            "description": "Chosen by hand; null: derived"
+          },
           "played_on": {
             "description": "Day of play, YYYY-MM-DD",
             "title": "Played On",
@@ -3121,6 +3157,7 @@
                 "type": "null"
               }
             ],
+            "description": "In effect: the override, else derived",
             "title": "Snapshot After"
           },
           "snapshot_before": {
@@ -3132,7 +3169,16 @@
                 "type": "null"
               }
             ],
+            "description": "In effect: the override, else derived",
             "title": "Snapshot Before"
+          },
+          "snapshots_inside": {
+            "description": "Snapshots saved during the session",
+            "items": {
+              "type": "string"
+            },
+            "title": "Snapshots Inside",
+            "type": "array"
           },
           "stages": {
             "$ref": "#/components/schemas/SessionStages"
@@ -3145,6 +3191,10 @@
           "played_on",
           "snapshot_before",
           "snapshot_after",
+          "interval",
+          "snapshots_inside",
+          "derived",
+          "overrides",
           "stages",
           "missing"
         ],
@@ -3358,6 +3408,84 @@
         "title": "SessionExports",
         "type": "object"
       },
+      "SessionInterval": {
+        "description": "The real time of a session (ADR-014): UTC with milliseconds.",
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "precision": {
+            "description": "exact: recording or set by hand; saves: first and last save; day: neither",
+            "enum": [
+              "exact",
+              "saves",
+              "day"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "enum": [
+                "recording",
+                "log",
+                "saves",
+                "manual"
+              ],
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "precision",
+          "sources"
+        ],
+        "title": "SessionInterval",
+        "type": "object"
+      },
+      "SessionIntervalEdit": {
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "SessionIntervalEdit",
+        "type": "object"
+      },
       "SessionProposal": {
         "properties": {
           "number": {
@@ -3400,6 +3528,38 @@
         "title": "SessionProposal",
         "type": "object"
       },
+      "SessionSnapshots": {
+        "properties": {
+          "snapshot_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot After"
+          },
+          "snapshot_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Before"
+          }
+        },
+        "required": [
+          "snapshot_before",
+          "snapshot_after"
+        ],
+        "title": "SessionSnapshots",
+        "type": "object"
+      },
       "SessionStages": {
         "properties": {
           "drafts": {
@@ -3430,8 +3590,18 @@
         "type": "object"
       },
       "SessionUpdate": {
-        "description": "Only the fields sent change; null clears a snapshot or the label.",
+        "description": "Only the fields sent change. A snapshot becomes an override (null: back to the derived\none); ``interval`` is set by hand (null: back to the derived one); null clears the label.",
         "properties": {
+          "interval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionIntervalEdit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "label": {
             "anyOf": [
               {

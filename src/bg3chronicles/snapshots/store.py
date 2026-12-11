@@ -21,6 +21,11 @@ swaps the outputs in only when the extraction succeeded.
 ``meta.json`` records the playthrough (``run_id``, from ``GameSessionID`` in the save's
 ``meta.lsf``) and the load (``load_id``, from ``GameID``), M2-16. Snapshots imported before
 that get both from their copy of the save when the store opens, and again on regeneration.
+
+Since M3-01 (ADR-014) ``meta.json`` also says where the snapshot came from (``origin``:
+``import``, ``zip``, ``capture``, ``capture_log``; missing means ``import``) and copies the game
+clock of ``state.json`` (``game_time_s``, ``game_day``), so the index can place snapshots on
+both clocks; snapshots made before get the copy when the store opens.
 """
 
 from __future__ import annotations
@@ -57,9 +62,11 @@ _WORK = (".importing-", ".regenerating-")  # work folders of interrupted operati
 _CHUNK = 1 << 20
 _INDEX_FIELDS = (
     "snapshot_id", "save_time", "session_label", "save_name", "game_version", "lsv_sha256",
-    "honour", "party_level", "run_id",
+    "honour", "party_level", "run_id", "load_id", "game_time_s", "game_day", "origin",
 )  # fmt: skip
 _SAVE_IDS = ("run_id", "load_id", "leader")  # read from the copy's meta.lsf
+_CLOCK = ("game_time_s", "game_day")  # copied from state.json (M3-01)
+ORIGINS = ("import", "zip", "capture", "capture_log")
 
 
 @dataclass(frozen=True)
@@ -133,6 +140,7 @@ class SnapshotStore:
             if d.is_dir() and d.name.startswith(_WORK):
                 shutil.rmtree(d, ignore_errors=True)
         changed = store.backfill_save_ids()
+        changed = store.backfill_game_clock() or changed
         try:
             store._read_index()
         except (OSError, ValueError):
@@ -163,6 +171,31 @@ class SnapshotStore:
             try:
                 _dump({**meta, **{k: meta.get(k, v) for k, v in ids.items()}}, folder / META)
             except OSError:  # a read-only folder: try again next time
+                continue
+            changed = True
+        return changed
+
+    @staticmethod
+    def _game_clock(folder: Path) -> dict[str, Any]:
+        """``game_time_s`` and ``game_day`` of a snapshot's ``state.json`` (None if unknown)."""
+        try:
+            state = json.loads((folder / "state.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return dict.fromkeys(_CLOCK)
+        return {k: state.get(k) if isinstance(state, dict) else None for k in _CLOCK}
+
+    def backfill_game_clock(self) -> bool:
+        """Copy the game clock of ``state.json`` into the ``meta.json`` of snapshots made before
+        M3-01; recorded even when None, so each snapshot is read once. True if any changed."""
+        changed = False
+        for meta in self._metas():
+            if all(k in meta for k in _CLOCK):
+                continue
+            folder = self.path(meta["snapshot_id"])
+            clock = self._game_clock(folder)
+            try:
+                _dump({**meta, **clock}, folder / META)
+            except OSError:
                 continue
             changed = True
         return changed
@@ -254,8 +287,8 @@ class SnapshotStore:
         The copy must still match the recorded hash (``snapshot_copy_missing``,
         ``snapshot_copy_changed``). The outputs are replaced only when the extraction succeeds
         (``extraction_failed`` otherwise, old outputs kept); outputs the new extraction does not
-        write are removed. ``meta.json`` changes only in ``extraction`` and in the ids read from
-        the save (``run_id``, ``load_id``, ``leader``).
+        write are removed. ``meta.json`` changes only in ``extraction``, in the ids read from
+        the save (``run_id``, ``load_id``, ``leader``) and in the game clock.
         """
         token = cancel or CancelToken()
         self._require(snapshot_id)
@@ -293,6 +326,7 @@ class SnapshotStore:
                 "lookup": bool(lookup),
             }
             meta.update(self._save_ids(folder, meta))
+            meta.update(self._game_clock(folder))
             _dump(meta, folder / META)
         finally:
             shutil.rmtree(work, ignore_errors=True)
@@ -359,8 +393,10 @@ class SnapshotStore:
         progress: ProgressFn = no_progress,
         cancel: CancelToken | None = None,
         regenerate: bool = False,
+        origin: str = "import",
     ) -> ImportResult:
-        """Copy ``lsv`` into the store, hash it, extract its state and index it.
+        """Copy ``lsv`` into the store, hash it, extract its state and index it; ``origin``
+        records how it arrived (:data:`ORIGINS`).
 
         A save already in the store (same SHA-256) is not imported again: the result says
         ``duplicate``, or with ``regenerate`` the existing snapshot is regenerated from its own
@@ -423,6 +459,8 @@ class SnapshotStore:
                 "leader": summary.leader,
                 "run_id": summary.run_id,
                 "load_id": summary.load_id,
+                "origin": origin,
+                **self._game_clock(tmp),
                 "extraction": extraction,
             }
             _dump(meta, tmp / META)
