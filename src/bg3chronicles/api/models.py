@@ -720,6 +720,80 @@ class TimelineEvent(BaseModel):
     before_save_s: int | None = None
 
 
+class ChronicleLog(BaseModel):
+    """One sitting of the Chronicle logger (a load of the game), M3-08."""
+
+    log: str = Field(description="The logger's folder name, yyyymmddhhmmss")
+    lines: int
+    first: str | None = Field(description="First event, UTC with milliseconds")
+    last: str | None = Field(description="Last event, UTC with milliseconds")
+    version: str | None = Field(description="Logger version")
+    saves: list[str] = Field(description="Times of the game's save markers")
+    sha256: str | None = Field(default=None, description="Of the copy in the session")
+
+
+class ChronicleSitting(ChronicleLog):
+    session: str | None = Field(description="The session it was imported into")
+    proposed: str | None = Field(description="The session it belongs to by time")
+
+
+class ChronicleCombat(BaseModel):
+    start: str
+    end: str | None
+    rounds: int
+    kills: int
+    downed: list[str]
+    dealt: dict[str, int]
+
+
+class ChronicleLevel(BaseModel):
+    at: str
+    who: str
+
+
+class ChronicleApproval(BaseModel):
+    at: str
+    companion: str
+    toward: str
+    value: int | float | None
+
+
+class ChronicleSummary(BaseModel):
+    """The log in numbers, per party member (character name)."""
+
+    events: int
+    from_: str | None = Field(alias="from")
+    to: str | None
+    kills: dict[str, int]
+    dealt: dict[str, int]
+    taken: dict[str, int]
+    misses: dict[str, int]
+    downed: dict[str, int]
+    died: dict[str, int]
+    resurrected: dict[str, int]
+    gold: dict[str, int]
+    combats: list[ChronicleCombat]
+    levels: list[ChronicleLevel]
+    approval: list[ChronicleApproval]
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class SessionChronicle(BaseModel):
+    """The Chronicle logs of a session and those in the game's folder."""
+
+    folder: str | None = Field(description="The logger's folder; null outside Windows")
+    logs: list[ChronicleLog]
+    available: list[ChronicleSitting]
+    summary: ChronicleSummary
+
+
+class ChronicleImport(BaseModel):
+    """``logs``: the sittings to import; null imports those that belong to the session by time."""
+
+    logs: list[str] | None = None
+
+
 class Timeline(BaseModel):
     """The session's transcript, saves and game dialogs in the time of the recording (M2-07)."""
 

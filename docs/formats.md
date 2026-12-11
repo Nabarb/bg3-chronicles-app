@@ -159,9 +159,10 @@ sessions/index.json                    # derived from the session.json files and
 **Time model (M3-01, ADR-014).** A snapshot is a point in time (its `save_time`), a session an
 interval (`bg3chronicles.sessions.intervals`). The interval has a `precision`:
 
-- `exact`: from the recording's `start_time` to the end of its longest track, stretched to the
-  last save of the same evening (saves less than 3 hours apart) but never past the start of the
-  next session; source `recording` (the Chronicle log, M3-08, will add `log`);
+- `exact`: from the recording's `start_time` to the end of its longest track, and from the
+  first to the last event of the Chronicle logs (M3-08), whichever starts first and ends last,
+  stretched to the last save of the same evening (saves less than 3 hours apart) but never past
+  the start of the next session; sources `recording` and `log`;
 - `saves`: no recording; the first and last save of the `played_on` evening, leaving out saves
   inside another session's recording or hand-set interval; source `saves`;
 - `day`: neither; `start` and `end` are null.
@@ -366,6 +367,67 @@ once in `recording/playback/` by `bg3chronicles.audio.mp4` (the same AAC frames,
 with a sample table): a browser seeks a raw ADTS stream by guessing its bitrate, and Craig's
 mostly silent tracks are far from an even bitrate (Chromium read a 2 h 46 min track as 4 h 42
 min and seeked minutes off). Other formats are served as they are.
+
+### Chronicle logs (`bg3chronicles.sessions.chronicle`, M3-08)
+
+The BG3Chronicle Script Extender mod (`legacy/BG3Chronicle/Chronicle.lua`) logs the game while
+playing. It runs in the host's game only and writes one folder per **sitting** (a load of the
+game; an evening often has several):
+
+```
+%LOCALAPPDATA%\Larian Studios\Baldur's Gate 3\Script Extender\chronicle\<yyyymmddhhmmss>\part-NNNN.jsonl
+```
+
+**Log format, logger 0.2.0.** One JSON object per line, flushed every 25 lines, every 20 seconds
+and on every change of the game's state (a save writes its block). Common fields: `k` (kind),
+`t` (Unix seconds), `clock` (UTC, `2026-12-10 21:08:35.7000698`), `ms` (monotonic milliseconds of
+the game process), `n` (line number from 0 in the sitting). Characters are `{id, name, party}`:
+`id` is the game's GUID, which for origin characters and companions is their template and for
+custom characters is not. Kinds: `session_start` (`version`, `session`), `combat_start`,
+`combat_end`, `round`, `enter_combat`, `turn`, `turn_end`, `hit` (`by`, `target`, `via`, `dmg`,
+`type`, `cause`, `hp`), `miss`, `kill`, `downed`, `dying`, `died`, `resurrected`, `spell`,
+`cast`, `reaction`, `status`, `roll`, `dialog_start`, `dialog_end`, `approval` (`companion`,
+`toward`, `value`), `level_up`, `long_rest`, `short_rest`, `joined_party`, `left_party`, `gold`
+(`delta`), `item`, `quest` (`quest`, `step`), `level`, `crime` (`victim`, `criminals`),
+`game_state` (`from`, `to`: `Running -> Save` is a save, ADR-014), `error`. The logger records
+neither game time nor quitting the game: both are M3-16 (0.3.0).
+
+**Import.** The app only reads those folders. A sitting goes to the session whose interval is
+nearest, within 3 hours, else to the session played on its day of play; one already in a session
+is not proposed again. Its lines are copied, sorted by `n`, without broken lines and without
+doubles (the same `n` twice), to `sessions/<session id>/chronicle/<sitting>.jsonl`, and
+`session.json` lists it in `logs`:
+
+| Key | Meaning |
+|---|---|
+| `log` | the folder's name |
+| `lines` | lines copied |
+| `first`, `last` | first and last event, UTC with milliseconds (from `clock`, else `t`) |
+| `version` | the logger's, from `session_start` |
+| `saves` | the times of its `Running -> Save` markers |
+| `sha256` | of the copy |
+
+The logs join the recording in the session's interval: `start` is the earliest of the recording's
+start and the first event, `end` the latest of the recording's end and the last event (then the
+saves of the same evening, ADR-014); `sources` gains `log`.
+
+**Normalized events**, `events/<session id>/chronicle.jsonl` (`CHRONICLE_SCHEMA_VERSION` 1),
+derived from the copies and `campaign.toml`, rebuilt after every import or removal and when
+missing or of another schema. A header line `{"schema_version", "session_id", "logs"}`, then one
+event per line sorted by time: `at` (UTC with milliseconds), `log`, `n`, `kind` (the logger's
+`k`) and `data` (the other fields but `t`, `clock`, `ms`). Every character in `data` (`who`,
+`by`, `target`, `via`, `companion`, `toward`, `victim`, `criminals`) gains `template`,
+`character` and `player` when `campaign.toml` knows it: by template GUID, else by its unique
+name. The summary (`summary`, as the old `chronicle_events.py`) counts per party member kills,
+damage dealt and taken, misses, downs, deaths, resurrections and gold, lists the combats
+(times, rounds, kills, downs, damage), the party's level-ups (a respec counts each level again;
+the game's level-ups of other characters are left out) and the approval changes.
+
+API: `GET /api/sessions/{id}/chronicle` (the session's logs, the summary and every sitting in the
+logger's folder with `session` and `proposed`), `POST` with `{"logs": [...]}` or `null` for the
+evening's, `DELETE /api/sessions/{id}/chronicle/{log}` (the copy goes, the game's folder is
+untouched). Errors `chronicle_not_found` (404), `chronicle_in_other_session` (409). CLI:
+`bg3c session chronicle ID [--log NAME]... [--folder PATH] [--list]`.
 
 ### Timeline (`bg3chronicles.sessions.timeline`, M2-07)
 

@@ -406,5 +406,20 @@
   "cli_session_interval_day": "Played: only the day is known",
   "cli_session_interval_recording": "from the recording",
   "cli_session_interval_saves": "from the saves",
-  "cli_session_interval_manual": "set by hand"
+  "cli_session_interval_manual": "set by hand",
+  "cli_error_chronicle_not_found": "Chronicle log {log} not found.",
+  "cli_error_chronicle_in_other_session": "The Chronicle log {log} is already in session {session}.",
+  "cli_session_chronicle": "import the Chronicle logs of a session from the game's folder, or list them",
+  "cli_chronicle_log_help": "a log to import (folder name); without it, those of the session's evening",
+  "cli_chronicle_folder_help": "the logger's folder (default: the game's Script Extender folder)",
+  "cli_chronicle_list_help": "only list the logs, import nothing",
+  "cli_chronicle_imported": "Imported {count} Chronicle logs into {id}.",
+  "cli_chronicle_row": "{log}  {first} → {last}  {lines} events  {where}",
+  "cli_chronicle_here": "in this session",
+  "cli_chronicle_proposed": "belongs to this session",
+  "cli_chronicle_other": "in session {session}",
+  "cli_chronicle_free": "no session",
+  "cli_chronicle_none": "No Chronicle log in {folder}.",
+  "cli_session_interval_log": "from the Chronicle log",
+  "cli_session_interval_recording_log": "from the recording and the Chronicle log"
 }

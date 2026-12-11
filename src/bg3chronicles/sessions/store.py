@@ -422,7 +422,7 @@ class SessionStore:
     def set_stage(self, session_id: str, key: str, value: Any) -> dict[str, Any]:
         """Record the result of a later stage (``recording``, ``transcript``, ``drafts``) in
         ``session.json``; used by the stage modules, not by the API directly."""
-        if key not in ("recording", "transcript", "drafts"):
+        if key not in ("recording", "transcript", "drafts", "logs"):
             raise ValueError(key)
         current = self.get(session_id)
         data = {k: v for k, v in current.items() if k not in _NOT_STORED}
