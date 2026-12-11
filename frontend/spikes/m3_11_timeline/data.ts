@@ -47,7 +47,7 @@ const MIN = 60_000
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 
-export function makeCampaign(nEvents = 5000, nLines = 3000, nSessions = 10): Campaign {
+export function makeCampaign(nEvents = 5000, nLines = 3000, nSessions = 14): Campaign {
   const r = rng(11)
   const pick = <T>(xs: T[]): T => xs[Math.floor(r() * xs.length)]
   const sessions: Session[] = []
@@ -67,9 +67,10 @@ export function makeCampaign(nEvents = 5000, nLines = 3000, nSessions = 10): Cam
   const gameDay = (g: number): number => 1 + Math.floor((g - 144_000) / 9000)
 
   const events: TimelineEvent[] = []
-  const perSession = Math.floor(nEvents / nSessions)
+  // share of a total for session i, so that the shares add up exactly
+  const share = (total: number, i: number): number => Math.floor(((i + 1) * total) / nSessions) - Math.floor((i * total) / nSessions)
   let n = 0
-  for (const s of sessions) {
+  for (const [si, s] of sessions.entries()) {
     const len = s.end - s.start
     // fights: 6–9 per session, each 4–15 minutes
     const fights = 6 + Math.floor(r() * 4)
@@ -83,7 +84,7 @@ export function makeCampaign(nEvents = 5000, nLines = 3000, nSessions = 10): Cam
       events.push({ id: `e${n++}`, session_id: s.id, game_time_s: Math.round(g), game_day: gameDay(g), time_quality: q, ...e })
     }
     for (const [a, b] of fightSpans) push({ kind: 'combat', at: b, at_from: a, salience: 2, lane: 'combat' }, 'window')
-    let left = perSession - fights
+    let left = share(nEvents, si) - fights
     // quests and levels: rare, salient
     for (let k = 0; k < 14 && left; k++, left--) {
       const kind = pick(['quest.new', 'quest.step', 'quest.step', 'quest.step', 'quest.done', 'level.up'])
@@ -115,10 +116,9 @@ export function makeCampaign(nEvents = 5000, nLines = 3000, nSessions = 10): Cam
 
   // transcript: bursts of conversation, four players
   const lines: TranscriptLine[] = []
-  const perS = Math.floor(nLines / nSessions)
-  for (const s of sessions) {
+  for (const [si, s] of sessions.entries()) {
     let at = s.start + 30_000
-    for (let k = 0; k < perS; k++) {
+    for (let k = 0; k < share(nLines, si); k++) {
       at += r() < 0.15 ? Math.floor(r() * 4 * MIN) : 3000 + Math.floor(r() * 30_000)
       if (at > s.end - 10_000) at = s.start + Math.floor(r() * (s.end - s.start - 20_000))
       const dur = 1500 + Math.floor(r() * 7000)

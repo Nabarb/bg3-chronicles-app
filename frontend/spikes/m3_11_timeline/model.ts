@@ -9,7 +9,8 @@ export type Model = {
   lanes: Record<LaneId, Mark[]>
   speech: LineMark[][] // per player
   sessions: { id: string; number: number; u0: number; u1: number }[]
-  snapshots: { id: string; u: number }[]
+  snapshots: { id: string; u: number; at: number; game_day: number; session: number }[]
+  key: { u: number; ev: TimelineEvent; session: number }[] // salience 3: the campaign line's circles
 }
 
 export function buildModel(c: Campaign, mode: AxisMode, locale = 'en'): Model {
@@ -27,8 +28,30 @@ export function buildModel(c: Campaign, mode: AxisMode, locale = 'en'): Model {
     speech[line.player].push({ u, u1: u + (line.end - line.at) * (mode === 'game' ? 0.85 : 1), line })
   }
   const sessions = c.sessions.map((s) => ({ id: s.id, number: s.number, u0: axis.toU(s.start, s.game_from), u1: axis.toU(s.end, s.game_to) }))
-  const snapshots = c.snapshots.map((s) => ({ id: s.id, u: axis.toU(s.at, s.game_time_s) }))
-  return { axis, lanes, speech, sessions, snapshots }
+  const index = new Map(c.sessions.map((s, i) => [s.id, i]))
+  const snapshots = c.snapshots.map((s) => ({ id: s.id, u: axis.toU(s.at, s.game_time_s), at: s.at, game_day: s.game_day, session: index.get(s.session_id)! }))
+  const key = c.events
+    .filter((e) => e.salience === 3)
+    .map((ev) => ({ u: axis.toU(ev.at, ev.game_time_s), ev, session: index.get(ev.session_id)! }))
+  return { axis, lanes, speech, sessions, snapshots, key }
+}
+
+// spike only: M3-12 composes these from `kind` and `data` with the en/it catalogs (ADR-014)
+export const KIND_LABEL: Record<string, string> = {
+  'quest.new': 'New quest',
+  'quest.step': 'Quest updated',
+  'quest.done': 'Quest completed',
+  'level.up': 'Level up',
+  death: 'Party member died',
+  combat: 'Combat',
+  kill: 'Kill',
+  downed: 'Downed',
+  hit: 'Hit',
+  roll: 'Roll',
+  approval: 'Approval',
+  dialog: 'Dialog',
+  save: 'Save',
+  'rest.long': 'Long rest',
 }
 
 export const LANE_LABEL: Record<LaneId, string> = {

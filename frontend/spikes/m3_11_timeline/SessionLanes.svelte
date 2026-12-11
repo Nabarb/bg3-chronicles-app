@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Candidate 1: custom SVG, d3-scale for the x scale and d3-zoom for wheel, drag and pinch.
+  // The session level (M3-13), opened from the campaign line: one session's interval in lanes.
+  // Custom SVG, d3-scale for the x scale and d3-zoom for wheel, drag and pinch.
   // One <path> per lane and style, rebuilt each frame from the visible slice of sorted arrays
   // (binary search): the DOM stays at a few dozen nodes whatever the number of events.
   import { scaleLinear } from 'd3-scale'
@@ -11,7 +12,13 @@
   import { LANES, type Campaign, type LaneId, type TimelineEvent } from './data'
   import { LANE_LABEL, type Mark, type Model } from './model'
 
-  let { campaign, model, onready }: { campaign: Campaign; model: Model; onready?: (ms: number) => void } = $props()
+  let { campaign, model, session, onready }: { campaign: Campaign; model: Model; session: number; onready?: (ms: number) => void } = $props()
+  // zoom and pan stay inside the session, with a small margin
+  const range = $derived.by((): [number, number] => {
+    const s = model.sessions[session]
+    const pad = (s.u1 - s.u0) * 0.02
+    return [s.u0 - pad, s.u1 + pad]
+  })
   const t0 = performance.now() // first render: from the component's setup to a complete render
 
   const LABEL_W = 132
@@ -30,7 +37,7 @@
   let hover = $state<{ x: number; y: number; text: string } | null>(null)
 
   const plotW = $derived(Math.max(100, width - LABEL_W))
-  const base = $derived(scaleLinear().domain([0, model.axis.uMax]).range([0, plotW]))
+  const base = $derived(scaleLinear().domain(range).range([0, plotW]))
   const x = $derived(transform.rescaleX(base))
   const dom = $derived(x.domain() as [number, number])
   const span = $derived(dom[1] - dom[0])
@@ -114,7 +121,7 @@
 
   // window control -----------------------------------------------------------------------------
   export function setWindow(u0: number, u1: number): void {
-    const k = model.axis.uMax / Math.max(MIN, u1 - u0)
+    const k = (range[1] - range[0]) / Math.max(MIN, u1 - u0)
     select(svg).call(zoomer.transform, zoomIdentity.scale(k).translate(-base(u0), 0))
   }
   export function flush(): void {
@@ -140,20 +147,6 @@
       }
     }
   }
-  function focusSession(dir: 1 | -1): void {
-    const c = (dom[0] + dom[1]) / 2
-    const ss = model.sessions
-    const cur = ss.findIndex((s) => c >= s.u0 && c <= s.u1 + 60 * MIN)
-    const i = cur === -1 ? (dir > 0 ? ss.findIndex((s) => s.u0 > c) : ss.findLastIndex((s) => s.u1 < c)) : cur + dir
-    if (i >= 0 && i < ss.length) openSession(i)
-  }
-  function openSession(i: number): void {
-    const s = model.sessions[i]
-    const pad = (s.u1 - s.u0) * 0.04
-    setWindow(s.u0 - pad, s.u1 + pad)
-    const src = campaign.sessions[i]
-    announce = `Session ${s.number}, ${fmt(src.start)} to ${new Date(src.end).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}`
-  }
   function onKey(e: KeyboardEvent): void {
     const step = e.shiftKey ? 0.5 : 0.125
     const k: Record<string, () => void> = {
@@ -164,9 +157,7 @@
       '+': () => zoomAround(1.5),
       '=': () => zoomAround(1.5),
       '-': () => zoomAround(1 / 1.5),
-      Home: () => setWindow(0, model.axis.uMax),
-      PageDown: () => focusSession(1),
-      PageUp: () => focusSession(-1),
+      Home: () => setWindow(...range),
       n: () => focusEvent(1),
       p: () => focusEvent(-1),
       Escape: () => (focused = null),
@@ -197,7 +188,7 @@
 
   onMount(() => {
     zoomer = zoom<SVGSVGElement, unknown>()
-      .scaleExtent([1, model.axis.uMax / MIN])
+      .scaleExtent([1, (range[1] - range[0]) / MIN])
       .translateExtent([
         [0, 0],
         [plotW, height],
@@ -225,15 +216,14 @@
   const focusedU = $derived(focused ? model.axis.toU(focused.at, focused.game_time_s) : null)
 </script>
 
-<!-- the timeline is one focusable widget with its own keys (role application); the sessions are
-     also reachable with Page Up/Down, so their click handler is a pointer shortcut -->
+<!-- the timeline is one focusable widget with its own keys (role application) -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
   class="tl"
   bind:clientWidth={width}
   role="application"
   aria-roledescription="timeline"
-  aria-label="Campaign timeline. Arrows pan and zoom, Page Up and Page Down move between sessions, N and P between events, Home shows everything."
+  aria-label="Session timeline. Left and right arrows pan, up and down zoom, N and P move between events, Home shows the whole session."
   tabindex="0"
   onkeydown={onKey}
 >
@@ -247,17 +237,16 @@
     {#each model.axis.gaps as g (g.u0)}
       {#if x(g.u1) > 0 && x(g.u0) < plotW}
         <rect class="gap" x={x(g.u0)} y={AXIS_H} width={Math.max(1, x(g.u1) - x(g.u0))} height={height - AXIS_H} />
-        {#if x(g.u1) - x(g.u0) > 40}<text class="gaplabel" x={(x(g.u0) + x(g.u1)) / 2} y={AXIS_H + BAND_H + 12}>{model.axis.gapLabel(g)}</text>{/if}
+        {#if model.axis.mode === 'real' && x(g.u1) - x(g.u0) > 40}<text class="gaplabel" x={(x(g.u0) + x(g.u1)) / 2} y={AXIS_H + BAND_H + 12}>{model.axis.gapLabel(g)}</text>{/if}
       {/if}
     {/each}
     {#each ticks as t (t.u)}
       <line class="tick" class:major={t.major} x1={x(t.u)} x2={x(t.u)} y1={AXIS_H - 6} y2={height} />
       <text class="ticklabel" class:major={t.major} x={x(t.u) + 3} y={AXIS_H - 9}>{t.label}</text>
     {/each}
-    {#each model.sessions as s, i (s.id)}
+    {#each model.sessions as s (s.id)}
       {#if x(s.u1) > 0 && x(s.u0) < plotW}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <rect class="session" x={Math.max(0, x(s.u0))} y={AXIS_H + 4} width={Math.max(2, Math.min(plotW, x(s.u1)) - Math.max(0, x(s.u0)))} height={BAND_H - 8} rx="3" onclick={() => openSession(i)} />
+        <rect class="session" x={Math.max(0, x(s.u0))} y={AXIS_H + 4} width={Math.max(2, Math.min(plotW, x(s.u1)) - Math.max(0, x(s.u0)))} height={BAND_H - 8} rx="3" />
         {#if x(s.u1) - x(s.u0) > 28}<text class="sesslabel" x={Math.max(4, x(s.u0) + 4)} y={AXIS_H + BAND_H / 2 + 4}>S{String(s.number).padStart(2, '0')}</text>{/if}
       {/if}
     {/each}

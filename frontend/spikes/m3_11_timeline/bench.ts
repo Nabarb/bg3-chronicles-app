@@ -3,15 +3,27 @@
 export type Windowed = { setWindow(u0: number, u1: number): void; flush(): void }
 export type BenchResult = { frames: number; mean: number; p95: number; max: number; over16: number }
 
-export function zoomPath(uMax: number, focusU: number, minSpan = 5 * 60_000, steps = 90): [number, number][] {
+/** From [lo, hi] down to `minSpan` around `focusU` and back, geometric (equal zoom factor per step). */
+export function zoomPath(lo: number, hi: number, focusU: number, minSpan = 5 * 60_000, steps = 90): [number, number][] {
   const path: [number, number][] = []
+  const full = hi - lo
   for (let i = 0; i <= steps; i++) {
-    const span = uMax * Math.pow(minSpan / uMax, i / steps) // geometric: equal zoom factor per frame
-    const c = (focusU * (uMax - span)) / uMax + span / 2 // slide the centre from the middle to the focus
-    const centre = i === 0 ? uMax / 2 : c
+    const span = full * Math.pow(minSpan / full, i / steps)
+    const f = 1 - span / full // slide the centre from the middle to the focus
+    const centre = (lo + hi) / 2 + (focusU - (lo + hi) / 2) * f
     path.push([centre - span / 2, centre + span / 2])
   }
   return [...path, ...path.slice().reverse()]
+}
+
+/** A window of fixed width sliding over [lo, hi]: the campaign line's shift buttons and drag. */
+export function panPath(lo: number, hi: number, span: number, steps = 180): [number, number][] {
+  const path: [number, number][] = []
+  for (let i = 0; i <= steps; i++) {
+    const a = lo + ((hi - span - lo) * i) / steps
+    path.push([a, a + span])
+  }
+  return path
 }
 
 /** Frame deltas with requestAnimationFrame: valid only while the page is on screen. */
