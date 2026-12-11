@@ -4,6 +4,7 @@
   // "automatic" first), the link to their comparison, the recording (M2-02), transcript, drafts,
   // the stages of the journal and delete.
   import { api, call, type Schemas } from '../lib/api/client'
+  import ChronicleCard from '../lib/components/ChronicleCard.svelte'
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
   import JournalCard from '../lib/components/JournalCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
@@ -177,6 +178,7 @@
 
   {#key session.session_id}
     <RecordingCard {session} onchange={refresh} />
+    <ChronicleCard {session} onchange={refresh} />
     <TranscriptCard {session} onchange={refresh} />
     <JournalCard {session} onchange={refresh} />
   {/key}

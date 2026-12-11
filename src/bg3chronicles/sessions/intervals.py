@@ -6,7 +6,8 @@ return in ``sessions/index.json``.
 
 Interval of a session, ``{start, end, precision, sources}`` (UTC with milliseconds):
 
-- ``exact``: from the recording, from its start to the end of its longest track, stretched to the
+- ``exact``: from the recording (its start to the end of its longest track) and the Chronicle logs
+  (their first and last event, M3-08), whichever starts first and ends last, stretched to the
   last save of the same evening (saves less than :data:`EVENING_GAP` apart), never past the start
   of the next session. The Chronicle log (M3-08) will add its first and last event.
 - ``saves``: no recording; the first and last save of the evening of ``played_on``, leaving out
@@ -86,12 +87,27 @@ def _manual(session: dict[str, Any]) -> dict[str, Any] | None:
     return iv if "manual" in (iv.get("sources") or []) else None
 
 
-def _recording_span(session: dict[str, Any]) -> tuple[datetime.datetime, datetime.datetime] | None:
+def _spans(session: dict[str, Any]) -> list[tuple[datetime.datetime, datetime.datetime, str]]:
+    """What was measured while playing: the recording and each Chronicle log, with the source."""
+    out = []
     rec = session.get("recording") or {}
     start = parse(rec.get("start_time"))
-    if start is None:
+    if start is not None:
+        out.append((start, start + datetime.timedelta(seconds=float(rec.get("duration_s") or 0)),
+                    "recording"))  # fmt: skip
+    for log in session.get("logs") or []:
+        first, last = parse(log.get("first")), parse(log.get("last"))
+        if first is not None and last is not None:
+            out.append((first, last, "log"))
+    return out
+
+
+def _recording_span(session: dict[str, Any]) -> tuple[datetime.datetime, datetime.datetime] | None:
+    """The span of the recording and the logs together, or None without either."""
+    spans = _spans(session)
+    if not spans:
         return None
-    return start, start + datetime.timedelta(seconds=float(rec.get("duration_s") or 0))
+    return min(s[0] for s in spans), max(s[1] for s in spans)
 
 
 def interval(
@@ -112,8 +128,9 @@ def interval(
             if when - end >= EVENING_GAP or (next_start and when >= next_start):
                 break
             end = when
+        sources = sorted({s[2] for s in _spans(session)}, key=("recording", "log").index)
         return {"start": iso_ms(start), "end": iso_ms(end), "precision": "exact",
-                "sources": ["recording"]}  # fmt: skip
+                "sources": sources}  # fmt: skip
     day = [w for w in saves if play_day(iso_ms(w)) == session.get("played_on")]
     if day:
         evening = evenings(day)[-1]

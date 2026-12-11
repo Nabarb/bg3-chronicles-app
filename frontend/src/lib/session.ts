@@ -15,7 +15,8 @@ export function sessionTitle(s: { number: number; label: string | null }): strin
 export function playedFromTo(iv: SessionEntry['interval']): string | null {
   if (!iv.start || !iv.end) return null
   const time = (iso: string) => new Date(iso).toLocaleTimeString(i18n.locale, { timeStyle: 'short' })
-  const source = iv.sources.includes('manual') ? 'manual' : iv.precision === 'exact' ? 'recording' : 'saves'
+  const measured = ['recording', 'log'].filter((s) => iv.sources.includes(s as never)).join('_')
+  const source = iv.sources.includes('manual') ? 'manual' : measured || 'saves'
   return t('session_interval', { start: time(iv.start), end: time(iv.end), source: t(`session_interval_${source}`) })
 }
 
