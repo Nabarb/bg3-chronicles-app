@@ -77,7 +77,7 @@ export interface paths {
         put?: never;
         /**
          * Open Campaign
-         * @description Open (or create) the campaign folder ``root``.
+         * @description Open (or create) the campaign folder ``root``; it joins the library (ADR-017).
          */
         post: operations["open_campaign_api_campaign_open_post"];
         delete?: never;
@@ -245,6 +245,88 @@ export interface paths {
         get: operations["follow_job_api_jobs__job_id__events_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Library */
+        get: operations["get_library_api_library_get"];
+        put?: never;
+        /**
+         * Add
+         * @description Create a campaign in a new folder, or add an existing one; either way it opens.
+         */
+        post: operations["add_api_library_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/{campaign_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove
+         * @description Take a campaign out of the library; its folder stays as it is.
+         */
+        delete: operations["remove_api_library__campaign_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update
+         * @description Archive or restore. Archiving the open campaign closes it; no file changes.
+         */
+        patch: operations["update_api_library__campaign_id__patch"];
+        trace?: never;
+    };
+    "/api/library/{campaign_id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cover */
+        get: operations["get_cover_api_library__campaign_id__cover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/{campaign_id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Campaign
+         * @description Switch to a campaign of the library; an archived one is restored.
+         */
+        post: operations["open_campaign_api_library__campaign_id__open_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1392,6 +1474,16 @@ export interface components {
         CampaignInfo: {
             /** Campaign Id */
             campaign_id: string | null;
+            /**
+             * Id
+             * @description id in the campaign library (ADR-017)
+             */
+            id: string | null;
+            /**
+             * Name
+             * @description name in campaign.toml, else the folder's
+             */
+            name: string;
             /** Root */
             root: string;
             /** Snapshots */
@@ -2044,6 +2136,77 @@ export interface components {
              */
             step: "blocco" | "cronaca" | "racconto" | "sezione";
         };
+        /** LibraryAdd */
+        LibraryAdd: {
+            /**
+             * Name
+             * @description written to a new campaign.toml
+             * @default
+             */
+            name: string;
+            /**
+             * Root
+             * @description absolute folder; created if missing
+             */
+            root: string;
+        };
+        /**
+         * LibraryEntry
+         * @description A campaign of the library; ``name``, ``run_id`` and ``cover`` are copies of what its
+         *     folder says, the last known ones when the folder is missing.
+         */
+        LibraryEntry: {
+            /** Archived */
+            archived: boolean;
+            /** Has Cover */
+            has_cover: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Last Opened
+             * @description UTC with milliseconds; null: never opened
+             */
+            last_opened: string | null;
+            /**
+             * Last Save
+             * @description save time of the latest snapshot
+             */
+            last_save: string | null;
+            /**
+             * Missing
+             * @description the folder is not there (moved, drive unplugged)
+             */
+            missing: boolean;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Run Id */
+            run_id: string | null;
+            /**
+             * Snapshots
+             * @description null when the folder is missing
+             */
+            snapshots: number | null;
+        };
+        /** LibraryUpdate */
+        LibraryUpdate: {
+            /** Archived */
+            archived: boolean;
+        };
+        /** LibraryView */
+        LibraryView: {
+            /**
+             * Campaigns
+             * @description the one opened last first
+             */
+            campaigns: components["schemas"]["LibraryEntry"][];
+            /**
+             * Current
+             * @description id of the open campaign
+             */
+            current: string | null;
+        };
         /** LineEdit */
         LineEdit: {
             /** Edited At */
@@ -2643,8 +2806,6 @@ export interface components {
              */
             game_path: string | null;
             lookup: components["schemas"]["LookupInfo"] | null;
-            /** Recent Campaigns */
-            recent_campaigns: string[];
             /** Savegames Dir */
             savegames_dir: string | null;
             /** Setup Done */
@@ -3564,6 +3725,250 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_library_api_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_api_library_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_api_library__campaign_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_api_library__campaign_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_cover_api_library__campaign_id__cover_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    open_campaign_api_library__campaign_id__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryView"];
                 };
             };
             /** @description Unauthorized */

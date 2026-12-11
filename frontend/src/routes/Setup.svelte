@@ -3,6 +3,7 @@
   // lookup tables, campaign folder, transcription (optional download, M2-17). Every choice is saved as soon as it is made, so closing the
   // window halfway loses nothing; Settings reopens it.
   import { api, ApiError, call, type JobView, type Schemas } from '../lib/api/client'
+  import { switched } from '../lib/campaign.svelte'
   import EngineCard from '../lib/components/EngineCard.svelte'
   import JobCard from '../lib/components/JobCard.svelte'
   import { completeSetup, loadStatus, setLanguage, setup, updateConfig } from '../lib/config.svelte'
@@ -21,6 +22,7 @@
   let gamePath = $state('')
   let campaignPath = $state('')
   let campaign = $state<Schemas['CampaignInfo'] | null>(null)
+  let known = $state<Schemas['LibraryEntry'][]>([]) // the library (M3-05)
   let lookupJob = $state<string>()
   let transcription = $state<Schemas['TranscriptionStatus'] | null>(null)
 
@@ -40,6 +42,7 @@
     campaignPath = s?.campaign ?? ''
     try {
       campaign = (await call(api.GET('/api/campaign'))) ?? null
+      known = (await call(api.GET('/api/library'))).campaigns.filter((c) => !c.archived && !c.missing)
     } catch (err) {
       report(err)
     }
@@ -115,6 +118,7 @@
     campaignPath = root
     await guarded(async () => {
       campaign = await call(api.POST('/api/campaign/open', { body: { root: root.trim() } }))
+      await switched()
       await loadStatus()
     })
   }
@@ -225,11 +229,11 @@
           <button class="primary" disabled={busy || !campaignPath.trim()}>{t('campaign_open')}</button>
         </div>
       </form>
-      {#if status.recent_campaigns.some((r) => r !== campaign?.root)}
+      {#if known.some((c) => c.id !== campaign?.id)}
         <div class="recent">
-          <span class="muted">{t('setup_campaign_recent')}</span>
-          {#each status.recent_campaigns.filter((r) => r !== campaign?.root) as root (root)}
-            <button class="link" onclick={() => openCampaign(root)} disabled={busy}>{root}</button>
+          <span class="muted">{t('setup_campaign_library')}</span>
+          {#each known.filter((c) => c.id !== campaign?.id) as c (c.id)}
+            <button class="link" title={c.path} onclick={() => openCampaign(c.path)} disabled={busy}>{c.name}</button>
           {/each}
         </div>
       {/if}

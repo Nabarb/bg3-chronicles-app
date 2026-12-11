@@ -30,7 +30,7 @@ Una procedura guidata ti accompagna in cinque passi. Ogni scelta si cambia poi i
    interni al posto dei nomi.
 5. **Campagna:** scegli una cartella per questa campagna, per esempio
    `Documenti\Campagna BG3`. Una cartella vuota inizia una campagna nuova; se non esiste viene
-   creata. Snapshot e note stanno lì.
+   creata. Snapshot e note stanno lì. Le campagne che hai già compaiono sotto il campo.
 
 Premi **Vai ai salvataggi**.
 
@@ -199,8 +199,21 @@ capo del gruppo e la data. L'importazione avviene comunque, ma quegli snapshot r
 dalla proposta delle sessioni e dai confronti dell'esportazione. Se la campagna segue la partita
 sbagliata, cambia l'identificativo in **Campagna → Partita**.
 
+**Come gioco due campagne, per esempio una in Modalità Onore e una normale?**
+Apri **Biblioteca**, in cima al menu. Ogni campagna è una scheda con lo screenshot del suo ultimo
+salvataggio; quella aperta è segnata e il suo nome sta sotto il logo. Per iniziare un'altra
+campagna scegli una cartella vuota e un nome in **Campagna nuova o esistente**; per riprendere
+una campagna che hai già, scegli la sua cartella. **Apri** porta tutta l'app su quella campagna
+senza riavviare: salvataggi, snapshot, sessioni e confronti mostrano solo i suoi dati. Un job
+già avviato (un'importazione, una trascrizione) finisce nella campagna in cui è partito.
+**Archivia** sposta una campagna che non giochi più nella sezione **Archiviate**; **Togli dalla
+lista** la dimentica. In entrambi i casi la sua cartella resta sul disco, intatta, e puoi
+aggiungerla di nuovo quando vuoi. All'avvio l'app riapre l'ultima campagna; se la sua cartella è
+stata spostata o il disco non è collegato, parte dalla biblioteca, che la mostra come **Cartella
+non trovata**.
+
 **Dove stanno i miei dati?**
-La configurazione in `%APPDATA%\BG3Chronicles\config.toml`, le tabelle del gioco in
+La configurazione (con la biblioteca delle campagne) in `%APPDATA%\BG3Chronicles\config.toml`, le tabelle del gioco in
 `%LOCALAPPDATA%\BG3Chronicles\lookup`, snapshot e note nella cartella della campagna. Fai il
 backup della cartella della campagna per conservare la storia.
 

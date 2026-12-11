@@ -208,6 +208,23 @@
             ],
             "title": "Campaign Id"
           },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "id in the campaign library (ADR-017)",
+            "title": "Id"
+          },
+          "name": {
+            "description": "name in campaign.toml, else the folder's",
+            "title": "Name",
+            "type": "string"
+          },
           "root": {
             "title": "Root",
             "type": "string"
@@ -220,7 +237,9 @@
         "required": [
           "root",
           "campaign_id",
-          "snapshots"
+          "snapshots",
+          "id",
+          "name"
         ],
         "title": "CampaignInfo",
         "type": "object"
@@ -1702,6 +1721,162 @@
           "output_tokens"
         ],
         "title": "JournalStep",
+        "type": "object"
+      },
+      "LibraryAdd": {
+        "properties": {
+          "name": {
+            "default": "",
+            "description": "written to a new campaign.toml",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "root": {
+            "description": "absolute folder; created if missing",
+            "minLength": 1,
+            "title": "Root",
+            "type": "string"
+          }
+        },
+        "required": [
+          "root"
+        ],
+        "title": "LibraryAdd",
+        "type": "object"
+      },
+      "LibraryEntry": {
+        "description": "A campaign of the library; ``name``, ``run_id`` and ``cover`` are copies of what its\nfolder says, the last known ones when the folder is missing.",
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "has_cover": {
+            "title": "Has Cover",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_opened": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC with milliseconds; null: never opened",
+            "title": "Last Opened"
+          },
+          "last_save": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "save time of the latest snapshot",
+            "title": "Last Save"
+          },
+          "missing": {
+            "description": "the folder is not there (moved, drive unplugged)",
+            "title": "Missing",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "snapshots": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the folder is missing",
+            "title": "Snapshots"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "name",
+          "run_id",
+          "has_cover",
+          "last_opened",
+          "archived",
+          "missing",
+          "snapshots",
+          "last_save"
+        ],
+        "title": "LibraryEntry",
+        "type": "object"
+      },
+      "LibraryUpdate": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "archived"
+        ],
+        "title": "LibraryUpdate",
+        "type": "object"
+      },
+      "LibraryView": {
+        "properties": {
+          "campaigns": {
+            "description": "the one opened last first",
+            "items": {
+              "$ref": "#/components/schemas/LibraryEntry"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "id of the open campaign",
+            "title": "Current"
+          }
+        },
+        "required": [
+          "current",
+          "campaigns"
+        ],
+        "title": "LibraryView",
         "type": "object"
       },
       "LineEdit": {
@@ -3380,13 +3555,6 @@
               }
             ]
           },
-          "recent_campaigns": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Recent Campaigns",
-            "type": "array"
-          },
           "savegames_dir": {
             "anyOf": [
               {
@@ -3437,8 +3605,7 @@
           "system_language",
           "game_path",
           "game_language",
-          "campaign",
-          "recent_campaigns"
+          "campaign"
         ],
         "title": "SetupStatus",
         "type": "object"
@@ -4668,7 +4835,7 @@
     },
     "/api/campaign/open": {
       "post": {
-        "description": "Open (or create) the campaign folder ``root``.",
+        "description": "Open (or create) the campaign folder ``root``; it joins the library (ADR-017).",
         "operationId": "open_campaign_api_campaign_open_post",
         "requestBody": {
           "content": {
@@ -5230,6 +5397,342 @@
         "summary": "Follow Job",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/library": {
+      "get": {
+        "operationId": "get_library_api_library_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Library",
+        "tags": [
+          "library"
+        ]
+      },
+      "post": {
+        "description": "Create a campaign in a new folder, or add an existing one; either way it opens.",
+        "operationId": "add_api_library_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/library/{campaign_id}": {
+      "delete": {
+        "description": "Take a campaign out of the library; its folder stays as it is.",
+        "operationId": "remove_api_library__campaign_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove",
+        "tags": [
+          "library"
+        ]
+      },
+      "patch": {
+        "description": "Archive or restore. Archiving the open campaign closes it; no file changes.",
+        "operationId": "update_api_library__campaign_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/library/{campaign_id}/cover": {
+      "get": {
+        "operationId": "get_cover_api_library__campaign_id__cover_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Cover",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/library/{campaign_id}/open": {
+      "post": {
+        "description": "Switch to a campaign of the library; an archived one is restored.",
+        "operationId": "open_campaign_api_library__campaign_id__open_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Campaign",
+        "tags": [
+          "library"
         ]
       }
     },

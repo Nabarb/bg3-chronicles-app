@@ -1,43 +1,21 @@
 <script lang="ts">
-  import { api, call, type Schemas } from '../lib/api/client'
+  // The open campaign: its folder and its settings. Opening, creating and switching campaigns
+  // happen in the library (M3-05).
   import CampaignConfig from '../lib/components/CampaignConfig.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
-  import { report } from '../lib/errors.svelte'
+  import { loadCampaign, openCampaign } from '../lib/campaign.svelte'
   import { t } from '../lib/i18n.svelte'
+  import { href } from '../lib/router.svelte'
 
-  let campaign = $state<Schemas['CampaignInfo'] | null>(null)
-  let loaded = $state(false)
-  let folder = $state('')
-  let busy = $state(false)
-
-  async function load(): Promise<void> {
-    try {
-      campaign = (await call(api.GET('/api/campaign'))) ?? null
-    } catch (err) {
-      report(err)
-    } finally {
-      loaded = true
-    }
-  }
-
-  async function open(ev: SubmitEvent): Promise<void> {
-    ev.preventDefault()
-    busy = true
-    try {
-      campaign = await call(api.POST('/api/campaign/open', { body: { root: folder.trim() } }))
-    } catch (err) {
-      report(err)
-    } finally {
-      busy = false
-    }
-  }
-
-  load()
+  const campaign = $derived(openCampaign.info)
+  loadCampaign()
 </script>
 
-<PageHeader eyebrow={t('nav_campaign')} title={campaign ? t('campaign_title_open') : t('campaign_title_none')} />
+<PageHeader eyebrow={t('nav_campaign')} title={campaign ? campaign.name : t('campaign_title_none')}>
+  <a class="button" href={href('library')}>{t(campaign ? 'campaign_switch' : 'campaign_to_library')}</a>
+</PageHeader>
 
-{#if loaded}
+{#if openCampaign.loaded}
   <section class="card">
     {#if campaign}
       <div class="row"><span class="muted label">{t('campaign_folder')}</span><span>{campaign.root}</span></div>
@@ -45,34 +23,14 @@
     {:else}
       <p class="muted">{t('campaign_none')}</p>
     {/if}
-    <form onsubmit={open}>
-      <label>
-        <span class="muted">{t('campaign_folder_prompt')}</span>
-        <input bind:value={folder} required placeholder={t('campaign_folder_placeholder')} />
-      </label>
-      <button class="primary" disabled={busy || !folder.trim()}>{t('campaign_open')}</button>
-    </form>
   </section>
   {#if campaign}
-    {#key campaign.root}<CampaignConfig />{/key}
+    {#key campaign.root}<CampaignConfig onsaved={loadCampaign} />{/key}
   {/if}
 {/if}
 
 <style>
   .label {
     width: 160px;
-  }
-  form {
-    display: flex;
-    align-items: flex-end;
-    gap: 12px;
-    margin-top: 16px;
-  }
-  label {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 12px;
   }
 </style>

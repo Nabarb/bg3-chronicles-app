@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import bg3chronicles
-from bg3chronicles import config
+from bg3chronicles import config, library
 from bg3chronicles.api.app import create_app
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.lookup import cache
@@ -65,14 +65,19 @@ def config_path(env: Mapping[str, str] = os.environ) -> Path:
 
 
 def make_context(token: str, path: Path, **kw: Any) -> AppContext:
-    """The context of a real run: configuration from ``path``, last campaign reopened."""
+    """The context of a real run: configuration from ``path`` (rewritten once if it is in an
+    older schema), last campaign reopened if its folder is there."""
     ctx = AppContext(token=token, config=config.load(path), config_path=path, **kw)
-    last = ctx.config.campaign
-    if last and Path(last).is_dir():
+    last = ctx.config.current
+    if last is not None and Path(last.path).is_dir():
         try:
-            ctx.campaign = SnapshotStore.open(Path(last))
+            ctx.campaign = SnapshotStore.open(Path(last.path))
         except (OSError, ValueError):
             ctx.campaign = None
+    if config.needs_upgrade(path):
+        for entry in ctx.config.campaigns:  # names, playthroughs and covers of the old list
+            library.refresh(entry)
+        ctx.save_config()
     return ctx
 
 

@@ -22,6 +22,7 @@ from bg3chronicles.api.routers import (
     export,
     jobs,
     journal,
+    library,
     llm,
     media,
     saves,
@@ -61,6 +62,7 @@ def create_app(ctx: AppContext) -> FastAPI:
     for r in (
         system,
         setup.router,
+        library.router,
         campaign.router,
         saves.router,
         snapshots.router,

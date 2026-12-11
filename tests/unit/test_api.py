@@ -185,7 +185,7 @@ def test_setup_status_without_game(tmp_path: Path) -> None:
         ("game", "detected_game", "savegames_dir", "lookup")
     )
     assert s["setup_done"] is False and s["ui_language"] is None and s["game_language"] == "English"
-    assert s["system_language"] in ("en", "it") and s["recent_campaigns"] == []
+    assert s["system_language"] in ("en", "it") and "recent_campaigns" not in s
     r = c.post("/api/setup/lookup", headers=AUTH)
     assert r.status_code == 409 and r.json()["error"]["code"] == "game_not_found"
 
@@ -255,7 +255,12 @@ def test_campaign_import_and_snapshots(client: TestClient, tmp_path: Path) -> No
     root = tmp_path / "campaign"
     info = client.post("/api/campaign/open", headers=AUTH,
                        json={"root": str(root), "campaign_id": "c1"}).json()  # fmt: skip
-    assert info == {"root": str(root), "campaign_id": "c1", "snapshots": 0}
+    assert {k: info[k] for k in ("root", "campaign_id", "snapshots", "name")} == {
+        "root": str(root),
+        "campaign_id": "c1",
+        "snapshots": 0,
+        "name": root.name,
+    }
 
     body = {"save": "Player__Synthetic", "session_label": "Sessione 04"}
     job = client.post("/api/snapshots/import", headers=AUTH, json=body).json()
@@ -415,9 +420,11 @@ def test_opened_campaign_is_remembered(tmp_path: Path) -> None:
         assert r.status_code == 200
     cfg = config.load(path)
     assert cfg.campaign == str(tmp_path / "a")
-    assert cfg.recent_campaigns == [str(tmp_path / "a"), str(tmp_path / "b")]
+    assert [e.path for e in cfg.library()] == [str(tmp_path / "a"), str(tmp_path / "b")]
     s = c.get("/api/setup/status", headers=AUTH).json()
-    assert s["campaign"] == str(tmp_path / "a") and len(s["recent_campaigns"]) == 2
+    assert s["campaign"] == str(tmp_path / "a")
+    info = c.get("/api/campaign", headers=AUTH).json()
+    assert info["id"] == cfg.library()[0].id and info["name"] == "a"
 
 
 def test_gui_context_reopens_last_campaign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

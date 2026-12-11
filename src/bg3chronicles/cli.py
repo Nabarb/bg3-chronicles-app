@@ -21,7 +21,7 @@ from typing import Any, TextIO
 
 from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles import config as config_mod
-from bg3chronicles import gamepaths
+from bg3chronicles import gamepaths, library
 from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.campaign import CampaignConfigError
 from bg3chronicles.campaign import load as load_campaign
@@ -45,7 +45,7 @@ from bg3chronicles.transcribe.engine import DEVICES
 from bg3chronicles.transcribe.models import DEFAULT_MODEL, MODELS, model_installed
 
 DEV_PORT = 8765  # same as bg3chronicles.api.gui.DEV_PORT (not imported: the API loads lazily)
-COMMANDS = ("gui", "setup", "campaign", "saves", "snapshot", "session", "diff", "export")
+COMMANDS = ("gui", "setup", "campaign", "library", "saves", "snapshot", "session", "diff", "export")
 
 
 class CliError(Exception):
@@ -111,6 +111,16 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     camp = command(sub, "campaign", "cli_campaign")
     camp.add_argument("folder", nargs="?", metavar=t("cli_folder", loc),
                       help=t("cli_campaign_folder", loc))  # fmt: skip
+
+    lib = command(sub, "library", "cli_library")
+    lactions = lib.add_subparsers(dest="action", metavar="{list,open,archive,restore,remove}")
+    lactions.required = True
+    llist = command(lactions, "list", "cli_library_list")
+    llist.add_argument("--all", action="store_true", help=t("cli_library_all", loc))
+    for name in ("open", "archive", "restore", "remove"):
+        command(lactions, name, f"cli_library_{name}").add_argument(
+            "campaign", metavar=t("cli_library_key", loc), help=t("cli_library_key_help", loc)
+        )
 
     saves = command(sub, "saves", "cli_saves")
     which = saves.add_mutually_exclusive_group()
@@ -398,12 +408,13 @@ def cmd_setup(env: Env, args: argparse.Namespace) -> None:
 
 def cmd_campaign(env: Env, args: argparse.Namespace) -> None:
     if args.folder:
-        folder = str(Path(args.folder).resolve())
+        folder = Path(args.folder).resolve()
         try:
-            SnapshotStore.open(Path(folder))
+            library.open_folder(env.config, folder)
+        except library.LibraryError as err:
+            raise CliError(err.code, **err.params) from err
         except OSError as err:
-            raise CliError("folder_not_writable", path=folder) from err
-        env.config.remember_campaign(folder)
+            raise CliError("folder_not_writable", path=str(folder)) from err
         config_mod.save(env.config, env.config_path)
     store = env.store(None)
     env.say("cli_campaign_open", path=store.root, count=len(store.snapshots()))
@@ -416,6 +427,47 @@ def cmd_campaign(env: Env, args: argparse.Namespace) -> None:
     else:
         env.say("cli_campaign_config", players=", ".join(p.nickname for p in cfg.players) or "—",
                 characters=len(cfg.characters), export=cfg.export_dir or "—")  # fmt: skip
+
+
+def cmd_library(env: Env, args: argparse.Namespace) -> None:
+    """The campaign library (ADR-017): list it, open, archive, restore or remove a campaign.
+    Removing only takes it out of the list; the folder is not touched."""
+    cfg = env.config
+    if args.action == "list":
+        current = cfg.current
+        rows = [[t(f"cli_col_{c}", env.locale)
+                 for c in ("id", "name", "snapshots", "opened", "state", "path")]]  # fmt: skip
+        for entry in cfg.library():
+            info = library.refresh(entry)
+            if entry.archived and not args.all:
+                continue
+            state = ("missing" if info["missing"] else "open" if entry is current
+                     else "archived" if entry.archived else "")  # fmt: skip
+            rows.append([entry.id, entry.name, "—" if info["missing"] else str(info["snapshots"]),
+                         _when(entry.last_opened), t(f"cli_library_state_{state}", env.locale)
+                         if state else "", entry.path])  # fmt: skip
+        config_mod.save(cfg, env.config_path)  # the copies of names and covers
+        if len(rows) == 1:
+            env.say("cli_library_empty")
+            return
+        _table(rows, env.out)
+        return
+    try:
+        entry = library.find(cfg, args.campaign)
+        if args.action == "open":
+            library.open_entry(cfg, entry)
+        elif args.action == "remove":
+            cfg.remove_campaign(entry.id)
+        else:
+            if args.action == "archive":
+                cfg.close_campaign(entry.id)
+            entry.archived = args.action == "archive"
+    except library.LibraryError as err:
+        raise CliError(err.code, **err.params) from err
+    except OSError as err:
+        raise CliError("folder_not_writable", path=entry.path) from err
+    config_mod.save(cfg, env.config_path)
+    env.say(f"cli_library_{args.action}_done", name=entry.name, path=entry.path)
 
 
 def _known(store: SnapshotStore | None) -> dict[tuple[Any, Any], str]:
@@ -1013,6 +1065,7 @@ def cmd_export(env: Env, args: argparse.Namespace) -> None:
 HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
     "setup": cmd_setup,
     "campaign": cmd_campaign,
+    "library": cmd_library,
     "saves": cmd_saves,
     "snapshot": cmd_snapshot,
     "session": cmd_session,

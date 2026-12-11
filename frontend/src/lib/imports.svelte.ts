@@ -3,6 +3,7 @@
 // both. `finished` grows when an import ends, so views showing saves or snapshots can reload.
 import { api, ApiError, authHeaders, call, errorFromResponse, type JobView } from './api/client'
 import { report } from './errors.svelte'
+import { onSwitch, openCampaign } from './campaign.svelte'
 import { track } from './jobs.svelte'
 
 export type ImportItem = { job: string; source: string; zip: boolean }
@@ -41,17 +42,26 @@ export const imports = {
   },
 }
 
+// another campaign (M3-05): its imports and warnings are not this one's
+onSwitch(() => {
+  items = []
+  bySave = {}
+  otherRuns = []
+  label = ''
+})
+
 function sessionLabel(): string | undefined {
   return label.trim() || undefined
 }
 
 async function follow(view: JobView, source: string, zip: boolean): Promise<void> {
+  const epoch = openCampaign.epoch
   items = [{ job: view.id, source, zip }, ...items.filter((i) => i.job !== view.id)]
   if (!zip) bySave = { ...bySave, [source]: view.id }
   const end = await track(view).catch(() => null)
   if (end?.state === 'failed') report(new ApiError('job_failed', { error: end.error }))
   const other = end?.state === 'done' ? (end.result?.other_run as Omit<OtherRun, 'job' | 'source'> | null) : null
-  if (other) otherRuns = [{ job: view.id, source, leader: other.leader, save_time: other.save_time }, ...otherRuns]
+  if (other && epoch === openCampaign.epoch) otherRuns = [{ job: view.id, source, leader: other.leader, save_time: other.save_time }, ...otherRuns]
   finished += 1
 }
 

@@ -6,7 +6,7 @@ import tomllib
 from pathlib import Path
 
 from bg3chronicles import config
-from bg3chronicles.config import MAX_RECENT, Config
+from bg3chronicles.config import Config
 from bg3chronicles.schemas import CONFIG_SCHEMA_VERSION
 
 
@@ -43,18 +43,9 @@ def test_unknown_or_wrong_values_are_ignored(tmp_path: Path) -> None:
         "future = 1\n",
         encoding="utf-8",
     )
-    assert config.load(path) == Config(recent_campaigns=["a"])
+    assert [e.name for e in config.load(path).campaigns] == ["a"]
     path.write_text("recent_campaigns = 'a'\n", encoding="utf-8")
-    assert config.load(path).recent_campaigns == []
-
-
-def test_recent_campaigns_are_unique_and_bounded() -> None:
-    cfg = Config()
-    for i in range(MAX_RECENT + 3):
-        cfg.remember_campaign(f"C:/c{i}")
-    cfg.remember_campaign("C:/c5")
-    assert cfg.campaign == "C:/c5" and cfg.recent_campaigns[0] == "C:/c5"
-    assert len(cfg.recent_campaigns) == MAX_RECENT and cfg.recent_campaigns.count("C:/c5") == 1
+    assert config.load(path).campaigns == []
 
 
 def test_transcription_settings(tmp_path: Path) -> None:

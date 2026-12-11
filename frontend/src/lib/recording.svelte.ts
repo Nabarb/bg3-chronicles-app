@@ -2,6 +2,7 @@
 // (without reading the audio), upload it into a session as a job, and remember a zip dropped
 // elsewhere until its session page opens. The consent reminder is shown before the first import.
 import { ApiError, authHeaders, errorFromResponse, type JobView } from './api/client'
+import { onSwitch } from './campaign.svelte'
 import { report } from './errors.svelte'
 import { track } from './jobs.svelte'
 
@@ -68,6 +69,7 @@ export const consent = {
 // was made for it (and is removed again if the import does not go through)
 export type Dropped = { session: string; file: File; created: boolean }
 let pending = $state<Dropped | null>(null)
+onSwitch(() => (pending = null)) // its session is in the campaign left behind
 
 export const dropped = {
   get pending(): Dropped | null {

@@ -36,7 +36,6 @@ def status(ctx: Ctx) -> dict[str, Any]:
         "game_path": cfg.game_path,
         "game_language": ctx.language,
         "campaign": cfg.campaign,
-        "recent_campaigns": cfg.recent_campaigns,
     }
     if game is not None:
         out["game"] = {

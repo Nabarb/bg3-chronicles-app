@@ -14,6 +14,9 @@
   type Row = Candidate & { kind: Kind }
   type Source = Schemas['GlossaryTerm']['source']
 
+  // called after a save: the name shown in the menu and the library follows campaign.toml
+  let { onsaved }: { onsaved?: () => void } = $props()
+
   const kinds: Kind[] = ['player', 'companion', 'hireling']
   const sources: Source[] = ['player', 'character', 'extra', 'npc', 'place']
 
@@ -83,6 +86,7 @@
     try {
       fill(await call(api.PUT('/api/campaign/config', { body: settings(), params: { query: { lang: i18n.locale } } })))
       justSaved = true
+      onsaved?.()
       setTimeout(() => (justSaved = false), 2500)
     } catch (err) {
       report(err)
