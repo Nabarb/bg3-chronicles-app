@@ -335,13 +335,33 @@ class SessionStages(BaseModel):
     drafts: bool
 
 
+class SessionInterval(BaseModel):
+    """The real time of a session (ADR-014): UTC with milliseconds."""
+
+    start: str | None
+    end: str | None
+    precision: Literal["exact", "saves", "day"] = Field(
+        description="exact: recording or set by hand; saves: first and last save; day: neither"
+    )
+    sources: list[Literal["recording", "log", "saves", "manual"]]
+
+
+class SessionSnapshots(BaseModel):
+    snapshot_before: str | None
+    snapshot_after: str | None
+
+
 class SessionEntry(BaseModel):
     session_id: str
     number: int
     label: str | None
     played_on: str = Field(description="Day of play, YYYY-MM-DD")
-    snapshot_before: str | None
-    snapshot_after: str | None
+    snapshot_before: str | None = Field(description="In effect: the override, else derived")
+    snapshot_after: str | None = Field(description="In effect: the override, else derived")
+    interval: SessionInterval
+    snapshots_inside: list[str] = Field(description="Snapshots saved during the session")
+    derived: SessionSnapshots = Field(description="Before and after from the rules (ADR-014)")
+    overrides: SessionSnapshots = Field(description="Chosen by hand; null: derived")
     stages: SessionStages
     missing: list[str] = Field(description="Snapshot ids the session points to that are gone")
 
@@ -370,14 +390,21 @@ class SessionCreate(BaseModel):
     snapshot_after: str | None = None
 
 
+class SessionIntervalEdit(BaseModel):
+    start: datetime.datetime
+    end: datetime.datetime
+
+
 class SessionUpdate(BaseModel):
-    """Only the fields sent change; null clears a snapshot or the label."""
+    """Only the fields sent change. A snapshot becomes an override (null: back to the derived
+    one); ``interval`` is set by hand (null: back to the derived one); null clears the label."""
 
     number: int | None = Field(default=None, ge=1)
     label: str | None = Field(default=None, max_length=80)
     played_on: datetime.date | None = None
     snapshot_before: str | None = None
     snapshot_after: str | None = None
+    interval: SessionIntervalEdit | None = None
 
 
 class SessionDeleted(BaseModel):

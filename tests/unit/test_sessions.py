@@ -82,15 +82,18 @@ def test_proposal_skips_another_playthrough(three: SnapshotStore) -> None:
 def test_create_list_and_get(three: SnapshotStore) -> None:
     store = SessionStore.open(three)
     s = store.create(label="  The goblin camp ")
-    assert s["schema_version"] == 1 and s["number"] == 4 and s["label"] == "The goblin camp"
+    assert s["schema_version"] == 2 and s["number"] == 4 and s["label"] == "The goblin camp"
     assert s["session_id"] == f"{s['played_on']}_s04"
     assert s["snapshot_before"] == "s03" and s["snapshot_after"] == "s04"
     assert s["recording"] is None and s["transcript"] is None and s["drafts"] == []
     assert s["stages"] == {"snapshots": True, "recording": False, "transcript": False,
                            "drafts": False}  # fmt: skip
     assert s["missing"] == [] and s["created_at"].endswith("Z")
+    assert s["overrides"] == {"snapshot_before": None, "snapshot_after": None}
+    assert s["snapshots_inside"] == ["s04"] and s["interval"]["precision"] == "saves"
     saved = json.loads((store.path(s["session_id"]) / "session.json").read_text("utf-8"))
     assert "stages" not in saved and saved["label"] == "The goblin camp"
+    assert "snapshot_after" not in saved and saved["interval"] == s["interval"]
     assert [e["session_id"] for e in store.sessions()] == [s["session_id"]]
     assert store.get(s["session_id"]) == s
     nxt = store.create(played_on="2026-12-10", snapshot_before=None, snapshot_after=None)
@@ -145,18 +148,20 @@ def test_update(three: SnapshotStore) -> None:
                      snapshot_before="s02", snapshot_after="s03")  # fmt: skip
     assert u["session_id"] == s["session_id"] and u["label"] is None and u["number"] == 7
     assert (u["snapshot_before"], u["snapshot_after"]) == ("s02", "s03")
-    assert store.update(s["session_id"], snapshot_before=None)["stages"]["snapshots"] is False
+    back = store.update(s["session_id"], snapshot_before=None)  # back to the derived one
+    # a day without saves: before is derived from the "after" chosen by hand
+    assert back["snapshot_before"] == "s02" and back["overrides"]["snapshot_before"] is None
     with pytest.raises(SessionError, match="session_not_found"):
         store.update("missing", label="x")
 
 
 def test_deleted_snapshot_is_reported_missing(three: SnapshotStore) -> None:
     store = SessionStore.open(three)
-    store.create()
-    shutil.rmtree(three.path("s03"))
+    store.create(snapshot_before="s02")  # an override: it can go missing
+    shutil.rmtree(three.path("s02"))
     three.rebuild_index()
     entry = store.sessions()[0]
-    assert entry["missing"] == ["s03"] and entry["stages"]["snapshots"] is False
+    assert entry["missing"] == ["s02"] and entry["stages"]["snapshots"] is False
 
 
 def test_index_is_rebuilt(three: SnapshotStore) -> None:

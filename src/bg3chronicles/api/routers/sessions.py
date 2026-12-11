@@ -64,6 +64,7 @@ _STATUS = {
     "merged_missing": 404,
     "line_not_found": 404,
     "correction_not_found": 404,
+    "session_overlap": 409,
 }
 
 
@@ -119,6 +120,9 @@ def get(session_id: str, ctx: Ctx) -> dict[str, Any]:
 @router.patch("/{session_id}", response_model=Session)
 def update(session_id: str, req: SessionUpdate, ctx: Ctx) -> dict[str, Any]:
     changes = {k: getattr(req, k) for k in req.model_fields_set}
+    if changes.get("interval") is not None:
+        iv = changes["interval"]
+        changes["interval"] = {"start": iv.start.isoformat(), "end": iv.end.isoformat()}
     if changes.get("played_on") is not None:
         changes["played_on"] = changes["played_on"].isoformat()
     for key in ("number", "played_on"):

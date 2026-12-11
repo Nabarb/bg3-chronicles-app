@@ -796,5 +796,14 @@
   "export_change_added": "row added",
   "export_change_updated": "row updated",
   "export_change_unchanged": "row already up to date",
-  "error_registry_unreadable": "Can't read the campaign log {path}."
+  "error_registry_unreadable": "Can't read the campaign log {path}.",
+  "error_session_overlap": "The session would overlap session {other}.",
+  "error_session_bad_interval": "The session must end after it starts.",
+  "session_automatic": "Automatic ({snapshot})",
+  "session_forced": "chosen by hand",
+  "session_interval": "Played {start} → {end} · {source}",
+  "session_interval_recording": "from the recording",
+  "session_interval_saves": "from the saves",
+  "session_interval_manual": "set by hand",
+  "session_interval_day": "Only the day is known: no recording and no save that day."
 }

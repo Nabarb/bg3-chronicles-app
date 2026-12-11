@@ -123,8 +123,10 @@ def test_missing_or_broken_snapshots(tmp_path: Path) -> None:
     meta = store.snapshots.path("s03") / "meta.json"
     meta.write_text(json.dumps({**json.loads(meta.read_text("utf-8")), "save_time": "soon"}),
                     "utf-8")  # fmt: skip
-    store.update(sid, snapshot_after=None)
-    assert TL.build(store, sid)["events"] == []
+    store.update(
+        sid, interval={"start": "2027-01-01T20:00:00Z", "end": "2027-01-01T21:00:00Z"}
+    )  # no snapshot inside: no "after", so no dialogs; only the save before
+    assert [e["kind"] for e in TL.build(store, sid)["events"]] == ["save"]
     store.snapshots.rebuild_index()
     assert TL._snapshot(store, "gone") is None and TL._snapshot(store, None) is None
     assert TL._time("2026-12-03T21:25:07") is not None and TL._time("") is None

@@ -796,5 +796,14 @@
   "export_change_added": "riga aggiunta",
   "export_change_updated": "riga aggiornata",
   "export_change_unchanged": "riga già aggiornata",
-  "error_registry_unreadable": "Non riesco a leggere il registro della campagna {path}."
+  "error_registry_unreadable": "Non riesco a leggere il registro della campagna {path}.",
+  "error_session_overlap": "La sessione si sovrapporrebbe alla sessione {other}.",
+  "error_session_bad_interval": "La sessione deve finire dopo l'inizio.",
+  "session_automatic": "Automatico ({snapshot})",
+  "session_forced": "scelto a mano",
+  "session_interval_recording": "dalla registrazione",
+  "session_interval_saves": "dai salvataggi",
+  "session_interval": "Giocata {start} → {end} · {source}",
+  "session_interval_manual": "impostato a mano",
+  "session_interval_day": "Si conosce solo il giorno: nessuna registrazione e nessun salvataggio quel giorno."
 }

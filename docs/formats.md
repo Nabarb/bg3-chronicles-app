@@ -83,8 +83,16 @@ Snapshot id: save time in UTC, `YYYY-MM-DDTHH-MM`, then `_<label slug>` and `-2`
 `meta.json` (schema 1): `schema_version`, `snapshot_id`, `created_at`, `save_time` (ISO 8601 UTC,
 from `meta.lsf` `SaveTime`), `game_version`, `lsv_sha256`, `session_label`, `campaign_id` (the
 contract in the architecture note), plus `save_name`, `lsv_file`, `honour`, `party_level`,
-`leader`, `run_id`, `load_id` and `extraction` (`{"status": "done" | "failed" | "skipped",
-"texts": bool, "lookup": bool, "error"?: str}`).
+`leader`, `run_id`, `load_id`, `origin`, `game_time_s`, `game_day` and `extraction`
+(`{"status": "done" | "failed" | "skipped", "texts": bool, "lookup": bool, "error"?: str}`).
+
+**Origin and game clock (M3-01).** `origin` says how the snapshot came in: `import` (a save
+chosen in the app), `zip` (a zip of the save folder), `capture` and `capture_log` (taken by the
+app or with the Chronicle log, M3-03 and M3-08); null for snapshots imported before M3-01, which
+count as `import`. `game_time_s` and `game_day` are copied from `state.json` at import and on
+every regeneration, so the index can show the game clock without reading each `state.json`;
+snapshots imported before are filled in when the campaign opens
+(`SnapshotStore.backfill_game_clock`, null when there is no readable `state.json`).
 
 **Playthrough (M2-16).** `run_id` is `GameSessionID` of the `MetaData` node in the save's
 `meta.lsf`, in lower case: the same in every save of one playthrough (the Honour Mode folder
@@ -103,10 +111,11 @@ holds (same Honour Mode setting, no less play time). The Markdown export compare
 with the latest earlier one not known to be of another playthrough, and the session proposal
 (below) leaves out snapshots of another playthrough than the campaign's.
 
-`index.json` (schema 2): `{"schema_version": 2, "snapshots": [...]}`, one entry per snapshot with
+`index.json` (schema 3): `{"schema_version": 3, "snapshots": [...]}`, one entry per snapshot with
 `snapshot_id`, `save_time`, `session_label`, `save_name`, `game_version`, `lsv_sha256`, `honour`,
-`party_level`, `run_id`, sorted by save time. Schema 2 added `run_id` (M2-16); an index of
-another schema is rebuilt when the campaign opens. It is derived from the `meta.json` files alone, so deleting
+`party_level`, `run_id`, `load_id`, `game_time_s`, `game_day`, `origin`, sorted by save time.
+Schema 2 added `run_id` (M2-16), schema 3 the last four (M3-01); an index of another schema is
+rebuilt when the campaign opens. It is derived from the `meta.json` files alone, so deleting
 it and reopening the campaign rebuilds the same bytes. A save whose hash is already in the store
 is not imported again (`ImportResult.status == "duplicate"`).
 
@@ -137,16 +146,37 @@ imported all the same. `GET /api/saves` marks each save with `run_id` and `other
 
 ## Sessions (`bg3chronicles.sessions`, M2-01)
 
-A play session ties together the snapshots before and after an evening of play; the recording,
-its transcript and the journal drafts join it in the next M2 tasks. One folder per session under
-the campaign folder:
+A play session is an evening of play: an interval of real time, with the snapshots saved
+before, during and after it, the recording, its transcript and the journal drafts. One folder per
+session under the campaign folder:
 
 ```
-sessions/<session id>/session.json   # e.g. sessions/2026-12-03_s04/
-sessions/index.json                  # derived from the session.json files only: rebuildable
+sessions/<session id>/session.json     # e.g. sessions/2026-12-03_s04/
+sessions/<session id>/session.v1.json  # the file as it was before schema 2, kept by the migration
+sessions/index.json                    # derived from the session.json files and the snapshots
 ```
 
-`session.json` (`SESSION_SCHEMA_VERSION` 1):
+**Time model (M3-01, ADR-014).** A snapshot is a point in time (its `save_time`), a session an
+interval (`bg3chronicles.sessions.intervals`). The interval has a `precision`:
+
+- `exact`: from the recording's `start_time` to the end of its longest track, stretched to the
+  last save of the same evening (saves less than 3 hours apart) but never past the start of the
+  next session; source `recording` (the Chronicle log, M3-08, will add `log`);
+- `saves`: no recording; the first and last save of the `played_on` evening, leaving out saves
+  inside another session's recording or hand-set interval; source `saves`;
+- `day`: neither; `start` and `end` are null.
+
+An interval set by hand (`PATCH` with `interval`) keeps its times and has the source `manual`;
+it may not overlap another session (`session_overlap`) and must end after it starts
+(`session_bad_interval`). Among the snapshots of the campaign's playthrough, **inside** are those
+with `start <= save_time <= end + 15 min` (the save on quitting the game) and before the next
+session's start; **after** is the last inside and **before** the last saved before `start`
+(before the "after" chosen by hand, when there is one, and with precision `day`). Either can be
+chosen by hand: an **override** wins over the derived value, an override equal to the derived
+value is not stored, and null goes back to the derived one. A new session gets the proposal's
+snapshots (below) as overrides only when its precision is `day`.
+
+`session.json` (`SESSION_SCHEMA_VERSION` 2):
 
 | Key | Meaning |
 |---|---|
@@ -155,7 +185,9 @@ sessions/index.json                  # derived from the session.json files only:
 | `label` | optional title, at most 80 characters |
 | `played_on` | day of play, `YYYY-MM-DD`; proposed from the "after" save, where a save made before 06:00 counts for the evening before |
 | `created_at` | UTC, to the second |
-| `snapshot_before`, `snapshot_after` | snapshot ids or null; "before" must not be saved after "after" |
+| `interval` | `{start, end, precision, sources}`, times in UTC with milliseconds: set by hand, or the derived one as last computed (a cache) |
+| `overrides` | `{snapshot_before, snapshot_after}`: snapshot ids chosen by hand, or null for the derived ones; "before" must not be saved after "after" |
+| `logs` | the Chronicle logs of the session (M3-08); empty until then |
 | `recording` | null, or the summary of the recording: `sha256` of the zip, `start_time`, `tracks`, `assigned` (tracks with a player), `duration_s` (longest track) |
 | `transcript` | null, or once every track is transcribed: `model`, `tracks`, `segments`, `languages`, `devices`, `warnings` (`cuda_failed`: the GPU did not work and the CPU was used), `finished_at` |
 | `drafts` | empty until M2-09 |
@@ -166,14 +198,27 @@ all count). "Before" is the last session's "after" when it is an earlier snapsho
 playthrough, else the snapshot just before "after" when it can be from the same playthrough
 (`same_run`, as the export). Then the next number (for the first session, the trailing number of the
 latest snapshot's label) and the day of the "after" save. A session points to snapshots and never
-copies them: deleting a snapshot leaves its id in the session, and the API and the CLI report it
-in `missing`. Deleting a session sends its folder to the recycle bin and keeps the snapshots.
+copies them: deleting a snapshot chosen by hand leaves its id in the overrides, and the API and the
+CLI report it in `missing`. Deleting a session sends its folder to the recycle bin and keeps the
+snapshots.
 
-`sessions/index.json` (`SESSION_INDEX_SCHEMA_VERSION` 1) holds the keys above but
-`schema_version` and `created_at`, ordered by number. API: `GET/POST /api/sessions`,
-`GET /api/sessions/proposal`, `GET/PATCH/DELETE /api/sessions/{id}`; each session in a response
-also carries `stages` (`snapshots`, `recording`, `transcript`, `drafts`: done or not) and
-`missing`. CLI: `bg3c session list|new|show|delete`.
+**Migration from schema 1.** When the campaign opens, every `session.json` of schema 1 is copied
+to `session.v1.json` and rewritten at schema 2: `snapshot_before` and `snapshot_after` leave the
+file, and each one that differs from the derived value becomes an override, so every session
+keeps the snapshots it had. A snapshot left empty in schema 1 takes the derived one.
+
+`sessions/index.json` (`SESSION_INDEX_SCHEMA_VERSION` 2) holds `number`, `label`, `played_on`,
+`overrides`, `recording`, `transcript` and `drafts` of each session plus the derived values:
+`interval`, `snapshots_inside`, `derived` (`snapshot_before` and `snapshot_after` from the rules)
+and `snapshot_before`/`snapshot_after` in effect (the override, else the derived one), ordered by
+number. Its `key` is a hash of the snapshots' ids, save times and playthroughs, the campaign's
+playthrough and the `session.json` modification times: when it no longer matches, the index is
+rebuilt. API: `GET/POST /api/sessions`, `GET /api/sessions/proposal`,
+`GET/PATCH/DELETE /api/sessions/{id}`; each session in a response carries the derived values,
+`overrides`, `stages` (`snapshots`, `recording`, `transcript`, `drafts`: done or not) and
+`missing`. `PATCH` takes `snapshot_before`/`snapshot_after` as overrides and `interval` as
+`{start, end}` or null. CLI: `bg3c session list|new|show|delete`; `show` prints when the session
+was played.
 
 ### Recording (`bg3chronicles.sessions.recording`, M2-02)
 
