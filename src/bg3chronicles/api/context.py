@@ -15,6 +15,7 @@ from bg3chronicles.config import Config
 from bg3chronicles.gamepaths import GameInstall
 from bg3chronicles.jobs import Job
 from bg3chronicles.lookup import default_root
+from bg3chronicles.sessions.chronicle import default_root as chronicle_root
 from bg3chronicles.snapshots import SnapshotStore
 from bg3chronicles.transcribe.engine import Transcriber, WhisperTranscriber, gpu_count
 
@@ -74,6 +75,7 @@ class AppContext:
     token: str
     locate_game: Callable[[str | None], GameInstall | None] = _locate_game
     savegames: Callable[[], Path | None] = _savegames
+    chronicle_root: Callable[[], Path | None] = chronicle_root  # the logger's folder (M3-08)
     lookup_root: Path = field(default_factory=default_root)
     config: Config = field(default_factory=Config)
     config_path: Path | None = None

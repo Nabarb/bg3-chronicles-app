@@ -531,6 +531,51 @@ export interface paths {
         patch: operations["update_api_sessions__session_id__patch"];
         trace?: never;
     };
+    "/api/sessions/{session_id}/chronicle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chronicle
+         * @description The session's Chronicle logs, their summary and the sittings in the game's folder.
+         */
+        get: operations["chronicle_api_sessions__session_id__chronicle_get"];
+        put?: never;
+        /**
+         * Chronicle Import
+         * @description Copy sittings from the game's folder into the session (only read there) and rebuild its
+         *     normalized events; the interval takes in their first and last event.
+         */
+        post: operations["chronicle_import_api_sessions__session_id__chronicle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/chronicle/{log}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Chronicle Remove
+         * @description Take a sitting out of the session; the game's folder is not touched.
+         */
+        delete: operations["chronicle_remove_api_sessions__session_id__chronicle__log__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/drafts/{file}": {
         parameters: {
             query?: never;
@@ -1550,6 +1595,182 @@ export interface components {
              * @description Playthrough the campaign follows (M2-16); proposed from the first snapshot
              */
             run_id?: string | null;
+        };
+        /** ChronicleApproval */
+        ChronicleApproval: {
+            /** At */
+            at: string;
+            /** Companion */
+            companion: string;
+            /** Toward */
+            toward: string;
+            /** Value */
+            value: number | null;
+        };
+        /** ChronicleCombat */
+        ChronicleCombat: {
+            /** Dealt */
+            dealt: {
+                [key: string]: number;
+            };
+            /** Downed */
+            downed: string[];
+            /** End */
+            end: string | null;
+            /** Kills */
+            kills: number;
+            /** Rounds */
+            rounds: number;
+            /** Start */
+            start: string;
+        };
+        /**
+         * ChronicleImport
+         * @description ``logs``: the sittings to import; null imports those that belong to the session by time.
+         */
+        ChronicleImport: {
+            /** Logs */
+            logs?: string[] | null;
+        };
+        /** ChronicleLevel */
+        ChronicleLevel: {
+            /** At */
+            at: string;
+            /** Who */
+            who: string;
+        };
+        /**
+         * ChronicleLog
+         * @description One sitting of the Chronicle logger (a load of the game), M3-08.
+         */
+        ChronicleLog: {
+            /**
+             * First
+             * @description First event, UTC with milliseconds
+             */
+            first: string | null;
+            /**
+             * Last
+             * @description Last event, UTC with milliseconds
+             */
+            last: string | null;
+            /** Lines */
+            lines: number;
+            /**
+             * Log
+             * @description The logger's folder name, yyyymmddhhmmss
+             */
+            log: string;
+            /**
+             * Saves
+             * @description Times of the game's save markers
+             */
+            saves: string[];
+            /**
+             * Sha256
+             * @description Of the copy in the session
+             */
+            sha256?: string | null;
+            /**
+             * Version
+             * @description Logger version
+             */
+            version: string | null;
+        };
+        /** ChronicleSitting */
+        ChronicleSitting: {
+            /**
+             * First
+             * @description First event, UTC with milliseconds
+             */
+            first: string | null;
+            /**
+             * Last
+             * @description Last event, UTC with milliseconds
+             */
+            last: string | null;
+            /** Lines */
+            lines: number;
+            /**
+             * Log
+             * @description The logger's folder name, yyyymmddhhmmss
+             */
+            log: string;
+            /**
+             * Proposed
+             * @description The session it belongs to by time
+             */
+            proposed: string | null;
+            /**
+             * Saves
+             * @description Times of the game's save markers
+             */
+            saves: string[];
+            /**
+             * Session
+             * @description The session it was imported into
+             */
+            session: string | null;
+            /**
+             * Sha256
+             * @description Of the copy in the session
+             */
+            sha256?: string | null;
+            /**
+             * Version
+             * @description Logger version
+             */
+            version: string | null;
+        };
+        /**
+         * ChronicleSummary
+         * @description The log in numbers, per party member (character name).
+         */
+        ChronicleSummary: {
+            /** Approval */
+            approval: components["schemas"]["ChronicleApproval"][];
+            /** Combats */
+            combats: components["schemas"]["ChronicleCombat"][];
+            /** Dealt */
+            dealt: {
+                [key: string]: number;
+            };
+            /** Died */
+            died: {
+                [key: string]: number;
+            };
+            /** Downed */
+            downed: {
+                [key: string]: number;
+            };
+            /** Events */
+            events: number;
+            /** From */
+            from: string | null;
+            /** Gold */
+            gold: {
+                [key: string]: number;
+            };
+            /** Kills */
+            kills: {
+                [key: string]: number;
+            };
+            /** Levels */
+            levels: components["schemas"]["ChronicleLevel"][];
+            /** Misses */
+            misses: {
+                [key: string]: number;
+            };
+            /** Resurrected */
+            resurrected: {
+                [key: string]: number;
+            };
+            /** Taken */
+            taken: {
+                [key: string]: number;
+            };
+            /** To */
+            to: string | null;
         };
         /** ClassLevel */
         ClassLevel: {
@@ -2630,6 +2851,22 @@ export interface components {
             transcript?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * SessionChronicle
+         * @description The Chronicle logs of a session and those in the game's folder.
+         */
+        SessionChronicle: {
+            /** Available */
+            available: components["schemas"]["ChronicleSitting"][];
+            /**
+             * Folder
+             * @description The logger's folder; null outside Windows
+             */
+            folder: string | null;
+            /** Logs */
+            logs: components["schemas"]["ChronicleLog"][];
+            summary: components["schemas"]["ChronicleSummary"];
         };
         /**
          * SessionCreate
@@ -4603,6 +4840,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chronicle_api_sessions__session_id__chronicle_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionChronicle"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chronicle_import_api_sessions__session_id__chronicle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChronicleImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionChronicle"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chronicle_remove_api_sessions__session_id__chronicle__log__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                log: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionChronicle"];
                 };
             };
             /** @description Unauthorized */

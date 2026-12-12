@@ -133,6 +133,12 @@ within 15 minutes of the end; "before" is the last one saved earlier. They follo
 when you add a recording or import a save. To use another snapshot, choose it on the session
 page (it is marked *chosen by hand*); **Automatic** goes back to the rules.
 
+**What is the Chronicle log?**
+If the host plays with the Chronicle mod (Script Extender), the game writes down combats, hits,
+kills, level-ups and saves while you play. On the session page, **Chronicle log** imports the
+logs of that evening from the game's folder (it only reads them); the session then shows the
+evening in numbers, and the logs' times tell when it started and ended.
+
 **How do I export a session?**
 **Export**, at the top of the session page, lists what can go into the campaign's export folder
 (set it in **Campaign**; an Obsidian vault works well): the corrected transcript as a note and as

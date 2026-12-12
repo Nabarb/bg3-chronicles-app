@@ -1,7 +1,8 @@
 """Play sessions of the open campaign (M2-01): list, propose, create, edit, delete; their
 Craig recording (M2-02): import a zip as a job, read it, assign tracks to players; its
 transcript (M2-03): transcribe as a job, the state of each track, one track's text; its
-corrections (M2-06): replacements, line edits and the audio of each track."""
+corrections (M2-06): replacements, line edits and the audio of each track; its Chronicle logs
+(M3-08): import from the game's folder, remove, summary."""
 
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
     AudioUrl,
+    ChronicleImport,
     Corrections,
     JobView,
     LineUpdate,
@@ -26,6 +28,7 @@ from bg3chronicles.api.models import (
     RecordingAssign,
     ReplacementCreate,
     Session,
+    SessionChronicle,
     SessionCreate,
     SessionDeleted,
     SessionEntry,
@@ -41,6 +44,7 @@ from bg3chronicles.api.routers.transcription import running
 from bg3chronicles.audio import craig
 from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.sessions import SessionError, SessionStore
+from bg3chronicles.sessions import chronicle as chron
 from bg3chronicles.sessions import corrections as fix
 from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions import timeline as tl_mod
@@ -65,6 +69,8 @@ _STATUS = {
     "line_not_found": 404,
     "correction_not_found": 404,
     "session_overlap": 409,
+    "chronicle_not_found": 404,
+    "chronicle_in_other_session": 409,
 }
 
 
@@ -297,6 +303,56 @@ def audio_url(session_id: str, number: int, ctx: Ctx) -> dict[str, Any]:
     url, expires = signed_url(ctx.token, session_id, number)
     return {"url": url, "expires_at": datetime.datetime.fromtimestamp(expires, datetime.UTC)
             .isoformat().replace("+00:00", "Z")}  # fmt: skip
+
+
+def _chronicle(ctx: AppContext, store: SessionStore, session_id: str) -> dict[str, Any]:
+    folder = ctx.chronicle_root()
+    return {
+        "folder": str(folder) if folder else None,
+        "logs": store.get(session_id).get("logs") or [],
+        "available": chron.available(store, folder),
+        "summary": chron.summary(chron.events(store, session_id)),
+    }
+
+
+def _campaign(store: SessionStore) -> campaign_cfg.CampaignConfig | None:
+    try:
+        return campaign_cfg.load(store.root)
+    except campaign_cfg.CampaignConfigError:
+        return None  # the log is imported all the same, without players
+
+
+@router.get("/{session_id}/chronicle", response_model=SessionChronicle)
+def chronicle(session_id: str, ctx: Ctx) -> dict[str, Any]:
+    """The session's Chronicle logs, their summary and the sittings in the game's folder."""
+    store = sessions_or_409(ctx)
+    try:
+        return _chronicle(ctx, store, session_id)
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.post("/{session_id}/chronicle", response_model=SessionChronicle)
+def chronicle_import(session_id: str, req: ChronicleImport, ctx: Ctx) -> dict[str, Any]:
+    """Copy sittings from the game's folder into the session (only read there) and rebuild its
+    normalized events; the interval takes in their first and last event."""
+    store = sessions_or_409(ctx)
+    try:
+        chron.import_logs(store, session_id, ctx.chronicle_root(), req.logs, _campaign(store))
+        return _chronicle(ctx, store, session_id)
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.delete("/{session_id}/chronicle/{log}", response_model=SessionChronicle)
+def chronicle_remove(session_id: str, log: str, ctx: Ctx) -> dict[str, Any]:
+    """Take a sitting out of the session; the game's folder is not touched."""
+    store = sessions_or_409(ctx)
+    try:
+        chron.remove(store, session_id, log, _campaign(store))
+        return _chronicle(ctx, store, session_id)
+    except SessionError as err:
+        raise _error(err) from err
 
 
 @router.get("/{session_id}/timeline", response_model=Timeline)

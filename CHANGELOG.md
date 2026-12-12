@@ -92,15 +92,17 @@ All notable changes to BG3 Chronicles. The format follows
   shows only its data), archive the ones you no longer play or remove them from the list: their
   folders always stay on disk. The app opens the last campaign at start, the library when there
   is none. Also `bg3c library list|open|archive|restore|remove`.
+- **Chronicle log:** the session page imports what the Chronicle mod recorded in the game that
+  evening (every load of the game is a separate log), read from the game's folder and never
+  changed there. The session shows the combats, kills, downs, deaths and level-ups, each character
+  matched to its player, and the log's times sharpen when the session was played. Also
+  `bg3c session chronicle`.
 
 ### Changed
 
 - The list of recent campaigns in `config.toml` (`recent_campaigns`, at most 8) becomes the
   campaign library (`[[campaigns]]`, schema 2); the old list is converted the first time the app
   starts. Opening a campaign folder moves from the **Campaign** page to the **Library**.
-
-### Changed
-
 - **When a session was played:** a session now knows its hours of play, from the recording or,
   without one, from the saves of that evening, and the snapshots before and after it follow from
   them: "after" is the last save made while playing (or within 15 minutes of the end), "before"

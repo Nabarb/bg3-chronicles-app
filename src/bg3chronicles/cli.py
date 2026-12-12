@@ -34,6 +34,7 @@ from bg3chronicles.lookup import build_cache, cache_status, default_root, langua
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.save import list_saves
 from bg3chronicles.sessions import SessionError, SessionStore, intervals
+from bg3chronicles.sessions import chronicle as chron
 from bg3chronicles.sessions import corrections as fix_mod
 from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions import timeline as tl_mod
@@ -151,8 +152,8 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sess = command(sub, "session", "cli_session")
     sactions = sess.add_subparsers(
         dest="action",
-        metavar="{list,new,show,delete,recording,assign,transcribe,transcript,replace,line,"
-        "timeline,write,drafts,sources,edit,rewrite,package,import,export}",
+        metavar="{list,new,show,delete,recording,assign,chronicle,transcribe,transcript,replace,"
+        "line,timeline,write,drafts,sources,edit,rewrite,package,import,export}",
     )
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
@@ -183,6 +184,13 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
                      help=t("cli_session_pairs", loc))  # fmt: skip
     sas.add_argument("--remember", action="store_true", help=t("cli_session_remember", loc))
     campaign_option(sas)
+    sch = command(sactions, "chronicle", "cli_session_chronicle")
+    sch.add_argument("id", metavar=t("cli_session_id", loc))
+    sch.add_argument("--log", action="append", metavar="YYYYMMDDHHMMSS",
+                     help=t("cli_chronicle_log_help", loc))  # fmt: skip
+    sch.add_argument("--folder", help=t("cli_chronicle_folder_help", loc))
+    sch.add_argument("--list", action="store_true", help=t("cli_chronicle_list_help", loc))
+    campaign_option(sch)
     stx = command(sactions, "transcribe", "cli_session_transcribe")
     stx.add_argument("id", metavar=t("cli_session_id", loc))
     stx.add_argument("--model", choices=list(MODELS), help=t("cli_transcribe_model", loc))
@@ -589,13 +597,45 @@ def _pick(store: SnapshotStore, ids: list[str], count: int) -> list[str]:
     return entries[-count:]
 
 
+def _chronicle(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
+    """Import a session's Chronicle logs (M3-08), or list those in the logger's folder."""
+    folder = Path(args.folder) if args.folder else chron.default_root()
+    if not args.list:
+        try:
+            cfg = campaign_cfg.load(store.root)
+        except campaign_cfg.CampaignConfigError:
+            cfg = None
+        done = chron.import_logs(store, args.id, folder, args.log, cfg)
+        env.say("cli_chronicle_imported", count=len(done), id=args.id)
+    rows = chron.available(store, folder)
+    if not rows:
+        env.say("cli_chronicle_none", folder=str(folder))
+    for row in rows:
+        if row["session"] == args.id:
+            where = t("cli_chronicle_here", env.locale)
+        elif row["session"]:
+            where = t("cli_chronicle_other", env.locale, session=row["session"])
+        elif row["proposed"] == args.id:
+            where = t("cli_chronicle_proposed", env.locale)
+        else:
+            where = t("cli_chronicle_free", env.locale)
+        env.say("cli_chronicle_row", log=row["log"], first=_local(row["first"]),
+                last=_local(row["last"]), lines=row["lines"], where=where)  # fmt: skip
+
+
+def _local(iso: str | None) -> str:
+    when = intervals.parse(iso)
+    return f"{when.astimezone():%Y-%m-%d %H:%M}" if when else "—"
+
+
 def _interval(env: Env, iv: dict[str, Any]) -> None:
     """When the session was played (ADR-014), in local time."""
     start, end = intervals.parse(iv["start"]), intervals.parse(iv["end"])
     if start is None or end is None:
         env.say("cli_session_interval_day")
         return
-    source = "manual" if "manual" in iv["sources"] else iv["sources"][0]
+    measured = "_".join(s for s in ("recording", "log") if s in iv["sources"])
+    source = "manual" if "manual" in iv["sources"] else measured or "saves"
     env.say("cli_session_interval", start=f"{start.astimezone():%H:%M}",
             end=f"{end.astimezone():%H:%M}",
             source=t(f"cli_session_interval_{source}", env.locale))  # fmt: skip
@@ -705,6 +745,8 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
         rec = rec_mod.import_recording(store, args.id, args.zip, players=players,
                                        replace=args.replace, progress=env.progress())  # fmt: skip
         _tracks(env, args.id, rec)
+    elif args.action == "chronicle":
+        _chronicle(env, store, args)
     elif args.action == "assign":
         players = _players(store)
         rec = rec_mod.assign(store, args.id, _pairs(args.pairs), players)

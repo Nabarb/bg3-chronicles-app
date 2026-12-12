@@ -142,6 +142,12 @@ quando aggiungi una registrazione o importi un salvataggio. Per usare un'altra i
 sceglila nella pagina della sessione (viene segnata *scelto a mano*); **Automatico** torna alle
 regole.
 
+**Cos'è il log di Chronicle?**
+Se l'host gioca con la mod Chronicle (Script Extender), il gioco annota combattimenti, colpi,
+uccisioni, livelli e salvataggi mentre giocate. Nella pagina della sessione, **Log di Chronicle**
+importa i log di quella serata dalla cartella del gioco (li legge soltanto); la sessione mostra
+allora la serata in numeri, e gli orari dei log dicono quando è cominciata e finita.
+
 **Come esporto una sessione?**
 **Esporta**, in cima alla pagina della sessione, elenca cosa può andare nella cartella di
 esportazione della campagna (si imposta in **Campagna**; un vault di Obsidian va benissimo): la

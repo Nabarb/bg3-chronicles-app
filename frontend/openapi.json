@@ -372,6 +372,445 @@
         "title": "CampaignSettings",
         "type": "object"
       },
+      "ChronicleApproval": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "companion": {
+            "title": "Companion",
+            "type": "string"
+          },
+          "toward": {
+            "title": "Toward",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "at",
+          "companion",
+          "toward",
+          "value"
+        ],
+        "title": "ChronicleApproval",
+        "type": "object"
+      },
+      "ChronicleCombat": {
+        "properties": {
+          "dealt": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Dealt",
+            "type": "object"
+          },
+          "downed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Downed",
+            "type": "array"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "kills": {
+            "title": "Kills",
+            "type": "integer"
+          },
+          "rounds": {
+            "title": "Rounds",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "rounds",
+          "kills",
+          "downed",
+          "dealt"
+        ],
+        "title": "ChronicleCombat",
+        "type": "object"
+      },
+      "ChronicleImport": {
+        "description": "``logs``: the sittings to import; null imports those that belong to the session by time.",
+        "properties": {
+          "logs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logs"
+          }
+        },
+        "title": "ChronicleImport",
+        "type": "object"
+      },
+      "ChronicleLevel": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "who"
+        ],
+        "title": "ChronicleLevel",
+        "type": "object"
+      },
+      "ChronicleLog": {
+        "description": "One sitting of the Chronicle logger (a load of the game), M3-08.",
+        "properties": {
+          "first": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First event, UTC with milliseconds",
+            "title": "First"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last event, UTC with milliseconds",
+            "title": "Last"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "log": {
+            "description": "The logger's folder name, yyyymmddhhmmss",
+            "title": "Log",
+            "type": "string"
+          },
+          "saves": {
+            "description": "Times of the game's save markers",
+            "items": {
+              "type": "string"
+            },
+            "title": "Saves",
+            "type": "array"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the copy in the session",
+            "title": "Sha256"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Logger version",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "log",
+          "lines",
+          "first",
+          "last",
+          "version",
+          "saves"
+        ],
+        "title": "ChronicleLog",
+        "type": "object"
+      },
+      "ChronicleSitting": {
+        "properties": {
+          "first": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First event, UTC with milliseconds",
+            "title": "First"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last event, UTC with milliseconds",
+            "title": "Last"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "log": {
+            "description": "The logger's folder name, yyyymmddhhmmss",
+            "title": "Log",
+            "type": "string"
+          },
+          "proposed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The session it belongs to by time",
+            "title": "Proposed"
+          },
+          "saves": {
+            "description": "Times of the game's save markers",
+            "items": {
+              "type": "string"
+            },
+            "title": "Saves",
+            "type": "array"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The session it was imported into",
+            "title": "Session"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the copy in the session",
+            "title": "Sha256"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Logger version",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "log",
+          "lines",
+          "first",
+          "last",
+          "version",
+          "saves",
+          "session",
+          "proposed"
+        ],
+        "title": "ChronicleSitting",
+        "type": "object"
+      },
+      "ChronicleSummary": {
+        "description": "The log in numbers, per party member (character name).",
+        "properties": {
+          "approval": {
+            "items": {
+              "$ref": "#/components/schemas/ChronicleApproval"
+            },
+            "title": "Approval",
+            "type": "array"
+          },
+          "combats": {
+            "items": {
+              "$ref": "#/components/schemas/ChronicleCombat"
+            },
+            "title": "Combats",
+            "type": "array"
+          },
+          "dealt": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Dealt",
+            "type": "object"
+          },
+          "died": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Died",
+            "type": "object"
+          },
+          "downed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Downed",
+            "type": "object"
+          },
+          "events": {
+            "title": "Events",
+            "type": "integer"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "gold": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Gold",
+            "type": "object"
+          },
+          "kills": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Kills",
+            "type": "object"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/ChronicleLevel"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "misses": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Misses",
+            "type": "object"
+          },
+          "resurrected": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Resurrected",
+            "type": "object"
+          },
+          "taken": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Taken",
+            "type": "object"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "required": [
+          "events",
+          "from",
+          "to",
+          "kills",
+          "dealt",
+          "taken",
+          "misses",
+          "downed",
+          "died",
+          "resurrected",
+          "gold",
+          "combats",
+          "levels",
+          "approval"
+        ],
+        "title": "ChronicleSummary",
+        "type": "object"
+      },
       "ClassLevel": {
         "properties": {
           "cls": {
@@ -3017,6 +3456,48 @@
           "missing"
         ],
         "title": "Session",
+        "type": "object"
+      },
+      "SessionChronicle": {
+        "description": "The Chronicle logs of a session and those in the game's folder.",
+        "properties": {
+          "available": {
+            "items": {
+              "$ref": "#/components/schemas/ChronicleSitting"
+            },
+            "title": "Available",
+            "type": "array"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The logger's folder; null outside Windows",
+            "title": "Folder"
+          },
+          "logs": {
+            "items": {
+              "$ref": "#/components/schemas/ChronicleLog"
+            },
+            "title": "Logs",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ChronicleSummary"
+          }
+        },
+        "required": [
+          "folder",
+          "logs",
+          "available",
+          "summary"
+        ],
+        "title": "SessionChronicle",
         "type": "object"
       },
       "SessionCreate": {
@@ -6657,6 +7138,197 @@
           }
         ],
         "summary": "Update",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/chronicle": {
+      "get": {
+        "description": "The session's Chronicle logs, their summary and the sittings in the game's folder.",
+        "operationId": "chronicle_api_sessions__session_id__chronicle_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionChronicle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Chronicle",
+        "tags": [
+          "sessions"
+        ]
+      },
+      "post": {
+        "description": "Copy sittings from the game's folder into the session (only read there) and rebuild its\nnormalized events; the interval takes in their first and last event.",
+        "operationId": "chronicle_import_api_sessions__session_id__chronicle_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChronicleImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionChronicle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Chronicle Import",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/chronicle/{log}": {
+      "delete": {
+        "description": "Take a sitting out of the session; the game's folder is not touched.",
+        "operationId": "chronicle_remove_api_sessions__session_id__chronicle__log__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "log",
+            "required": true,
+            "schema": {
+              "title": "Log",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionChronicle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Chronicle Remove",
         "tags": [
           "sessions"
         ]
