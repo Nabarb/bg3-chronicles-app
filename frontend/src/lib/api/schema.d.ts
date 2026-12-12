@@ -489,7 +489,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sessions/proposal": {
+    "/api/sessions/proposals": {
         parameters: {
             query?: never;
             header?: never;
@@ -497,12 +497,33 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Proposal
-         * @description What a new session would get: next number, day and snapshots before and after.
+         * Proposals
+         * @description The evenings of play without a session, from the snapshots and the Chronicle logs in the
+         *     game's folder (ADR-014); replaces ``/proposal``.
          */
-        get: operations["proposal_api_sessions_proposal_get"];
+        get: operations["proposals_api_sessions_proposals_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/proposals/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Proposal
+         * @description Create the session of an evening, with its Chronicle logs.
+         */
+        post: operations["accept_proposal_api_sessions_proposals__key__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -852,6 +873,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge
+         * @description Merge another session into this one (its logs and time); the other goes to the recycle
+         *     bin. It must have no recording, transcript or drafts.
+         */
+        post: operations["merge_api_sessions__session_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/recording": {
         parameters: {
             query?: never;
@@ -898,6 +940,26 @@ export interface paths {
         get: operations["audio_url_api_sessions__session_id__recording__number__audio_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Split
+         * @description Split this session at ``at``; returns the new session with what came after.
+         */
+        post: operations["split_api_sessions__session_id__split_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2637,6 +2699,14 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ProposalAccept */
+        ProposalAccept: {
+            /**
+             * Number
+             * @description Null: the proposed one
+             */
+            number?: number | null;
+        };
         /** Recording */
         Recording: {
             /** Channel */
@@ -2870,7 +2940,8 @@ export interface components {
         };
         /**
          * SessionCreate
-         * @description Fields left out are proposed from the snapshots (``GET /api/sessions/proposal``).
+         * @description Number and day left out are proposed: the next number, the day of the latest save.
+         *     Snapshots left out are derived from the session's interval (ADR-014).
          */
         SessionCreate: {
             /** Label */
@@ -2933,6 +3004,38 @@ export interface components {
              */
             snapshots_inside: string[];
             stages: components["schemas"]["SessionStages"];
+        };
+        /**
+         * SessionEvening
+         * @description An evening of play without a session (M3-04, ADR-014): a proposal.
+         */
+        SessionEvening: {
+            /** End */
+            end: string;
+            /**
+             * Key
+             * @description Stable while the evening stays the same
+             */
+            key: string;
+            /**
+             * Logs
+             * @description Chronicle logs of that evening
+             */
+            logs: string[];
+            /**
+             * Number
+             * @description Proposed number: the next free one, the same for all
+             */
+            number: number;
+            /** Played On */
+            played_on: string;
+            /**
+             * Snapshots
+             * @description Snapshots saved that evening
+             */
+            snapshots: string[];
+            /** Start */
+            start: string;
         };
         /**
          * SessionExport
@@ -3047,16 +3150,13 @@ export interface components {
              */
             start: string;
         };
-        /** SessionProposal */
-        SessionProposal: {
-            /** Number */
-            number: number;
-            /** Played On */
-            played_on: string;
-            /** Snapshot After */
-            snapshot_after: string | null;
-            /** Snapshot Before */
-            snapshot_before: string | null;
+        /** SessionMerge */
+        SessionMerge: {
+            /**
+             * Other
+             * @description The session merged into this one, then deleted
+             */
+            other: string;
         };
         /** SessionSnapshots */
         SessionSnapshots: {
@@ -3064,6 +3164,15 @@ export interface components {
             snapshot_after: string | null;
             /** Snapshot Before */
             snapshot_before: string | null;
+        };
+        /** SessionSplit */
+        SessionSplit: {
+            /**
+             * At
+             * Format: date-time
+             * @description This session keeps what came before
+             */
+            at: string;
         };
         /** SessionStages */
         SessionStages: {
@@ -4700,7 +4809,7 @@ export interface operations {
             };
         };
     };
-    proposal_api_sessions_proposal_get: {
+    proposals_api_sessions_proposals_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4715,7 +4824,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionProposal"];
+                    "application/json": components["schemas"]["SessionEvening"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    accept_proposal_api_sessions_proposals__key__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
                 };
             };
             /** @description Unauthorized */
@@ -5631,6 +5784,50 @@ export interface operations {
             };
         };
     };
+    merge_api_sessions__session_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionMerge"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     recording_api_sessions__session_id__recording_get: {
         parameters: {
             query?: never;
@@ -5780,6 +5977,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AudioUrl"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    split_api_sessions__session_id__split_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionSplit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
                 };
             };
             /** @description Unauthorized */

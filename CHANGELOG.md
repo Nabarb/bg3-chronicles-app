@@ -97,6 +97,11 @@ All notable changes to BG3 Chronicles. The format follows
   changed there. The session shows the combats, kills, downs, deaths and level-ups, each character
   matched to its player, and the log's times sharpen when the session was played. Also
   `bg3c session chronicle`.
+- **Evenings without a session:** the Sessions page lists the evenings of play that no session
+  holds yet, worked out from the saves (one load of the game is one sitting, even across a long
+  pause) and the Chronicle logs; one click creates the session, with its logs. When the app
+  guessed the evenings wrong, the session page merges another session into this one or splits
+  it at a time. Also `bg3c session proposals|merge|split`.
 
 ### Changed
 

@@ -421,5 +421,22 @@
   "cli_chronicle_free": "no session",
   "cli_chronicle_none": "No Chronicle log in {folder}.",
   "cli_session_interval_log": "from the Chronicle log",
-  "cli_session_interval_recording_log": "from the recording and the Chronicle log"
+  "cli_session_interval_recording_log": "from the recording and the Chronicle log",
+  "cli_error_proposal_not_found": "No evening {key} to propose.",
+  "cli_error_session_merge_self": "A session cannot be merged with itself.",
+  "cli_error_session_merge_material": "Session {id} already has a recording, a transcript or drafts: it cannot be merged into another one.",
+  "cli_error_session_split_outside": "{at} is not inside the session.",
+  "cli_error_session_split_recording": "The recording goes past {at}: split after the end of the recording.",
+  "cli_error_session_split_log": "The Chronicle log {log} spans that time: split before or after it.",
+  "cli_session_proposals": "list the evenings of play without a session, or create the session of one",
+  "cli_proposals_accept_help": "create the session of this evening (its key)",
+  "cli_proposals_none": "No evening without a session.",
+  "cli_proposals_row": "{evening}  {day}  {start} → {end}  {snapshots} snapshots, {logs} logs  → session {number}",
+  "cli_proposals_created": "Session {number} created as {id}.",
+  "cli_session_merge": "merge another session into this one (the other goes to the recycle bin)",
+  "cli_session_merge_other": "the session merged into ID",
+  "cli_session_merged": "{other} merged into {id}.",
+  "cli_session_split": "split a session in two at a time",
+  "cli_session_split_at": "local time, e.g. 2026-12-03T23:30",
+  "cli_session_split_done": "{id} split: what came after is now {new}."
 }

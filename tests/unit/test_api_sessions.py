@@ -31,8 +31,9 @@ def test_needs_a_campaign(tmp_path: Path) -> None:
 
 def test_crud(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.get("/api/sessions", headers=AUTH).json() == []
-    p = client.get("/api/sessions/proposal", headers=AUTH).json()
-    assert p["number"] == 4 and (p["snapshot_before"], p["snapshot_after"]) == ("s03", "s04")
+    p = client.get("/api/sessions/proposals", headers=AUTH).json()  # the two evenings (M3-04)
+    assert [(e["played_on"], e["snapshots"], e["number"]) for e in p] == [
+        ("2026-11-27", ["s03"], 1), ("2026-12-03", ["s04"], 1)]  # fmt: skip
 
     r = client.post("/api/sessions", json={"label": "Goblins"}, headers=AUTH)
     assert r.status_code == 201

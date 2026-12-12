@@ -9,6 +9,7 @@
   import JournalCard from '../lib/components/JournalCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import RecordingCard from '../lib/components/RecordingCard.svelte'
+  import SessionBoundsCard from '../lib/components/SessionBoundsCard.svelte'
   import TranscriptCard from '../lib/components/TranscriptCard.svelte'
   import { pairParam } from '../lib/compare'
   import { report } from '../lib/errors.svelte'
@@ -181,6 +182,7 @@
     <ChronicleCard {session} onchange={refresh} />
     <TranscriptCard {session} onchange={refresh} />
     <JournalCard {session} onchange={refresh} />
+    <SessionBoundsCard {session} onchange={() => session && load(session.session_id)} />
   {/key}
 
   <section class="card">

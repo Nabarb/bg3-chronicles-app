@@ -2849,6 +2849,25 @@
         "title": "PageReport",
         "type": "object"
       },
+      "ProposalAccept": {
+        "properties": {
+          "number": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the proposed one",
+            "title": "Number"
+          }
+        },
+        "title": "ProposalAccept",
+        "type": "object"
+      },
       "Recording": {
         "properties": {
           "channel": {
@@ -3501,7 +3520,7 @@
         "type": "object"
       },
       "SessionCreate": {
-        "description": "Fields left out are proposed from the snapshots (``GET /api/sessions/proposal``).",
+        "description": "Number and day left out are proposed: the next number, the day of the latest save.\nSnapshots left out are derived from the session's interval (ADR-014).",
         "properties": {
           "label": {
             "anyOf": [
@@ -3680,6 +3699,60 @@
           "missing"
         ],
         "title": "SessionEntry",
+        "type": "object"
+      },
+      "SessionEvening": {
+        "description": "An evening of play without a session (M3-04, ADR-014): a proposal.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "key": {
+            "description": "Stable while the evening stays the same",
+            "title": "Key",
+            "type": "string"
+          },
+          "logs": {
+            "description": "Chronicle logs of that evening",
+            "items": {
+              "type": "string"
+            },
+            "title": "Logs",
+            "type": "array"
+          },
+          "number": {
+            "description": "Proposed number: the next free one, the same for all",
+            "title": "Number",
+            "type": "integer"
+          },
+          "played_on": {
+            "title": "Played On",
+            "type": "string"
+          },
+          "snapshots": {
+            "description": "Snapshots saved that evening",
+            "items": {
+              "type": "string"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "start",
+          "end",
+          "played_on",
+          "snapshots",
+          "logs",
+          "number"
+        ],
+        "title": "SessionEvening",
         "type": "object"
       },
       "SessionExport": {
@@ -3967,46 +4040,18 @@
         "title": "SessionIntervalEdit",
         "type": "object"
       },
-      "SessionProposal": {
+      "SessionMerge": {
         "properties": {
-          "number": {
-            "title": "Number",
-            "type": "integer"
-          },
-          "played_on": {
-            "title": "Played On",
+          "other": {
+            "description": "The session merged into this one, then deleted",
+            "title": "Other",
             "type": "string"
-          },
-          "snapshot_after": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Snapshot After"
-          },
-          "snapshot_before": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Snapshot Before"
           }
         },
         "required": [
-          "number",
-          "played_on",
-          "snapshot_before",
-          "snapshot_after"
+          "other"
         ],
-        "title": "SessionProposal",
+        "title": "SessionMerge",
         "type": "object"
       },
       "SessionSnapshots": {
@@ -4039,6 +4084,21 @@
           "snapshot_after"
         ],
         "title": "SessionSnapshots",
+        "type": "object"
+      },
+      "SessionSplit": {
+        "properties": {
+          "at": {
+            "description": "This session keeps what came before",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "title": "SessionSplit",
         "type": "object"
       },
       "SessionStages": {
@@ -6918,16 +6978,20 @@
         ]
       }
     },
-    "/api/sessions/proposal": {
+    "/api/sessions/proposals": {
       "get": {
-        "description": "What a new session would get: next number, day and snapshots before and after.",
-        "operationId": "proposal_api_sessions_proposal_get",
+        "description": "The evenings of play without a session, from the snapshots and the Chronicle logs in the\ngame's folder (ADR-014); replaces ``/proposal``.",
+        "operationId": "proposals_api_sessions_proposals_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionProposal"
+                  "items": {
+                    "$ref": "#/components/schemas/SessionEvening"
+                  },
+                  "title": "Response Proposals Api Sessions Proposals Get",
+                  "type": "array"
                 }
               }
             },
@@ -6959,7 +7023,75 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Proposal",
+        "summary": "Proposals",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/proposals/{key}": {
+      "post": {
+        "description": "Create the session of an evening, with its Chronicle logs.",
+        "operationId": "accept_proposal_api_sessions_proposals__key__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept Proposal",
         "tags": [
           "sessions"
         ]
@@ -8410,6 +8542,74 @@
         ]
       }
     },
+    "/api/sessions/{session_id}/merge": {
+      "post": {
+        "description": "Merge another session into this one (its logs and time); the other goes to the recycle\nbin. It must have no recording, transcript or drafts.",
+        "operationId": "merge_api_sessions__session_id__merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionMerge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Merge",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
     "/api/sessions/{session_id}/recording": {
       "get": {
         "description": "``recording.json`` of the session; 404 ``recording_missing`` when it has none.",
@@ -8673,6 +8873,74 @@
           }
         ],
         "summary": "Audio Url",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/split": {
+      "post": {
+        "description": "Split this session at ``at``; returns the new session with what came after.",
+        "operationId": "split_api_sessions__session_id__split_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionSplit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Split",
         "tags": [
           "sessions"
         ]

@@ -421,5 +421,22 @@
   "cli_chronicle_free": "nessuna sessione",
   "cli_chronicle_none": "Nessun log di Chronicle in {folder}.",
   "cli_session_interval_log": "dal log di Chronicle",
-  "cli_session_interval_recording_log": "dalla registrazione e dal log di Chronicle"
+  "cli_session_interval_recording_log": "dalla registrazione e dal log di Chronicle",
+  "cli_error_proposal_not_found": "Nessuna serata {key} da proporre.",
+  "cli_error_session_merge_self": "Una sessione non si può unire a se stessa.",
+  "cli_error_session_merge_material": "La sessione {id} ha già una registrazione, una trascrizione o delle bozze: non si può unire a un'altra.",
+  "cli_error_session_split_outside": "{at} non è dentro la sessione.",
+  "cli_error_session_split_recording": "La registrazione va oltre {at}: dividi dopo la fine della registrazione.",
+  "cli_error_session_split_log": "Il log di Chronicle {log} attraversa quell'ora: dividi prima o dopo.",
+  "cli_session_proposals": "elenca le serate di gioco senza sessione, o crea la sessione di una",
+  "cli_proposals_accept_help": "crea la sessione di questa serata (la sua chiave)",
+  "cli_proposals_none": "Nessuna serata senza sessione.",
+  "cli_proposals_row": "{evening}  {day}  {start} → {end}  {snapshots} snapshot, {logs} log  → sessione {number}",
+  "cli_proposals_created": "Sessione {number} creata come {id}.",
+  "cli_session_merge": "unisci un'altra sessione a questa (l'altra va nel cestino)",
+  "cli_session_merge_other": "la sessione da unire a ID",
+  "cli_session_merged": "{other} unita a {id}.",
+  "cli_session_split": "dividi una sessione in due a un'ora",
+  "cli_session_split_at": "ora locale, per esempio 2026-12-03T23:30",
+  "cli_session_split_done": "{id} divisa: quello che è venuto dopo ora è {new}."
 }
