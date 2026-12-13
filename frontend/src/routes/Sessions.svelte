@@ -1,20 +1,24 @@
 <script lang="ts">
   // Play sessions of the campaign (M2-01), newest first, with the stages each one has done.
-  // "New session" creates one from the proposal (latest snapshot and the one before) and opens it.
-  import { api, ApiError, call } from '../lib/api/client'
+  // "New session" creates one from the latest saves, as before, and opens it. Below,
+  // the evenings worked out from the saves and the Chronicle logs that no session holds (M3-04):
+  // each one becomes a session with a click.
+  import { api, ApiError, call, type Schemas } from '../lib/api/client'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { report } from '../lib/errors.svelte'
-  import { t } from '../lib/i18n.svelte'
+  import { i18n, t } from '../lib/i18n.svelte'
   import { go, href } from '../lib/router.svelte'
   import { playedOn, sessionTitle, stages, type SessionEntry } from '../lib/session'
 
   let list = $state<SessionEntry[] | null>(null)
+  let evenings = $state<Schemas['SessionEvening'][]>([])
   let noCampaign = $state(false)
   let busy = $state(false)
 
   async function load(): Promise<void> {
     try {
       list = await call(api.GET('/api/sessions'))
+      evenings = await call(api.GET('/api/sessions/proposals'))
     } catch (err) {
       if (err instanceof ApiError && err.code === 'no_campaign') noCampaign = true
       else report(err)
@@ -32,6 +36,22 @@
     } finally {
       busy = false
     }
+  }
+
+  async function accept(key: string): Promise<void> {
+    busy = true
+    try {
+      const s = await call(api.POST('/api/sessions/proposals/{key}', { params: { path: { key } }, body: {} }))
+      go('sessions', s.session_id)
+    } catch (err) {
+      report(err)
+    } finally {
+      busy = false
+    }
+  }
+
+  function time(iso: string): string {
+    return new Date(iso).toLocaleTimeString(i18n.locale, { timeStyle: 'short' })
   }
 
   void load()
@@ -70,6 +90,22 @@
     {/each}
   {/if}
 </section>
+
+{#if evenings.length}
+  <section class="card">
+    <h2>{t('sessions_evenings')}</h2>
+    <p class="muted">{t('sessions_evenings_intro')}</p>
+    {#each [...evenings].reverse() as e (e.key)}
+      <div class="row">
+        <span class="label">
+          <strong>{t('sessions_evening', { day: playedOn(e.played_on), from: time(e.start), to: time(e.end) })}</strong>
+          <span class="muted small">{t('sessions_evening_counts', { snapshots: e.snapshots.length, logs: e.logs.length })}</span>
+        </span>
+        <button disabled={busy} onclick={() => accept(e.key)}>{t('sessions_evening_create', { number: e.number })}</button>
+      </div>
+    {/each}
+  </section>
+{/if}
 
 <style>
   .link {

@@ -148,6 +148,14 @@ uccisioni, livelli e salvataggi mentre giocate. Nella pagina della sessione, **L
 importa i log di quella serata dalla cartella del gioco (li legge soltanto); la sessione mostra
 allora la serata in numeri, e gli orari dei log dicono quando è cominciata e finita.
 
+**Devo creare ogni sessione a mano?**
+No. La pagina Sessioni elenca le **serate senza sessione**: salvataggi e log di Chronicle a meno
+di tre ore l'uno dall'altro fanno una serata. **Crea la sessione** la trasforma in una sessione
+con i suoi log. Se due serate sono finite in una sessione, o una serata in due, usa **Unisci o
+dividi** nella pagina della sessione: unire sposta i log e l'orario dell'altra sessione in questa
+e manda l'altra nel cestino (si può unire solo una sessione senza registrazione, trascrizione o
+diario); dividere a un'ora crea una nuova sessione con quello che è venuto dopo.
+
 **Come esporto una sessione?**
 **Esporta**, in cima alla pagina della sessione, elenca cosa può andare nella cartella di
 esportazione della campagna (si imposta in **Campagna**; un vault di Obsidian va benissimo): la

@@ -33,7 +33,7 @@ from bg3chronicles.jobs import ProgressFn
 from bg3chronicles.lookup import build_cache, cache_status, default_root, languages
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.save import list_saves
-from bg3chronicles.sessions import SessionError, SessionStore, intervals
+from bg3chronicles.sessions import SessionError, SessionStore, evenings, intervals
 from bg3chronicles.sessions import chronicle as chron
 from bg3chronicles.sessions import corrections as fix_mod
 from bg3chronicles.sessions import recording as rec_mod
@@ -152,8 +152,8 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sess = command(sub, "session", "cli_session")
     sactions = sess.add_subparsers(
         dest="action",
-        metavar="{list,new,show,delete,recording,assign,chronicle,transcribe,transcript,replace,"
-        "line,timeline,write,drafts,sources,edit,rewrite,package,import,export}",
+        metavar="{list,new,show,delete,proposals,merge,split,recording,assign,chronicle,transcribe,"
+        "transcript,replace,line,timeline,write,drafts,sources,edit,rewrite,package,import,export}",
     )
     sactions.required = True
     campaign_option(command(sactions, "list", "cli_session_list"))
@@ -173,6 +173,19 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sdel.add_argument("id", metavar=t("cli_session_id", loc))
     sdel.add_argument("--yes", action="store_true", help=t("cli_session_delete_yes", loc))
     campaign_option(sdel)
+    spr = command(sactions, "proposals", "cli_session_proposals")
+    spr.add_argument("--accept", metavar="KEY", help=t("cli_proposals_accept_help", loc))
+    spr.add_argument("--number", type=int, help=t("cli_session_number", loc))
+    spr.add_argument("--folder", help=t("cli_chronicle_folder_help", loc))
+    campaign_option(spr)
+    smg = command(sactions, "merge", "cli_session_merge")
+    smg.add_argument("id", metavar=t("cli_session_id", loc))
+    smg.add_argument("other", metavar="OTHER", help=t("cli_session_merge_other", loc))
+    campaign_option(smg)
+    ssp = command(sactions, "split", "cli_session_split")
+    ssp.add_argument("id", metavar=t("cli_session_id", loc))
+    ssp.add_argument("at", metavar="TIME", help=t("cli_session_split_at", loc))
+    campaign_option(ssp)
     srec = command(sactions, "recording", "cli_session_recording")
     srec.add_argument("id", metavar=t("cli_session_id", loc))
     srec.add_argument("zip", metavar=t("cli_zip", loc), help=t("cli_session_zip", loc))
@@ -597,15 +610,43 @@ def _pick(store: SnapshotStore, ids: list[str], count: int) -> list[str]:
     return entries[-count:]
 
 
+def _campaign_or_none(store: SessionStore) -> campaign_cfg.CampaignConfig | None:
+    try:
+        return campaign_cfg.load(store.root)
+    except campaign_cfg.CampaignConfigError:
+        return None
+
+
+def _local_to_utc(text: str) -> str:
+    """A time typed by the user: local unless it says its offset."""
+    try:
+        when = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return text  # the split reports it as outside the session
+    return (when if when.tzinfo else when.astimezone()).astimezone(datetime.UTC).isoformat()
+
+
+def _proposals(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
+    """The evenings without a session (M3-04), or create the session of one."""
+    folder = Path(args.folder) if args.folder else chron.default_root()
+    if args.accept:
+        s = evenings.accept(store, args.accept, folder, _campaign_or_none(store), args.number)
+        env.say("cli_proposals_created", number=s["number"], id=s["session_id"])
+        return
+    rows = evenings.proposals(store, folder)
+    if not rows:
+        env.say("cli_proposals_none")
+    for p in rows:
+        env.say("cli_proposals_row", evening=p["key"], day=p["played_on"],
+                start=_local(p["start"]), end=_local(p["end"]),
+                snapshots=len(p["snapshots"]), logs=len(p["logs"]), number=p["number"])  # fmt: skip
+
+
 def _chronicle(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
     """Import a session's Chronicle logs (M3-08), or list those in the logger's folder."""
     folder = Path(args.folder) if args.folder else chron.default_root()
     if not args.list:
-        try:
-            cfg = campaign_cfg.load(store.root)
-        except campaign_cfg.CampaignConfigError:
-            cfg = None
-        done = chron.import_logs(store, args.id, folder, args.log, cfg)
+        done = chron.import_logs(store, args.id, folder, args.log, _campaign_or_none(store))
         env.say("cli_chronicle_imported", count=len(done), id=args.id)
     rows = chron.available(store, folder)
     if not rows:
@@ -747,6 +788,14 @@ def cmd_session(env: Env, args: argparse.Namespace) -> None:
         _tracks(env, args.id, rec)
     elif args.action == "chronicle":
         _chronicle(env, store, args)
+    elif args.action == "proposals":
+        _proposals(env, store, args)
+    elif args.action == "merge":
+        evenings.merge(store, args.id, args.other, _campaign_or_none(store))
+        env.say("cli_session_merged", other=args.other, id=args.id)
+    elif args.action == "split":
+        new = evenings.split(store, args.id, _local_to_utc(args.at), _campaign_or_none(store))
+        env.say("cli_session_split_done", id=args.id, new=new["session_id"])
     elif args.action == "assign":
         players = _players(store)
         rec = rec_mod.assign(store, args.id, _pairs(args.pairs), players)

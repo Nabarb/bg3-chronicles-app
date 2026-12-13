@@ -139,6 +139,14 @@ kills, level-ups and saves while you play. On the session page, **Chronicle log*
 logs of that evening from the game's folder (it only reads them); the session then shows the
 evening in numbers, and the logs' times tell when it started and ended.
 
+**Do I have to create every session by hand?**
+No. The Sessions page lists the **evenings without a session**: saves and Chronicle logs less
+than three hours apart make one evening. **Create session** makes it a session with its logs. If
+two evenings ended up in one session, or one evening in two, use **Merge or split** on the
+session page: merging moves the other session's logs and time into this one and sends it to
+the recycle bin (only a session without recording, transcript or journal can be merged);
+splitting at a time makes a new session with what came after.
+
 **How do I export a session?**
 **Export**, at the top of the session page, lists what can go into the campaign's export folder
 (set it in **Campaign**; an Obsidian vault works well): the corrected transcript as a note and as

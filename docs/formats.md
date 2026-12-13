@@ -177,6 +177,23 @@ chosen by hand: an **override** wins over the derived value, an override equal t
 value is not stored, and null goes back to the derived one. A new session gets the proposal's
 snapshots (below) as overrides only when its precision is `day`.
 
+**Evenings without a session** (`bg3chronicles.sessions.evenings`, M3-04). Snapshots of the
+campaign's playthrough with the same `load_id` form a sitting, however long the pauses inside;
+each Chronicle log folder is one too, and joins the sitting of a `load_id` when one of its
+`Save` markers falls within 2 minutes of one of its snapshots' `SaveTime`. Only what no session
+holds counts: snapshots that are not `snapshots_inside` or "after" of a session (a session's
+"before" belongs to the evening before) and logs neither imported nor owned by a session by
+time. Sittings less than 3 hours apart make an evening, and each evening is a proposal:
+`key` (the start in UTC, `YYYYMMDDTHHMMSS`), `start`, `end`, `played_on`, `snapshots`, `logs`
+and `number` (the next free one, the same for all). Accepting one creates the session and
+imports its logs; when the derived interval would not hold the evening (two evenings on one
+day), the interval is set by hand to the evening's. **Merge** moves another session's logs into
+this one, sets the interval to span both when needed and sends the other to the recycle bin;
+the other must have no recording, transcript or drafts. **Split** at a time inside the
+interval: the later sessions move up by one number, a new session with the next number gets
+the logs that start after the time, and both intervals are set by hand; a recording that goes
+past the time or a log that spans it refuses the split.
+
 `session.json` (`SESSION_SCHEMA_VERSION` 2):
 
 | Key | Meaning |
@@ -214,12 +231,14 @@ keeps the snapshots it had. A snapshot left empty in schema 1 takes the derived 
 and `snapshot_before`/`snapshot_after` in effect (the override, else the derived one), ordered by
 number. Its `key` is a hash of the snapshots' ids, save times and playthroughs, the campaign's
 playthrough and the `session.json` modification times: when it no longer matches, the index is
-rebuilt. API: `GET/POST /api/sessions`, `GET /api/sessions/proposal`,
+rebuilt. API: `GET/POST /api/sessions`, `GET /api/sessions/proposals`,
+`POST /api/sessions/proposals/{key}` (`{number}` or null), `POST /api/sessions/{id}/merge`
+(`{other}`), `POST /api/sessions/{id}/split` (`{at}`, 201 with the new session),
 `GET/PATCH/DELETE /api/sessions/{id}`; each session in a response carries the derived values,
 `overrides`, `stages` (`snapshots`, `recording`, `transcript`, `drafts`: done or not) and
 `missing`. `PATCH` takes `snapshot_before`/`snapshot_after` as overrides and `interval` as
-`{start, end}` or null. CLI: `bg3c session list|new|show|delete`; `show` prints when the session
-was played.
+`{start, end}` or null. CLI: `bg3c session list|new|show|delete|proposals|merge|split`;
+`show` prints when the session was played, `split` reads a time without offset as local.
 
 ### Recording (`bg3chronicles.sessions.recording`, M2-02)
 

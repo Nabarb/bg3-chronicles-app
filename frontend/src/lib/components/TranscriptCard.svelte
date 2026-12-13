@@ -36,8 +36,9 @@
 
   // reload when the recording changes (new import, players)
   $effect(() => {
-    void session.recording
-    void load(session.session_id)
+    // without a recording there is nothing to ask (the API answers 404 recording_missing)
+    if (session.recording) void load(session.session_id)
+    else status = null
   })
 
   const running = $derived(!!job && ['pending', 'running'].includes(jobs.get(job)?.state ?? ''))

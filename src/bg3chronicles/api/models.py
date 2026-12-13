@@ -407,15 +407,33 @@ class Session(SessionEntry):
     drafts: list[dict[str, Any]] = []
 
 
-class SessionProposal(BaseModel):
-    number: int
+class SessionEvening(BaseModel):
+    """An evening of play without a session (M3-04, ADR-014): a proposal."""
+
+    key: str = Field(description="Stable while the evening stays the same")
+    start: str
+    end: str
     played_on: str
-    snapshot_before: str | None
-    snapshot_after: str | None
+    snapshots: list[str] = Field(description="Snapshots saved that evening")
+    logs: list[str] = Field(description="Chronicle logs of that evening")
+    number: int = Field(description="Proposed number: the next free one, the same for all")
+
+
+class ProposalAccept(BaseModel):
+    number: int | None = Field(default=None, ge=1, description="Null: the proposed one")
+
+
+class SessionMerge(BaseModel):
+    other: str = Field(description="The session merged into this one, then deleted")
+
+
+class SessionSplit(BaseModel):
+    at: datetime.datetime = Field(description="This session keeps what came before")
 
 
 class SessionCreate(BaseModel):
-    """Fields left out are proposed from the snapshots (``GET /api/sessions/proposal``)."""
+    """Number and day left out are proposed: the next number, the day of the latest save.
+    Snapshots left out are derived from the session's interval (ADR-014)."""
 
     number: int | None = Field(default=None, ge=1)
     label: str | None = Field(default=None, max_length=80)

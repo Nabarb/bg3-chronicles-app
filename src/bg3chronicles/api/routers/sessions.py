@@ -2,7 +2,8 @@
 Craig recording (M2-02): import a zip as a job, read it, assign tracks to players; its
 transcript (M2-03): transcribe as a job, the state of each track, one track's text; its
 corrections (M2-06): replacements, line edits and the audio of each track; its Chronicle logs
-(M3-08): import from the game's folder, remove, summary."""
+(M3-08): import from the game's folder, remove, summary; evenings without a session as
+proposals, merge and split (M3-04)."""
 
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from bg3chronicles.api.models import (
     LineUpdate,
     MergedTranscript,
     Occurrences,
+    ProposalAccept,
     Recording,
     RecordingAssign,
     ReplacementCreate,
@@ -32,7 +34,9 @@ from bg3chronicles.api.models import (
     SessionCreate,
     SessionDeleted,
     SessionEntry,
-    SessionProposal,
+    SessionEvening,
+    SessionMerge,
+    SessionSplit,
     SessionUpdate,
     Timeline,
     TrackTranscript,
@@ -43,7 +47,7 @@ from bg3chronicles.api.routers.snapshots import ZIP_BODY, receive_zip
 from bg3chronicles.api.routers.transcription import running
 from bg3chronicles.audio import craig
 from bg3chronicles.audio.craig import CraigZipError
-from bg3chronicles.sessions import SessionError, SessionStore
+from bg3chronicles.sessions import SessionError, SessionStore, evenings
 from bg3chronicles.sessions import chronicle as chron
 from bg3chronicles.sessions import corrections as fix
 from bg3chronicles.sessions import recording as rec_mod
@@ -71,6 +75,8 @@ _STATUS = {
     "session_overlap": 409,
     "chronicle_not_found": 404,
     "chronicle_in_other_session": 409,
+    "proposal_not_found": 404,
+    "session_merge_material": 409,
 }
 
 
@@ -92,10 +98,42 @@ def sessions(ctx: Ctx) -> list[dict[str, Any]]:
     return sessions_or_409(ctx).sessions()
 
 
-@router.get("/proposal", response_model=SessionProposal)
-def proposal(ctx: Ctx) -> dict[str, Any]:
-    """What a new session would get: next number, day and snapshots before and after."""
-    return sessions_or_409(ctx).propose()
+@router.get("/proposals", response_model=list[SessionEvening])
+def proposals(ctx: Ctx) -> list[dict[str, Any]]:
+    """The evenings of play without a session, from the snapshots and the Chronicle logs in the
+    game's folder (ADR-014); replaces ``/proposal``."""
+    return evenings.proposals(sessions_or_409(ctx), ctx.chronicle_root())
+
+
+@router.post("/proposals/{key}", response_model=Session, status_code=201)
+def accept_proposal(key: str, req: ProposalAccept, ctx: Ctx) -> dict[str, Any]:
+    """Create the session of an evening, with its Chronicle logs."""
+    store = sessions_or_409(ctx)
+    try:
+        return evenings.accept(store, key, ctx.chronicle_root(), _campaign(store), req.number)
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.post("/{session_id}/merge", response_model=Session)
+def merge(session_id: str, req: SessionMerge, ctx: Ctx) -> dict[str, Any]:
+    """Merge another session into this one (its logs and time); the other goes to the recycle
+    bin. It must have no recording, transcript or drafts."""
+    store = sessions_or_409(ctx)
+    try:
+        return evenings.merge(store, session_id, req.other, _campaign(store))
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.post("/{session_id}/split", response_model=Session, status_code=201)
+def split(session_id: str, req: SessionSplit, ctx: Ctx) -> dict[str, Any]:
+    """Split this session at ``at``; returns the new session with what came after."""
+    store = sessions_or_409(ctx)
+    try:
+        return evenings.split(store, session_id, req.at.isoformat(), _campaign(store))
+    except SessionError as err:
+        raise _error(err) from err
 
 
 @router.post("", response_model=Session, status_code=201)
