@@ -520,6 +520,15 @@ character (template, else name) and approval by companion and character, the las
 the time; a long rest of the diff is dropped when the log has one in the window. A log level-up
 inside a window whose diff shows no level gained for that character was a respec and is left out.
 
+**Undone.** Closing the game after a lost fight and reloading an earlier save undoes what was
+played since, but it happened at the table. Save markers cannot tell (quitting writes one too), so
+the index looks for the replay: when a later sitting of the same session lives again a fact that
+can happen only once in the story (a quest step, the death of a character outside the party), the
+earlier sitting's events after its last save before that fact get `undone: true` (from the
+sitting's start when it has no save before). They stay in the index, for the timeline to draw as
+a branch, never fuse with a diff, and their approval totals are not the base of later changes.
+On the test campaign this finds both abandoned attempts against the Inquisitor of Session 04.
+
 **Salience** (only 2 and 3 enter the index): 3 for `quest.new`, `quest.done`, `level.up`,
 `resurrect` and the `death` of a party member; 2 for everything else listed above, including the
 `death` of a named character seen by the diff.
@@ -528,7 +537,7 @@ inside a window whose diff shows no level gained for that character was a respec
 rebuild), `kind`, `at` (UTC with milliseconds), `at_from` (windows only), `time_quality`
 (`exact`, `estimated`, `window`), `game_time_s` and `game_day` (rolls), `session_id` (the session
 whose interval, plus 15 minutes, holds `at`; null otherwise and for sessions of precision `day`),
-`actors` (`name`, and `template`, `character`, `player` from `campaign.toml` as it is when the
+`undone` (only when true), `actors` (`name`, and `template`, `character`, `player` from `campaign.toml` as it is when the
 index is built: by the log's game id or the diff's template, else by name), `salience`, `data`
 (ids and numbers only: text is composed where it is shown, in the user's language) and `sources`
 (`{"diff": [a, b], "section"}`, `{"dialog", "t", "snapshot"}`, `{"log", "n", "session"}`).
@@ -541,7 +550,7 @@ apart, from the newest snapshot (`quest_titles`, when the save was extracted wit
 tables). API: `GET /api/events?from=&to=&session=&kind=&min_salience=` (`{events,
 quest_titles}`; a time without offset is UTC), `POST /api/events/rebuild`. CLI:
 `bg3c events list [--session ID] [--kind K]... [--min-salience N] [--from T] [--to T]` (local
-times; `~` marks an estimated time, `…` a window) and `bg3c events rebuild`.
+times; `~` marks an estimated time, `…` a window, `(undone)` an undone event) and `bg3c events rebuild`.
 
 ## Language model (`bg3chronicles.write`, M2-08)
 

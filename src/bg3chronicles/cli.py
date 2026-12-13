@@ -1109,7 +1109,8 @@ def cmd_events(env: Env, args: argparse.Namespace) -> None:
     for ev in found:
         env.say("cli_events_row", time=_local(ev["at"]), mark=_MARK[ev["time_quality"]],
                 session=ev.get("session_id") or "—", salience=ev["salience"],
-                text=_event_text(env, ev, titles))  # fmt: skip
+                text=_event_text(env, ev, titles)
+                + (t("cli_events_undone", env.locale) if ev.get("undone") else ""))  # fmt: skip
 
 
 def cmd_diff(env: Env, args: argparse.Namespace) -> None:

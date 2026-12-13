@@ -106,7 +106,8 @@ All notable changes to BG3 Chronicles. The format follows
   quests, level-ups, deaths, combats, kills, rolls in dialogs, approval changes, rests and more,
   from the differences between saves and from the Chronicle logs, with the same fact seen by
   both counted once at the log's exact time. Each event has its session, its characters and
-  players, and a salience from 1 to 3. For now from the command line: `bg3c events list|rebuild`.
+  players, and a salience from 1 to 3. What a reload undid (closing the game after a lost fight)
+  is kept apart as undone. For now from the command line: `bg3c events list|rebuild`.
 
 ### Changed
 

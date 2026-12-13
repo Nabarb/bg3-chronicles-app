@@ -449,7 +449,7 @@
   "cli_events_to": "up to this time (local)",
   "cli_events_rebuilt": "Events index rebuilt: {count} events.",
   "cli_events_none": "No events.",
-  "cli_events_legend": "~ estimated time · … some time since the previous save",
+  "cli_events_legend": "~ estimated time · … some time since the previous save · (undone) the game was reloaded from an earlier save",
   "cli_events_row": "{time} {mark} {session}  {salience}  {text}",
   "cli_event_passed": "passed",
   "cli_event_failed": "failed",
@@ -468,5 +468,6 @@
   "cli_event_combat": "Combat: {rounds} rounds, {kills} kills, {downed} down",
   "cli_event_kill": "{who} kills {target}",
   "cli_event_crime": "Crime {crime}: {who}",
-  "cli_event_area": "Area: {area}"
+  "cli_event_area": "Area: {area}",
+  "cli_events_undone": " (undone)"
 }

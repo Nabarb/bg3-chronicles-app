@@ -232,6 +232,64 @@ def test_query_and_titles(store: SessionStore) -> None:
     assert E.quest_titles(store) == {"Q2": "La seconda missione", "Q4": "Fourth"}
 
 
+def test_undone_by_a_reload(tmp_path: Path) -> None:
+    """The table closes the game after a lost fight and reloads: the fight is lived again."""
+    store = SessionStore.open(SnapshotStore.open(tmp_path / "campaign"))
+    boss = who("eeee0000-0000-0000-0000-000000000001", "Inquisitor", None)
+    root = tmp_path / "chronicle"
+    write_sitting(
+        root,
+        "20261203210000",
+        [
+            rec(0, "2026-12-03 21:00:00.0000000", "session_start", version="0.2.0"),
+            rec(1, "2026-12-03 21:10:00.0000000", "game_state", to="Save"),
+            rec(2, "2026-12-03 21:20:00.0000000", "game_state", to="Save"),
+            rec(
+                3,
+                "2026-12-03 21:25:00.0000000",
+                "approval",
+                companion=who(SHART, "Shadowheart"),
+                toward=who(ANNIE_GAME, "Annie"),
+                value=30,
+            ),
+            rec(4, "2026-12-03 21:30:00.0000000", "quest", quest="Q9", step="Fight"),
+            rec(5, "2026-12-03 21:35:00.0000000", "died", who=who(SHART, "Shadowheart")),
+            rec(6, "2026-12-03 21:36:00.0000000", "game_state", to="Save"),  # quitting saves too
+        ],
+    )
+    write_sitting(
+        root,
+        "20261203214000",
+        [  # no save before the repeat: undone from its start
+            rec(0, "2026-12-03 21:40:00.0000000", "session_start", version="0.2.0"),
+            rec(1, "2026-12-03 21:45:00.0000000", "died", who=boss),
+        ],
+    )
+    write_sitting(root, "20261203220000", [
+        rec(0, "2026-12-03 22:00:00.0000000", "session_start", version="0.2.0"),
+        rec(1, "2026-12-03 22:05:00.0000000", "quest", quest="Q9", step="Fight"),
+        rec(2, "2026-12-03 22:06:00.0000000", "approval", companion=who(SHART, "Shadowheart"),
+            toward=who(ANNIE_GAME, "Annie"), value=12),
+        rec(3, "2026-12-03 22:07:00.0000000", "approval", companion=who(SHART, "Shadowheart"),
+            toward=who(ANNIE_GAME, "Annie"), value=20),
+        rec(4, "2026-12-03 22:10:00.0000000", "died", who=boss),
+        rec(5, "2026-12-03 22:20:00.0000000", "game_state", to="Save"),
+    ])  # fmt: skip
+    sid = store.create(number=1, played_on="2026-12-03")["session_id"]
+    C.import_logs(store, sid, root)
+    assert E.undone_from(C.events(store, sid)) == {
+        "20261203210000": "2026-12-03T21:20:00.000Z",
+        "20261203214000": "2026-12-03T21:40:00.000Z",
+    }
+    evs = E.index(store)
+    steps = [(e["at"][11:16], e.get("undone", False)) for e in evs if e["kind"] == "quest.step"]
+    assert steps == [("21:30", True), ("22:05", False)]
+    assert [e.get("undone", False) for e in evs if e["kind"] == "death"] == [True]
+    # the change after the reload counts from the last total of the kept story: none here
+    (appr,) = [e for e in evs if e["kind"] == "approval"]
+    assert appr["data"]["before"] == 12 and appr["data"]["delta"] == 8 and "undone" not in appr
+
+
 def test_every_kind_has_its_message() -> None:
     from bg3chronicles.i18n import t
 
@@ -274,6 +332,7 @@ def test_cli(store: SessionStore) -> None:
     code, out, _ = run("events", "list", "--campaign", camp, "--min-salience", "3")
     rows = out.splitlines()
     assert code == 0 and rows[0].startswith("~ estimated time")
+    assert rows[0].endswith("(undone) the game was reloaded from an earlier save")
     assert any(r.endswith("3  Annie levels up 5 → 6") for r in rows)
     assert any(r.endswith("3  New quest: La seconda missione") for r in rows)
     assert any("… 2026-12-03_s04  3  Quest completed: Q3" in r for r in rows)

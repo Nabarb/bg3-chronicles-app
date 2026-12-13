@@ -1003,6 +1003,9 @@ class CampaignEvent(BaseModel):
     session_id: str | None
     actors: list[EventActor]
     salience: int = Field(ge=1, le=3)
+    undone: bool = Field(
+        default=False, description="Lived, then undone by reloading an earlier save"
+    )
     data: dict[str, Any]
     sources: list[dict[str, Any]]
 

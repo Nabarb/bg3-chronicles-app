@@ -1666,6 +1666,12 @@ export interface components {
              * @enum {string}
              */
             time_quality: "exact" | "estimated" | "window";
+            /**
+             * Undone
+             * @description Lived, then undone by reloading an earlier save
+             * @default false
+             */
+            undone: boolean;
         };
         /** CampaignEvents */
         CampaignEvents: {

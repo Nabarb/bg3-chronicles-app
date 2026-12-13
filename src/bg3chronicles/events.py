@@ -35,6 +35,11 @@ character (the last change gives the time), long rests by the log's presence.
 A log burst of level-ups that the diff of its window shows no level change for was a respec: it
 is left out.
 
+**Undone.** When a later sitting of the same session lives again a fact that can happen only
+once (a quest step, the death of a character outside the party), the game was reloaded: the
+events of the earlier sitting after its last save before that fact carry ``undone: true``. They
+stay in the index, for the timeline to draw them as a branch, but never fuse with a diff.
+
 **Salience** (1-3; only 2 and 3 enter the index): 3 for a new or completed quest, a level-up,
 the death or resurrection of a party member; 2 for a quest step, a roll in a dialog, a combat, a
 kill by the party, a party member downed, a death of a named character from the diff, a crime, a
@@ -241,6 +246,41 @@ def _party(value: Any) -> bool:
     return isinstance(value, dict) and value.get("party") is True
 
 
+def _fact(e: dict[str, Any]) -> tuple[str, ...] | None:
+    """What can happen only once in a game's story: a quest step, the death of a character
+    outside the party. Seen again in a later sitting, the game was reloaded from before it."""
+    data = e.get("data") or {}
+    if e["kind"] == "quest" and data.get("quest"):
+        return ("quest", str(data["quest"]), str(data.get("step")))
+    who = data.get("who")
+    if e["kind"] == "died" and isinstance(who, dict) and who.get("id") and not _party(who):
+        return ("died", str(who["id"]))
+    return None
+
+
+def undone_from(evs: list[dict[str, Any]]) -> dict[str, str]:
+    """For each sitting of a session whose story was undone, the time from which its events
+    are: the last save before the first fact that a later sitting lives again (the game was
+    reloaded from that save or an earlier one), the sitting's start without a save before."""
+    logs: dict[str, dict[str, Any]] = {}
+    for e in evs:
+        lg = logs.setdefault(e["log"], {"first": e["at"], "saves": [], "facts": []})
+        lg["first"] = min(lg["first"], e["at"])
+        if e["kind"] == "game_state" and (e.get("data") or {}).get("to") == "Save":
+            lg["saves"].append(e["at"])
+        if (fact := _fact(e)) is not None:
+            lg["facts"].append((e["at"], fact))
+    order = sorted(logs, key=lambda name: logs[name]["first"])
+    out = {}
+    for i, name in enumerate(order):
+        later = {f for other in order[i + 1 :] for _, f in logs[other]["facts"]}
+        again = sorted(at for at, f in logs[name]["facts"] if f in later)
+        if again:
+            saves = [at for at in logs[name]["saves"] if at <= again[0]]
+            out[name] = max(saves) if saves else logs[name]["first"]
+    return out
+
+
 def _from_log(evs: list[dict[str, Any]], session_id: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     combats: dict[str, dict[str, Any]] = {}
@@ -312,9 +352,13 @@ def _from_log(evs: list[dict[str, Any]], session_id: str) -> list[dict[str, Any]
             add("rest.long", e, {})
         elif k == "level" and data.get("level"):
             add("area", e, {"area": data["level"]})
+    undone = undone_from(evs)
     for ev in out:
         if ev["kind"] == "level.up":
             ev["data"].pop("last", None)
+        since = undone.get(ev["sources"][0]["log"])
+        if since is not None and ev["at"] > since:
+            ev["undone"] = True
     return out
 
 
@@ -373,8 +417,8 @@ def fuse(diffs: list[dict[str, Any]], logs: list[dict[str, Any]]) -> list[dict[s
                 lg["kind"] == "rest.long" and _inside(lg, d) for lg in logs):  # fmt: skip
             continue  # the log has each rest, at its time
         free = d["kind"] == "quest.done"  # it only takes a time: steps already fused count
-        match = [lg for lg in logs
-                 if (free or lg["id"] not in used) and _inside(lg, d) and _same(d, lg)]  # fmt: skip
+        match = [lg for lg in logs if not lg.get("undone") and (free or lg["id"] not in used)
+                 and _inside(lg, d) and _same(d, lg)]  # fmt: skip
         if not match:
             out.append(d)
             continue
@@ -480,7 +524,8 @@ def _approval_changes(logs: list[dict[str, Any]],
         d["delta"] = d["after"] - prev[1] if prev else None
         if d["delta"] is not None and abs(d["delta"]) >= APPROVAL_MIN:
             ev["salience"] = SALIENCE["approval"]
-        last[key] = (ev["at"], d["after"])
+        if not ev.get("undone"):  # the story went on from the total before the reload
+            last[key] = (ev["at"], d["after"])
 
 
 def _write_json(obj: Any, path: Path) -> None:

@@ -292,6 +292,12 @@
             ],
             "title": "Time Quality",
             "type": "string"
+          },
+          "undone": {
+            "default": false,
+            "description": "Lived, then undone by reloading an earlier save",
+            "title": "Undone",
+            "type": "boolean"
           }
         },
         "required": [
