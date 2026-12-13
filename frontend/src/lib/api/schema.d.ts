@@ -106,6 +106,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events
+         * @description Events of the campaign by time; a time without offset is UTC. ``quest_titles`` names the
+         *     quests of the events, from the newest snapshot, when the save had them.
+         */
+        get: operations["events_api_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebuild
+         * @description Drop the index and its cache and build them again from the sources.
+         */
+        post: operations["rebuild_api_events_rebuild_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/export": {
         parameters: {
             query?: never;
@@ -1577,6 +1618,67 @@ export interface components {
              */
             snapshot_id: string | null;
         };
+        /**
+         * CampaignEvent
+         * @description One event of the campaign's index (ADR-014): ids and numbers, no sentences.
+         */
+        CampaignEvent: {
+            /** Actors */
+            actors: components["schemas"]["EventActor"][];
+            /**
+             * At
+             * @description UTC with milliseconds
+             */
+            at: string;
+            /**
+             * At From
+             * @description Windows only: it happened between
+             */
+            at_from?: string | null;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Game Day */
+            game_day?: number | null;
+            /** Game Time S */
+            game_time_s?: number | null;
+            /**
+             * Id
+             * @description Stable across rebuilds: source and hash of the reference
+             */
+            id: string;
+            /**
+             * Kind
+             * @description quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area
+             */
+            kind: string;
+            /** Salience */
+            salience: number;
+            /** Session Id */
+            session_id: string | null;
+            /** Sources */
+            sources: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Time Quality
+             * @enum {string}
+             */
+            time_quality: "exact" | "estimated" | "window";
+        };
+        /** CampaignEvents */
+        CampaignEvents: {
+            /** Events */
+            events: components["schemas"]["CampaignEvent"][];
+            /**
+             * Quest Titles
+             * @description Titles of the events' quests, when known
+             */
+            quest_titles: {
+                [key: string]: string;
+            };
+        };
         /** CampaignInfo */
         CampaignInfo: {
             /** Campaign Id */
@@ -2077,6 +2179,17 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+        };
+        /** EventActor */
+        EventActor: {
+            /** Character */
+            character?: string | null;
+            /** Name */
+            name: string;
+            /** Player */
+            player?: string | null;
+            /** Template */
+            template?: string | null;
         };
         /** ExportPreview */
         ExportPreview: {
@@ -3821,6 +3934,88 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    events_api_events_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                session?: string | null;
+                kind?: string[] | null;
+                min_salience?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignEvents"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    rebuild_api_events_rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignEvents"];
                 };
             };
             /** @description Unauthorized */

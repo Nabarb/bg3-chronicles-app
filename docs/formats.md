@@ -479,6 +479,70 @@ a dialog 2.5 hours before it about 45 minutes late. The order of the dialogs is 
 API: `GET /api/sessions/{id}/timeline` (404 `recording_missing`); CLI:
 `bg3c session timeline <id> [--json]`.
 
+## Campaign events (`bg3chronicles.events`, M3-09)
+
+What happened in the campaign, from every source, in one small index for the timeline
+(ADR-014). Derived and rebuildable: deleting `events/` loses nothing.
+
+```
+events/meta.json             # schema_version (EVENTS_SCHEMA_VERSION 1), key, sources, counts
+events/index.jsonl           # one event per line, sorted by at, then id
+events/diffs/<a>__<b>.json   # cache: events of the diff between two snapshots, their approval
+```
+
+**Sources.**
+- *Diff between consecutive snapshots* of the campaign's playthrough: `quest.new` (with its
+  `steps`), `quest.step`, `quest.done`, `level.up` (`before`, `after`), `party.join`,
+  `party.leave`, `approval` (`companion`, `towards`, `before`, `after`, `delta`; only changes of 5
+  points or more), `death` of a named character (`ecs.dead_globals`), `rest.long` (`count`, from
+  `days_passed`). The diff only says the fact happened between the two saves: `at_from` is the
+  first save, `at` the second, `time_quality` `window`.
+- *Dialog rolls*: the dialogs of the second snapshot that the first has not, one `roll` per roll
+  (`skill`, `ability`, `success`, `passive`, `dialog`, `speaker`, `place`), timed as in the session
+  timeline: counted back from the second save by game time (`estimated`, with `game_time_s` and
+  `game_day`), else the window.
+- *Chronicle logs* of the sessions (`events/<session id>/chronicle.jsonl`), `exact`: `combat`
+  (`combat`, `end` or null when the log has no end, `rounds`, `kills`, `downed`), `kill` by the
+  party (actors: killer, then target), `downed`, `death` and `resurrect` of party members,
+  `level.up` of the party (level-ups of one character less than 2 minutes apart, as in a respec,
+  are one event with `count`), `quest.step` (`quest`, `step`), `approval`, `crime` of the party
+  (`crime`; actors: the criminals, then the victim), `rest.long`, `area` (`area`, the game's level
+  name). The logger writes approval as the new total: the change is counted from the pair's
+  previous total in the log, else from the newest snapshot before.
+- Transcript lines, hits, spells, turns and statuses stay in the session's own sources, for the
+  zoom (ADR-014).
+
+**Fusion.** The same fact seen by a diff and by a log becomes one event when the log's time falls
+inside the diff's window, with 2 minutes of tolerance: the diff's `id` and data, the log's `at`,
+`exact`, both `sources`. New quests and steps match by quest and step; a completed quest takes the
+time of the quest's last step in the log (the step stays an event of its own); level-ups match by
+character (template, else name) and approval by companion and character, the last change giving
+the time; a long rest of the diff is dropped when the log has one in the window. A log level-up
+inside a window whose diff shows no level gained for that character was a respec and is left out.
+
+**Salience** (only 2 and 3 enter the index): 3 for `quest.new`, `quest.done`, `level.up`,
+`resurrect` and the `death` of a party member; 2 for everything else listed above, including the
+`death` of a named character seen by the diff.
+
+**Event**: `id` (`diff:`, `dialog:` or `log:` and a hash of the reference: the same on every
+rebuild), `kind`, `at` (UTC with milliseconds), `at_from` (windows only), `time_quality`
+(`exact`, `estimated`, `window`), `game_time_s` and `game_day` (rolls), `session_id` (the session
+whose interval, plus 15 minutes, holds `at`; null otherwise and for sessions of precision `day`),
+`actors` (`name`, and `template`, `character`, `player` from `campaign.toml` as it is when the
+index is built: by the log's game id or the diff's template, else by name), `salience`, `data`
+(ids and numbers only: text is composed where it is shown, in the user's language) and `sources`
+(`{"diff": [a, b], "section"}`, `{"dialog", "t", "snapshot"}`, `{"log", "n", "session"}`).
+
+**Up to date.** The index is checked whenever it is read: its `key` hashes the snapshots of the
+playthrough (ids and save times), each session's interval and logs (`sha256`), `campaign.toml`
+and the schema. When it differs the index is rebuilt, computing only the diffs of pairs of
+snapshots not in the cache. Quest titles are game text and never stored: the API returns them
+apart, from the newest snapshot (`quest_titles`, when the save was extracted with the lookup
+tables). API: `GET /api/events?from=&to=&session=&kind=&min_salience=` (`{events,
+quest_titles}`; a time without offset is UTC), `POST /api/events/rebuild`. CLI:
+`bg3c events list [--session ID] [--kind K]... [--min-salience N] [--from T] [--to T]` (local
+times; `~` marks an estimated time, `…` a window) and `bg3c events rebuild`.
+
 ## Language model (`bg3chronicles.write`, M2-08)
 
 The journal is written by a language model behind one interface, `LLMBackend`

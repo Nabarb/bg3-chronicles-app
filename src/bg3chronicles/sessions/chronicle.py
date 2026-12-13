@@ -247,7 +247,7 @@ def remove(store: SessionStore, session_id: str, name: str,
 # --------------------------------------------------------------------------- normalized
 
 
-def _people(cfg: CampaignConfig | None) -> tuple[dict[str, Any], dict[str, Any]]:
+def people(cfg: CampaignConfig | None) -> tuple[dict[str, Any], dict[str, Any]]:
     by_template, by_name = {}, {}
     names = collections.Counter(c.name for c in cfg.characters) if cfg else {}
     for c in cfg.characters if cfg else []:
@@ -257,7 +257,7 @@ def _people(cfg: CampaignConfig | None) -> tuple[dict[str, Any], dict[str, Any]]
     return by_template, by_name
 
 
-def _actor(value: Any, people: tuple[dict[str, Any], dict[str, Any]]) -> Any:
+def actor(value: Any, people: tuple[dict[str, Any], dict[str, Any]]) -> Any:
     if not isinstance(value, dict) or "id" not in value:
         return value
     by_template, by_name = people
@@ -274,9 +274,9 @@ def normalize(record: dict[str, Any], log: str, cfg_people: Any) -> dict[str, An
     data = {k: v for k, v in record.items() if k not in _RAW}
     for key in ACTORS:
         if key in data:
-            data[key] = _actor(data[key], cfg_people)
+            data[key] = actor(data[key], cfg_people)
     if isinstance(data.get("criminals"), list):
-        data["criminals"] = [_actor(c, cfg_people) for c in data["criminals"]]
+        data["criminals"] = [actor(c, cfg_people) for c in data["criminals"]]
     return {"at": intervals.iso_ms(when), "log": log, "n": record.get("n"),
             "kind": record.get("k"), "data": data}  # fmt: skip
 
@@ -289,14 +289,14 @@ def rebuild(store: SessionStore, session_id: str, cfg: CampaignConfig | None = N
     if not logs:
         target.unlink(missing_ok=True)
         return 0
-    people = _people(cfg)
+    known = people(cfg)
     events = []
     for log in logs:
         path = copy_path(store, session_id, log["log"])
         if not path.is_file():
             continue
         for raw in path.read_text(encoding="utf-8").splitlines():
-            ev = normalize(json.loads(raw), log["log"], people) if raw.strip() else None
+            ev = normalize(json.loads(raw), log["log"], known) if raw.strip() else None
             if ev is not None:
                 events.append(ev)
     events.sort(key=lambda e: (e["at"], e["log"], e["n"]))

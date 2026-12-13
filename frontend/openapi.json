@@ -195,6 +195,144 @@
         "title": "CampaignConfigView",
         "type": "object"
       },
+      "CampaignEvent": {
+        "description": "One event of the campaign's index (ADR-014): ids and numbers, no sentences.",
+        "properties": {
+          "actors": {
+            "items": {
+              "$ref": "#/components/schemas/EventActor"
+            },
+            "title": "Actors",
+            "type": "array"
+          },
+          "at": {
+            "description": "UTC with milliseconds",
+            "title": "At",
+            "type": "string"
+          },
+          "at_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Windows only: it happened between",
+            "title": "At From"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "game_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Day"
+          },
+          "game_time_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Time S"
+          },
+          "id": {
+            "description": "Stable across rebuilds: source and hash of the reference",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area",
+            "title": "Kind",
+            "type": "string"
+          },
+          "salience": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Salience",
+            "type": "integer"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "sources": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "time_quality": {
+            "enum": [
+              "exact",
+              "estimated",
+              "window"
+            ],
+            "title": "Time Quality",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "time_quality",
+          "session_id",
+          "actors",
+          "salience",
+          "data",
+          "sources"
+        ],
+        "title": "CampaignEvent",
+        "type": "object"
+      },
+      "CampaignEvents": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "quest_titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Titles of the events' quests, when known",
+            "title": "Quest Titles",
+            "type": "object"
+          }
+        },
+        "required": [
+          "events",
+          "quest_titles"
+        ],
+        "title": "CampaignEvents",
+        "type": "object"
+      },
       "CampaignInfo": {
         "properties": {
           "campaign_id": {
@@ -1358,6 +1496,52 @@
           "code"
         ],
         "title": "ErrorDetail",
+        "type": "object"
+      },
+      "EventActor": {
+        "properties": {
+          "character": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EventActor",
         "type": "object"
       },
       "ExportPreview": {
@@ -5667,6 +5851,183 @@
         "summary": "Compare",
         "tags": [
           "diff"
+        ]
+      }
+    },
+    "/api/events": {
+      "get": {
+        "description": "Events of the campaign by time; a time without offset is UTC. ``quest_titles`` names the\nquests of the events, from the newest snapshot, when the save had them.",
+        "operationId": "events_api_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_salience",
+            "required": false,
+            "schema": {
+              "default": 2,
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Min Salience",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignEvents"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Events",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/rebuild": {
+      "post": {
+        "description": "Drop the index and its cache and build them again from the sources.",
+        "operationId": "rebuild_api_events_rebuild_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignEvents"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rebuild",
+        "tags": [
+          "events"
         ]
       }
     },

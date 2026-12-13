@@ -102,6 +102,11 @@ All notable changes to BG3 Chronicles. The format follows
   pause) and the Chronicle logs; one click creates the session, with its logs. When the app
   guessed the evenings wrong, the session page merges another session into this one or splits
   it at a time. Also `bg3c session proposals|merge|split`.
+- **Campaign events:** one index of what happened in the campaign, for the coming timeline:
+  quests, level-ups, deaths, combats, kills, rolls in dialogs, approval changes, rests and more,
+  from the differences between saves and from the Chronicle logs, with the same fact seen by
+  both counted once at the log's exact time. Each event has its session, its characters and
+  players, and a salience from 1 to 3. For now from the command line: `bg3c events list|rebuild`.
 
 ### Changed
 

@@ -19,6 +19,7 @@ from bg3chronicles.api.models import ErrorBody, Health, PageReport
 from bg3chronicles.api.routers import (
     campaign,
     diff,
+    events,
     export,
     jobs,
     journal,
@@ -71,6 +72,7 @@ def create_app(ctx: AppContext) -> FastAPI:
         journal.router,
         llm.router,
         diff.router,
+        events.router,
         export.router,
         jobs.router,
     ):

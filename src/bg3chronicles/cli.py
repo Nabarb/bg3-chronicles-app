@@ -21,6 +21,7 @@ from typing import Any, TextIO
 
 from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles import config as config_mod
+from bg3chronicles import events as campaign_events
 from bg3chronicles import gamepaths, library
 from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.campaign import CampaignConfigError
@@ -46,7 +47,10 @@ from bg3chronicles.transcribe.engine import DEVICES
 from bg3chronicles.transcribe.models import DEFAULT_MODEL, MODELS, model_installed
 
 DEV_PORT = 8765  # same as bg3chronicles.api.gui.DEV_PORT (not imported: the API loads lazily)
-COMMANDS = ("gui", "setup", "campaign", "library", "saves", "snapshot", "session", "diff", "export")
+COMMANDS = (
+    "gui", "setup", "campaign", "library", "saves", "snapshot", "session", "events", "diff",
+    "export",
+)  # fmt: skip
 
 
 class CliError(Exception):
@@ -292,6 +296,21 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     lkey.add_argument("provider", choices=["anthropic", "openai"])
     lkey.add_argument("--remove", action="store_true", help=t("cli_llm_key_remove", loc))
     command(lactions, "check", "cli_llm_check")
+
+    evc = command(sub, "events", "cli_events")
+    evactions = evc.add_subparsers(dest="action", metavar="{list,rebuild}")
+    evl = command(evactions, "list", "cli_events_list")
+    evl.add_argument(
+        "--session", metavar=t("cli_session_id", loc), help=t("cli_events_session", loc)
+    )
+    evl.add_argument("--kind", action="append", metavar="KIND", help=t("cli_events_kind", loc))
+    evl.add_argument("--min-salience", type=int, choices=(1, 2, 3), default=2,
+                     help=t("cli_events_salience", loc))  # fmt: skip
+    evl.add_argument("--from", dest="start", metavar="TIME", help=t("cli_events_from", loc))
+    evl.add_argument("--to", dest="end", metavar="TIME", help=t("cli_events_to", loc))
+    campaign_option(evl)
+    evr = command(evactions, "rebuild", "cli_events_rebuild")
+    campaign_option(evr)
 
     diff = command(sub, "diff", "cli_diff")
     diff.add_argument("ids", nargs="*", metavar=t("cli_snapshot_id", loc),
@@ -1044,6 +1063,55 @@ def _rewrite(
     env.say("cli_draft_saved", file=written["file"])
 
 
+_MARK = {"exact": " ", "estimated": "~", "window": "…"}
+
+
+def _event_text(env: Env, ev: dict[str, Any], titles: dict[str, str]) -> str:
+    """One event in the user's language, composed from its kind and data (ADR-014)."""
+    data, names = ev["data"], [a.get("character") or a["name"] for a in ev["actors"]]
+    detail = ""
+    if data.get("before") is not None and data.get("after") is not None:
+        detail = f"{data['before']} → {data['after']}"
+    elif data.get("delta") is not None:
+        detail = f"{data['delta']:+d}"
+    elif (data.get("count") or 1) > 1:
+        detail = f"×{data['count']}"  # noqa: RUF001  a times sign, as in the GUI
+    params = {
+        "who": ", ".join(names[:1] if ev["kind"] == "kill" else names) or "—",
+        "target": names[1] if len(names) > 1 else "—",
+        "quest": titles.get(data.get("quest") or "") or data.get("quest") or "—",
+        "step": data.get("step") or "—", "detail": detail,
+        "companion": data.get("companion") or "—", "towards": data.get("towards") or "—",
+        "skill": data.get("skill") or data.get("ability") or "—",
+        "result": t("cli_event_passed" if data.get("success") else "cli_event_failed", env.locale),
+        "rounds": data.get("rounds", 0), "kills": data.get("kills", 0),
+        "downed": data.get("downed", 0), "crime": data.get("crime") or "—",
+        "area": data.get("area") or "—",
+    }  # fmt: skip
+    key = "cli_event_" + ev["kind"].replace(".", "_")  # one message per kind in events.KINDS
+    return t(key, env.locale, **params)
+
+
+def cmd_events(env: Env, args: argparse.Namespace) -> None:
+    store = SessionStore.open(env.store(args.campaign))
+    if args.action == "rebuild":
+        env.say("cli_events_rebuilt", count=len(campaign_events.rebuild(store)))
+        return
+    found = campaign_events.query(
+        campaign_events.index(store), _local_to_utc(args.start) if args.start else None,
+        _local_to_utc(args.end) if args.end else None, args.session, args.kind,
+        args.min_salience)  # fmt: skip
+    if not found:
+        env.say("cli_events_none")
+        return
+    env.say("cli_events_legend")
+    titles = campaign_events.quest_titles(store)
+    for ev in found:
+        env.say("cli_events_row", time=_local(ev["at"]), mark=_MARK[ev["time_quality"]],
+                session=ev.get("session_id") or "—", salience=ev["salience"],
+                text=_event_text(env, ev, titles))  # fmt: skip
+
+
 def cmd_diff(env: Env, args: argparse.Namespace) -> None:
     store = env.store(args.campaign)
     if len(args.ids) not in (0, 2):
@@ -1175,6 +1243,7 @@ HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
     "session": cmd_session,
     "engine": cmd_engine,
     "llm": cmd_llm,
+    "events": cmd_events,
     "diff": cmd_diff,
     "export": cmd_export,
 }
