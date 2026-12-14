@@ -147,6 +147,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Timeline
+         * @description The campaign timeline (M3-12): sessions, saves and the events of salience 2 and 3, each
+         *     with ``game_s``, game seconds estimated from the saves for the game-time axis.
+         */
+        get: operations["timeline_api_events_timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/export": {
         parameters: {
             query?: never;
@@ -1526,6 +1547,149 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Atlas
+         * @description The campaign timeline (M3-12): sessions, saves and events, salience 2 and 3.
+         */
+        Atlas: {
+            /** Events */
+            events: components["schemas"]["AtlasEvent"][];
+            /**
+             * Game Time
+             * @description Whether any save knows its game time
+             */
+            game_time: boolean;
+            /** Quest Titles */
+            quest_titles: {
+                [key: string]: string;
+            };
+            /** Sessions */
+            sessions: components["schemas"]["AtlasSession"][];
+            /** Snapshots */
+            snapshots: components["schemas"]["AtlasSnapshot"][];
+        };
+        /** AtlasEvent */
+        AtlasEvent: {
+            /** Actors */
+            actors: components["schemas"]["EventActor"][];
+            /**
+             * At
+             * @description UTC with milliseconds
+             */
+            at: string;
+            /**
+             * At From
+             * @description Windows only: it happened between
+             */
+            at_from?: string | null;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Game Day */
+            game_day?: number | null;
+            /**
+             * Game S
+             * @description Game seconds, estimated from the saves
+             */
+            game_s: number | null;
+            /** Game Time S */
+            game_time_s?: number | null;
+            /**
+             * Id
+             * @description Stable across rebuilds: source and hash of the reference
+             */
+            id: string;
+            /**
+             * Kind
+             * @description quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area
+             */
+            kind: string;
+            /** Salience */
+            salience: number;
+            /** Session Id */
+            session_id: string | null;
+            /** Sources */
+            sources: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Time Quality
+             * @enum {string}
+             */
+            time_quality: "exact" | "estimated" | "window";
+            /**
+             * Undone
+             * @description Lived, then undone by reloading an earlier save
+             * @default false
+             */
+            undone: boolean;
+        };
+        /** AtlasSession */
+        AtlasSession: {
+            /** End */
+            end: string;
+            /**
+             * Game Days
+             * @description First and last game day of its saves
+             */
+            game_days: number[] | null;
+            /**
+             * Game From
+             * @description Game seconds at the start, estimated
+             */
+            game_from: number | null;
+            /** Game To */
+            game_to: number | null;
+            /** Label */
+            label: string | null;
+            /**
+             * Nominal
+             * @description No times known: an evening on the day of play
+             */
+            nominal: boolean;
+            /** Number */
+            number: number;
+            /** Played On */
+            played_on: string;
+            /** Session Id */
+            session_id: string;
+            /**
+             * Snapshots
+             * @description Snapshots saved during the session
+             */
+            snapshots: string[];
+            /**
+             * Start
+             * @description UTC with milliseconds
+             */
+            start: string;
+        };
+        /** AtlasSnapshot */
+        AtlasSnapshot: {
+            /**
+             * At
+             * @description Save time, UTC with milliseconds
+             */
+            at: string;
+            /** Game Day */
+            game_day: number | null;
+            /**
+             * Game S
+             * @description Game seconds on the timeline (non-decreasing)
+             */
+            game_s: number | null;
+            /** Game Time S */
+            game_time_s: number | null;
+            /** Label */
+            label: string | null;
+            /** Party Level */
+            party_level: number | null;
+            /** Session Id */
+            session_id: string | null;
+            /** Snapshot Id */
+            snapshot_id: string;
+        };
         /** AudioUrl */
         AudioUrl: {
             /** Expires At */
@@ -4022,6 +4186,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignEvents"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    timeline_api_events_timeline_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Atlas"];
                 };
             };
             /** @description Unauthorized */

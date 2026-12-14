@@ -1,6 +1,378 @@
 {
   "components": {
     "schemas": {
+      "Atlas": {
+        "description": "The campaign timeline (M3-12): sessions, saves and events, salience 2 and 3.",
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AtlasEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "game_time": {
+            "description": "Whether any save knows its game time",
+            "title": "Game Time",
+            "type": "boolean"
+          },
+          "quest_titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Quest Titles",
+            "type": "object"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/AtlasSession"
+            },
+            "title": "Sessions",
+            "type": "array"
+          },
+          "snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/AtlasSnapshot"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions",
+          "snapshots",
+          "events",
+          "quest_titles",
+          "game_time"
+        ],
+        "title": "Atlas",
+        "type": "object"
+      },
+      "AtlasEvent": {
+        "properties": {
+          "actors": {
+            "items": {
+              "$ref": "#/components/schemas/EventActor"
+            },
+            "title": "Actors",
+            "type": "array"
+          },
+          "at": {
+            "description": "UTC with milliseconds",
+            "title": "At",
+            "type": "string"
+          },
+          "at_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Windows only: it happened between",
+            "title": "At From"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "game_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Day"
+          },
+          "game_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Game seconds, estimated from the saves",
+            "title": "Game S"
+          },
+          "game_time_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Time S"
+          },
+          "id": {
+            "description": "Stable across rebuilds: source and hash of the reference",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area",
+            "title": "Kind",
+            "type": "string"
+          },
+          "salience": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Salience",
+            "type": "integer"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "sources": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "time_quality": {
+            "enum": [
+              "exact",
+              "estimated",
+              "window"
+            ],
+            "title": "Time Quality",
+            "type": "string"
+          },
+          "undone": {
+            "default": false,
+            "description": "Lived, then undone by reloading an earlier save",
+            "title": "Undone",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "time_quality",
+          "session_id",
+          "actors",
+          "salience",
+          "data",
+          "sources",
+          "game_s"
+        ],
+        "title": "AtlasEvent",
+        "type": "object"
+      },
+      "AtlasSession": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "game_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First and last game day of its saves",
+            "title": "Game Days"
+          },
+          "game_from": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Game seconds at the start, estimated",
+            "title": "Game From"
+          },
+          "game_to": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game To"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "nominal": {
+            "description": "No times known: an evening on the day of play",
+            "title": "Nominal",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "played_on": {
+            "title": "Played On",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "snapshots": {
+            "description": "Snapshots saved during the session",
+            "items": {
+              "type": "string"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          },
+          "start": {
+            "description": "UTC with milliseconds",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "number",
+          "label",
+          "played_on",
+          "start",
+          "end",
+          "nominal",
+          "game_from",
+          "game_to",
+          "game_days",
+          "snapshots"
+        ],
+        "title": "AtlasSession",
+        "type": "object"
+      },
+      "AtlasSnapshot": {
+        "properties": {
+          "at": {
+            "description": "Save time, UTC with milliseconds",
+            "title": "At",
+            "type": "string"
+          },
+          "game_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Day"
+          },
+          "game_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Game seconds on the timeline (non-decreasing)",
+            "title": "Game S"
+          },
+          "game_time_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Time S"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "party_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Level"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "at",
+          "game_time_s",
+          "game_day",
+          "game_s",
+          "label",
+          "party_level",
+          "session_id"
+        ],
+        "title": "AtlasSnapshot",
+        "type": "object"
+      },
       "AudioUrl": {
         "properties": {
           "expires_at": {
@@ -6032,6 +6404,53 @@
           }
         ],
         "summary": "Rebuild",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/timeline": {
+      "get": {
+        "description": "The campaign timeline (M3-12): sessions, saves and the events of salience 2 and 3, each\nwith ``game_s``, game seconds estimated from the saves for the game-time axis.",
+        "operationId": "timeline_api_events_timeline_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Atlas"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Timeline",
         "tags": [
           "events"
         ]
