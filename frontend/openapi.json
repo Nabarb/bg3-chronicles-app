@@ -5151,6 +5151,18 @@
       },
       "TranscriptStatus": {
         "properties": {
+          "job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The transcription of this session still running: its job id",
+            "title": "Job"
+          },
           "summary": {
             "anyOf": [
               {

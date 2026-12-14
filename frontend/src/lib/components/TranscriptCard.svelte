@@ -2,7 +2,8 @@
   // The transcript of a session's recording (M2-03): each track's state, transcribe the tracks
   // not done yet (a stopped job resumes where it was), the text of one track. Without the engine
   // it offers to turn transcription on (M2-17). Once every track is done, a link to the page that
-  // reads and corrects the whole conversation with the audio (M2-06).
+  // reads and corrects the whole conversation with the audio (M2-06). A transcription still
+  // running when the page opens is followed again, so it can be stopped (M3-18).
   import { api, ApiError, call, type JobView, type Schemas } from '../api/client'
   import { report } from '../errors.svelte'
   import { t } from '../i18n.svelte'
@@ -29,6 +30,10 @@
         call(api.GET('/api/sessions/{session_id}/transcript', { params: { path: { session_id: id } } })),
         call(api.GET('/api/transcription')),
       ])
+      if (status.job && status.job !== job) {
+        const view = await call(api.GET('/api/jobs/{job_id}', { params: { path: { job_id: status.job } } }))
+        void follow(view)
+      }
     } catch (err) {
       report(err)
     }
@@ -57,6 +62,10 @@
       report(err)
       return
     }
+    await follow(view)
+  }
+
+  async function follow(view: JobView): Promise<void> {
     job = view.id
     const end = await track(view).catch(() => null)
     if (end?.state === 'failed') {
@@ -113,8 +122,14 @@
       </p>
       {#if !model.installed}<p class="muted">{t('transcript_first_download', { size: (model.size / 1e9).toFixed(1) })}</p>{/if}
     {/if}
-    {#if jobs.get(job) && (running || jobs.get(job)?.state !== 'done')}
-      <div class="job"><JobCard job={jobs.get(job)!} /></div>
+    <!-- a cancelled transcription leaves the card as it was before -->
+    {#if jobs.get(job) && (running || jobs.get(job)?.state === 'failed')}
+      <div class="job">
+        <JobCard
+          job={jobs.get(job)!}
+          confirmCancel={{ title: t('transcript_cancel_title'), text: t('transcript_cancel_text'), ok: t('transcript_cancel_ok') }}
+        />
+      </div>
     {/if}
     {#if status.summary?.warnings.includes('cuda_failed')}
       <p class="warn" role="alert">{t('transcript_cuda_failed')}</p>

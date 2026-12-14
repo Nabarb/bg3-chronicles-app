@@ -58,6 +58,7 @@ from bg3chronicles.transcribe import runtime
 MAX_RECORDING_BYTES = 16 << 30  # four hours of FLAC from a big group fit
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
+_transcribing: dict[str, str] = {}  # transcript job id -> session id
 
 
 def sessions_or_409(ctx: AppContext) -> SessionStore:
@@ -260,9 +261,14 @@ def transcript(session_id: str, ctx: Ctx) -> dict[str, Any]:
     """Each track of the recording with its transcript state; the summary once all are done."""
     store = sessions_or_409(ctx)
     try:
-        return tr_mod.status(store, session_id)
+        data = tr_mod.status(store, session_id)
     except SessionError as err:
         raise _error(err) from err
+    # the card finds the job again after leaving the page, to follow or cancel it (M3-18)
+    mine = (j for j in ctx.jobs.all() if j.kind == "transcript" and j.finished is None
+            and _transcribing.get(j.id) == session_id)  # fmt: skip
+    data["job"] = next((j.id for j in mine), None)
+    return data
 
 
 @router.get("/{session_id}/transcript/merged", response_model=MergedTranscript)
@@ -446,4 +452,5 @@ def transcribe(session_id: str, ctx: Ctx, redo: bool = False) -> dict[str, Any]:
     options = tr_mod.options_for(ctx.config, campaign, store, session_id)
     job = tr_mod.transcribe_job(store, session_id, ctx.transcriber, options, redo=redo)
     ctx.jobs.add(job, describe=lambda r: r)
+    _transcribing[job.id] = session_id
     return ctx.jobs.view(job)

@@ -2,9 +2,12 @@
   import type { JobView } from '../api/client'
   import { t } from '../i18n.svelte'
   import { cancel, TERMINAL } from '../jobs.svelte'
+  import ConfirmDialog from './ConfirmDialog.svelte'
   import ProgressBar from './ProgressBar.svelte'
 
-  let { job }: { job: JobView } = $props()
+  // confirmCancel: ask before cancelling (a transcription loses the track in progress, M3-18)
+  let { job, confirmCancel }: { job: JobView; confirmCancel?: { title: string; text: string; ok: string } } = $props()
+  let asking = $state(false)
   const p = $derived(job.progress)
   const running = $derived(!TERMINAL.has(job.state))
   const tone = $derived(job.state === 'done' ? 'good' : job.state === 'failed' ? 'bad' : '')
@@ -26,9 +29,15 @@
   </div>
   <ProgressBar done={p?.done} total={p?.total} label={t(`job_kind_${job.kind}`)} />
   {#if running}
-    <button onclick={() => cancel(job.id)}>{t('job_cancel')}</button>
+    <button onclick={() => (confirmCancel ? (asking = true) : cancel(job.id))}>{t('job_cancel')}</button>
   {/if}
 </div>
+
+{#if confirmCancel}
+  <ConfirmDialog bind:open={asking} title={confirmCancel.title} confirmLabel={confirmCancel.ok} danger onconfirm={() => cancel(job.id)}>
+    <p>{confirmCancel.text}</p>
+  </ConfirmDialog>
+{/if}
 
 <style>
   .job {

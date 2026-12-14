@@ -121,6 +121,10 @@ All notable changes to BG3 Chronicles. The format follows
   can still choose either by hand on the session page; **Automatic** goes back to the rules.
   Existing sessions keep their snapshots: their files are converted when the campaign opens, and
   the old version is kept beside them as `session.v1.json`.
+- **Stopping a transcription:** «Cancel» on the transcript card now asks first, and the card
+  finds a transcription still running after you leave the session page and come back, so it can
+  be followed and stopped. Stopped, the card is as before: finished tracks are kept and the next
+  run does only the rest.
 
 ## [0.1.0] - 2026-12-05
 

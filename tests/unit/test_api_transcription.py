@@ -10,9 +10,10 @@ from fastapi.testclient import TestClient
 
 from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles.api.context import AppContext
-from bg3chronicles.jobs import Job
+from bg3chronicles.jobs import CancelToken, Job
 from bg3chronicles.snapshots import SnapshotStore
 from bg3chronicles.transcribe import models
+from bg3chronicles.transcribe.engine import Options, Result, SecondsFn
 from tests.synth.craig import build_craig_zip
 from tests.synth.transcriber import FakeTranscriber
 from tests.unit.test_api import AUTH, make, wait
@@ -131,6 +132,53 @@ def test_one_at_a_time(app: tuple[TestClient, AppContext], tmp_path: Path) -> No
     finally:
         gate.set()
         blocker.wait(10)
+
+
+def test_cancel_and_resume(app: tuple[TestClient, AppContext], tmp_path: Path) -> None:
+    """M3-18: the status names the running job (the card finds it again after leaving the page);
+    cancelled in the second track, the first stays done and the next run does only the rest."""
+    import threading
+    import time
+
+    c, ctx = app
+    started = threading.Event()
+
+    class Stuck(FakeTranscriber):
+        def transcribe(self, audio: Path, options: Options, done: SecondsFn,
+                       cancel: CancelToken) -> Result:  # fmt: skip
+            if len(self.calls) == 1:  # the second track waits for the cancel
+                self.calls.append(audio.name)
+                started.set()
+                while True:
+                    cancel.check()
+                    time.sleep(0.01)
+            return super().transcribe(audio, options, done, cancel)
+
+    ctx.transcriber = fake = Stuck()
+    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
+    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    other = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    url = f"/api/sessions/{sid}/transcript"
+    assert c.get(url, headers=AUTH).json()["job"] is None
+
+    job_id = c.post(url, headers=AUTH).json()["id"]
+    assert started.wait(10)
+    assert c.get(url, headers=AUTH).json()["job"] == job_id
+    other_zip = build_craig_zip(tmp_path / "other.zip", extra={"other.txt": b"x"}).read_bytes()
+    r = c.post(f"/api/sessions/{other}/recording", content=other_zip, headers=AUTH)
+    assert wait(c, r.json()["id"])["state"] == "done"
+    assert c.get(f"/api/sessions/{other}/transcript", headers=AUTH).json()["job"] is None  # mine
+
+    c.post(f"/api/jobs/{job_id}/cancel", headers=AUTH)
+    assert wait(c, job_id)["state"] == "cancelled"
+    st = c.get(url, headers=AUTH).json()
+    assert st["job"] is None and [t["done"] for t in st["tracks"]] == [True, False, False]
+
+    ctx.transcriber = again = FakeTranscriber()
+    assert wait(c, c.post(url, headers=AUTH).json()["id"])["state"] == "done"
+    assert len(again.calls) == 2 and fake.calls[0] not in again.calls  # the first is not redone
+    assert all(t["done"] for t in c.get(url, headers=AUTH).json()["tracks"])
 
 
 def test_bad_campaign_toml_still_transcribes(app: tuple[TestClient, AppContext],
