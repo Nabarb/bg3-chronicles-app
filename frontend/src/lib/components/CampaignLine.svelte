@@ -4,7 +4,8 @@
   // 2 and 3 on request); events of an attempt undone by a reload hang above the line on a dashed
   // branch. Buttons, drag and the horizontal wheel (or Shift + wheel: the page keeps the vertical
   // one) slide the window; it stops at the campaign's ends. Hover or keyboard focus highlights a
-  // mark and opens a bubble; a click or Enter opens the session (or the save).
+  // mark and opens a bubble; a click or Enter opens the session's lanes below (M3-13), at the event
+  // for an event, or the save's snapshot.
   import { scaleLinear } from 'd3-scale'
   import { onMount } from 'svelte'
   import { api, call } from '../api/client'
@@ -12,6 +13,9 @@
   import { href } from '../router.svelte'
   import { DAY, HOUR, type AxisMode } from '../timeline/axis'
   import { buildModel, eventText, GROUPS, groupOf, type Atlas, type Filters, type Group } from '../timeline/model'
+
+  // selected: the session whose lanes are open; onselect opens a session's lanes, at a second from its start
+  let { selected = null, onselect }: { selected?: string | null; onselect?: (sessionId: string, at?: number) => void } = $props()
 
   let atlas = $state<Atlas | null>(null)
   let failed = $state(false)
@@ -97,7 +101,9 @@
     }
     shown = mode
     hot = null
-    moveTo(latest(), false)
+    // the selected session, else the latest
+    const sel = model.sessions.find((p) => p.s.session_id === selected)
+    moveTo(sel ? model.axis.t((sel.u0 + sel.u1) / 2) - LEN / 2 : latest(), false)
   })
 
   // labels ------------------------------------------------------------------------------------------
@@ -146,8 +152,12 @@
   const same = (a: Item | null, type: Item['type'], i: number): boolean => !!a && a.type === type && a.i === i
   function open(it: Item): void {
     if (!model) return
-    if (it.type === 'save') location.hash = href('snapshots', model.saves[it.i].x.snapshot_id)
-    else if (it.session >= 0) location.hash = href('sessions', model.sessions[it.session].s.session_id)
+    if (it.type === 'save') return void (location.hash = href('snapshots', model.saves[it.i].x.snapshot_id))
+    if (it.session < 0) return
+    const s = model.sessions[it.session].s
+    const at = it.type === 'event' ? Math.max(0, (Date.parse(model.events[it.i].ev.at) - Date.parse(s.start)) / 1000) : undefined
+    if (onselect) onselect(s.session_id, at)
+    else location.hash = href('sessions', s.session_id)
   }
 
   // pointer: drag and wheel slide the window -------------------------------------------------------
@@ -267,6 +277,7 @@
             <g
               class="session"
               class:hot={same(hot, 'session', i) || hot?.session === i}
+              class:selected={p.s.session_id === selected}
               class:nominal={p.s.nominal}
               onpointerenter={() => (hot = { type: 'session', i, u: p.u0, session: i })}
               onpointerleave={() => (hot = null)}
@@ -430,6 +441,11 @@
   }
   .session.nominal rect {
     stroke-dasharray: 4 3;
+  }
+  .session.selected rect {
+    fill-opacity: 0.45;
+    stroke: var(--gold-strong);
+    stroke-width: 2;
   }
   .session.hot rect {
     fill-opacity: 0.34;

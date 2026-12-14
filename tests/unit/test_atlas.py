@@ -1,4 +1,5 @@
-"""The campaign timeline (M3-12): sessions, saves and events with an estimated game time."""
+"""The campaign timeline (M3-12): sessions, saves and events with an estimated game time; the
+session lanes (M3-13): speech, saves and the minor events of a session."""
 
 from __future__ import annotations
 
@@ -6,12 +7,23 @@ import datetime as dt
 import json
 from pathlib import Path
 
+import pytest
+
 from bg3chronicles import atlas
 from bg3chronicles import events as E
-from bg3chronicles.sessions import SessionStore
+from bg3chronicles.campaign import config as cc
+from bg3chronicles.sessions import SessionError, SessionStore
+from bg3chronicles.sessions import chronicle as C
+from bg3chronicles.sessions import transcript as T
 from bg3chronicles.snapshots import SnapshotStore
+from bg3chronicles.transcribe.engine import Options
+from tests.synth.transcriber import FakeTranscriber
 from tests.unit.test_api import AUTH, make
+from tests.unit.test_chronicle import ANNIE, ANNIE_GAME, SHART, rec, who, write_sitting
+from tests.unit.test_events import GOBLIN
 from tests.unit.test_events import store as store
+from tests.unit.test_sessions import add_snapshot
+from tests.unit.test_timeline import session as recorded
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -90,4 +102,127 @@ def test_frontend_has_a_message_per_kind() -> None:
     for lang in ("en", "it"):
         messages = json.loads((ROOT / "frontend" / "messages" / f"{lang}.json").read_text("utf-8"))
         for kind in E.KINDS:
+            assert "timeline_event_" + kind.replace(".", "_") in messages, (lang, kind)
+
+
+# --------------------------------------------------------------------------- session lanes (M3-13)
+
+VOLO = "CAMP_VoloOperation_ba7c506d-c743-5dc9-7d98-eeea7b4ef2a2"
+FIRST = [
+    rec(0, "2026-12-17 21:00:00.0000000", "session_start", version="0.3.0"),
+    rec(1, "2026-12-17 21:00:10.0000000", "dialog_start", dialog=VOLO, instance=7),
+    rec(2, "2026-12-17 21:00:40.0000000", "dialog_end", dialog=VOLO, instance=7),
+    rec(3, "2026-12-17 21:00:50.0000000", "short_rest", who=who(ANNIE_GAME, "Annie")),
+    rec(4, "2026-12-17 21:00:50.5000000", "short_rest", who=who(SHART, "Shadowheart")),
+    rec(5, "2026-12-17 21:00:51.0000000", "short_rest", who=who(SHART, "Shadowheart")),
+    rec(6, "2026-12-17 21:01:00.0000000", "game_state", to="Save"),
+    rec(7, "2026-12-17 21:02:00.0000000", "item", item="Gold", who=who(ANNIE_GAME, "Annie")),
+    rec(8, "2026-12-17 21:02:01.0000000", "item", item="Potion", who=who(ANNIE_GAME, "Annie")),
+    rec(9, "2026-12-17 21:02:02.0000000", "item", item="Club", who=GOBLIN),
+    rec(10, "2026-12-17 21:05:00.0000000", "dialog_start", dialog="Open", instance=8),
+    rec(11, "2026-12-17 21:06:00.0000000", "quest", quest="Q9", step="s"),
+    rec(12, "2026-12-17 21:07:00.0000000", "game_state", to="Save"),
+    rec(13, "2026-12-17 21:10:00.0000000", "short_rest", who=who(ANNIE_GAME, "Annie")),
+]  # fmt: skip
+LATER = [  # reloaded from the save of 21:01: Q9 again
+    rec(0, "2026-12-17 21:20:00.0000000", "session_start", version="0.3.0"),
+    rec(1, "2026-12-17 21:25:00.0000000", "quest", quest="Q9", step="s"),
+]  # fmt: skip
+
+
+@pytest.fixture
+def logged(tmp_path: Path) -> tuple[SessionStore, str]:
+    snaps = SnapshotStore.open(tmp_path / "campaign")
+    add_snapshot(snaps, "a", "2026-12-17T21:01:20Z", label="Rest")  # the save of 21:01
+    add_snapshot(snaps, "b", "2026-12-17T21:15:00Z")  # no marker in the log
+    (snaps.dir / "a" / "state.json").write_text('{"game_time_s": 50, "game_day": 3}', "utf-8")
+    people = [cc.Character(ANNIE, "Annie", "player", "Calcalaida"),
+              cc.Character(SHART, "Shadowheart", "companion")]  # fmt: skip
+    cc.save(cc.CampaignConfig(players=[cc.Player("Calcalaida", "calc")], characters=people),
+            snaps.root)  # fmt: skip
+    store = SessionStore.open(snaps)
+    root = tmp_path / "chronicle"
+    write_sitting(root, "20261217210000", FIRST)
+    write_sitting(root, "20261217212000", LATER)
+    sid = store.create(number=6, played_on="2026-12-17")["session_id"]
+    C.import_logs(store, sid, root, None, cc.load(snaps.root))
+    return store, sid
+
+
+def test_lanes_from_the_log(logged: tuple[SessionStore, str]) -> None:
+    store, sid = logged
+    d = atlas.lanes(store, sid)
+    assert (d["number"], d["start"], d["nominal"], d["has_log"]) == (
+        6, "2026-12-17T21:00:00.000Z", False, True)  # fmt: skip
+    assert d["duration_s"] == 1500 and d["recording"] is None and d["speech"] == []
+    # saves: the log's markers with their snapshot, then the snapshot the log has not
+    assert [(s["t"], s["snapshot_id"], s["undone"]) for s in d["saves"]] == [
+        (60, "a", False), (420, None, True), (900, "b", False)]  # fmt: skip
+    assert d["saves"][0]["label"] == "Rest" and d["saves"][0]["game_day"] == 3
+    minor = [e for e in d["events"] if e["salience"] == 1]
+    assert [(e["kind"], e["t"], e["t_end"], e.get("undone", False)) for e in minor] == [
+        ("dialog", 10, 40, False), ("rest.short", 50, None, False),
+        ("item", 121, None, True), ("dialog", 300, None, True),
+        ("rest.short", 600, None, True)]  # fmt: skip
+    volo, rest = minor[:2]
+    assert volo["data"] == {"dialog": "CAMP_VoloOperation", "end": "2026-12-17T21:00:40.000Z"}
+    assert volo["session_id"] == sid and volo["time_quality"] == "exact"
+    # one short rest of the party, its members resolved through campaign.toml
+    assert [(a["name"], a.get("player")) for a in rest["actors"]] == [
+        ("Annie", "Calcalaida"), ("Shadowheart", None)]  # fmt: skip
+    assert minor[2]["data"] == {"item": "Potion"}  # gold and the goblin's club are left out
+    # the index's events of the session, with their seconds
+    steps = [e for e in d["events"] if e["kind"] == "quest.step"]
+    assert [(e["t"], e.get("undone", False)) for e in steps] == [(360, True), (1500, False)]
+    assert [e["t"] for e in d["events"]] == sorted(e["t"] for e in d["events"])
+
+
+def test_lanes_from_the_recording(tmp_path: Path) -> None:
+    store, sid = recorded(tmp_path)
+    state = store.snapshots.path("s04") / "state.json"  # the index reads real dialogs only
+    data = json.loads(state.read_text("utf-8"))
+    data["dialogs"] = [d for d in data["dialogs"] if isinstance(d, dict)]
+    state.write_text(json.dumps(data), "utf-8")
+    T.transcribe_session(store, sid, FakeTranscriber(), Options(model="small"))
+    d = atlas.lanes(store, sid)
+    assert d["has_log"] is False and d["recording"]["offset_s"] == 0
+    assert [t["number"] for t in d["recording"]["tracks"]] == [1, 2, 3]
+    assert d["speech"][0] == {"track": 1, "t": 0.0, "end": 0.9, "text": "1-nabarb 0"}
+    assert {line["track"] for line in d["speech"]} == {1, 2, 3}
+    assert [(s["t"], s["snapshot_id"]) for s in d["saves"]] == [(300.0, "s04")]
+    # without a log: the save's dialogs without rolls, estimated (with rolls: the index's rolls)
+    dialogs = [e for e in d["events"] if e["kind"] == "dialog"]
+    assert [(e["t"], e["data"]["dialog"], e["time_quality"]) for e in dialogs] == [
+        (300.0, "Unnamed", "estimated")]  # fmt: skip
+
+
+def test_lanes_without_times(tmp_path: Path) -> None:
+    store = SessionStore.open(SnapshotStore.open(tmp_path / "campaign"))
+    sid = store.create(number=1, played_on="2026-11-19")["session_id"]
+    d = atlas.lanes(store, sid)
+    assert d["nominal"] and d["duration_s"] == 3 * 3600
+    assert d["saves"] == [] and d["events"] == [] and d["speech"] == []
+    with pytest.raises(SessionError, match="session_not_found"):
+        atlas.lanes(store, "nope")
+
+
+def test_lanes_api(logged: tuple[SessionStore, str], tmp_path: Path) -> None:
+    store, sid = logged
+    c, _ = make(tmp_path / "app", campaign=store.snapshots)
+    r = c.get(f"/api/events/sessions/{sid}", headers=AUTH)
+    assert r.status_code == 200 and r.json()["session_id"] == sid
+    assert len(r.json()["saves"]) == 3
+    r = c.get("/api/events/sessions/nope", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "session_not_found"
+
+
+def test_dialog_name() -> None:
+    assert atlas._dialog_name(VOLO) == "CAMP_VoloOperation"
+    assert atlas._dialog_name("Plain_name") == "Plain_name" and atlas._dialog_name(None) == ""
+
+
+def test_frontend_has_the_minor_kinds() -> None:
+    for lang in ("en", "it"):
+        messages = json.loads((ROOT / "frontend" / "messages" / f"{lang}.json").read_text("utf-8"))
+        for kind in ("dialog", "rest.short", "item"):
             assert "timeline_event_" + kind.replace(".", "_") in messages, (lang, kind)

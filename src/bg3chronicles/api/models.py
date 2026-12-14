@@ -1047,6 +1047,60 @@ class AtlasSnapshot(BaseModel):
     session_id: str | None
 
 
+class LaneEvent(CampaignEvent):
+    """An event of the session lanes: the index's (salience 2 and 3) or a minor one (1: dialog,
+    rest.short, item), never written to the index."""
+
+    t: float = Field(description="Seconds from the start of the session")
+    t_from: float | None = Field(description="Windows: the start of the window, in seconds")
+    t_end: float | None = Field(description="Combats and dialogs: their end, in seconds")
+
+
+class LaneTrack(BaseModel):
+    number: int
+    player: str | None
+    username: str
+
+
+class LaneRecording(BaseModel):
+    offset_s: float = Field(description="Start of the recording, in seconds from the session's")
+    duration_s: float
+    tracks: list[LaneTrack]
+
+
+class LaneLine(BaseModel):
+    track: int
+    t: float
+    end: float
+    text: str
+
+
+class LaneSave(BaseModel):
+    t: float
+    snapshot_id: str | None = Field(description="The campaign's snapshot of this save, if any")
+    label: str | None
+    game_day: int | None
+    undone: bool = Field(description="A save of a sitting undone by reloading an earlier save")
+
+
+class SessionLanes(BaseModel):
+    """One session for the session lanes (M3-13); times in seconds from its start."""
+
+    session_id: str
+    number: int
+    label: str | None
+    start: str = Field(description="UTC with milliseconds")
+    end: str
+    nominal: bool
+    duration_s: float
+    recording: LaneRecording | None
+    speech: list[LaneLine]
+    saves: list[LaneSave]
+    events: list[LaneEvent]
+    has_log: bool = Field(description="The session has Chronicle logs")
+    quest_titles: dict[str, str]
+
+
 class Atlas(BaseModel):
     """The campaign timeline (M3-12): sessions, saves and events, salience 2 and 3."""
 

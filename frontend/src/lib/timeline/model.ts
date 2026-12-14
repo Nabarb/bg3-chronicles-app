@@ -66,7 +66,7 @@ function gameDay(saves: AtlasSnapshot[]): number {
 
 /** One event in the interface language, composed from its kind and data (ADR-014: no sentences
  * on disk). The same messages as the command line's `bg3c events list`. */
-export function eventText(ev: AtlasEvent, titles: Record<string, string>): string {
+export function eventText(ev: Pick<AtlasEvent, 'kind' | 'data' | 'actors'>, titles: Record<string, string>): string {
   const data = ev.data as Record<string, unknown>
   const str = (v: unknown): string => (typeof v === 'string' && v ? v : '—')
   const num = (v: unknown): number => (typeof v === 'number' ? v : 0)
@@ -93,5 +93,7 @@ export function eventText(ev: AtlasEvent, titles: Record<string, string>): strin
     downed: num(data.downed),
     crime: str(data.crime),
     area: str(data.area),
+    dialog: str(data.dialog),
+    item: str(data.item),
   })
 }

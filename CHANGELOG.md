@@ -115,6 +115,10 @@ All notable changes to BG3 Chronicles. The format follows
 - **Campaign timeline:** on the Campaign page, one line with the sessions, the saves and the key
   events, about a month at a time, in real time or game time. Filters by kind of event, the undone
   attempts on a branch of their own, details on hover or keyboard focus; a click opens the session.
+- **Session lanes:** a click on a session of the campaign line opens it below, minute by minute:
+  who was speaking, dialogs and rolls, combats, quests and progress, saves and rests, with the
+  minor events too (every dialog, short rests, items picked up). Zoom down to a minute, details on
+  hover, and the players' audio from any point, all tracks together, each one mutable.
 
 ### Changed
 
