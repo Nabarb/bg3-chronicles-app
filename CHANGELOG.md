@@ -97,6 +97,10 @@ All notable changes to BG3 Chronicles. The format follows
   changed there. The session shows the combats, kills, downs, deaths and level-ups, each character
   matched to its player, and the log's times sharpen when the session was played. Also
   `bg3c session chronicle`.
+- **Chronicle mod 0.3.0** (`legacy/BG3Chronicle/Chronicle.lua`): records leaving the game,
+  writes its last lines to disk within 20 seconds even when nothing happens, and notes the game
+  engine's clock at every save and every 5 minutes, to estimate game time between saves. The
+  save's own game time cannot be read from the mod.
 - **Evenings without a session:** the Sessions page lists the evenings of play that no session
   holds yet, worked out from the saves (one load of the game is one sitting, even across a long
   pause) and the Chronicle logs; one click creates the session, with its logs. When the app

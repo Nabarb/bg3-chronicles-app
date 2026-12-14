@@ -408,8 +408,24 @@ custom characters is not. Kinds: `session_start` (`version`, `session`), `combat
 `cast`, `reaction`, `status`, `roll`, `dialog_start`, `dialog_end`, `approval` (`companion`,
 `toward`, `value`), `level_up`, `long_rest`, `short_rest`, `joined_party`, `left_party`, `gold`
 (`delta`), `item`, `quest` (`quest`, `step`), `level`, `crime` (`victim`, `criminals`),
-`game_state` (`from`, `to`: `Running -> Save` is a save, ADR-014), `error`. The logger records
-neither game time nor quitting the game: both are M3-16 (0.3.0).
+`game_state` (`from`, `to`: `Running -> Save` is a save, ADR-014), `error`.
+
+**Logger 0.3.0 (M3-16)** adds, to the lines above:
+
+- `game_clock` (`engine`, `ticks`, `state`): the engine clock, at the first tick and then every
+  5 minutes. `engine` is `Ext.Events.Tick`'s time in seconds (3 decimals), `ticks` its tick count,
+  `state` the last game state seen. Both start again with every Lua state (every load).
+- `engine` and `ticks` on every `game_state` line, so each save marker carries the engine clock.
+- `shutdown` (`state`, `engine`, `ticks`): the Lua state ends, written at once. That is quitting
+  the game, going back to the menu or loading a save; a load starts a new sitting, so the last
+  `shutdown` of an evening is the exit from the game.
+- In quiet stretches the buffer reaches the disk within 20 seconds even when no new line comes.
+
+The save's game time (`CurrentGameTime` in the journal, `game_time_s` in a snapshot) is not
+reachable from Lua: neither the Script Extender nor Osiris exposes it. `engine` is logged so that
+the app can line it up with the game time of the saves (the first `game_state` to `Save` after a
+load gives the offset); how closely it follows the game time is checked on the first evening
+played with 0.3.0.
 
 **Import.** The app only reads those folders. A sitting goes to the session whose interval is
 nearest, within 3 hours, else to the session played on its day of play; one already in a session

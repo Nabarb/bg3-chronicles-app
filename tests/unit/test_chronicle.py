@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from bg3chronicles import events
 from bg3chronicles.campaign import config as cc
 from bg3chronicles.schemas import CHRONICLE_SCHEMA_VERSION
 from bg3chronicles.sessions import SessionStore
@@ -210,6 +211,37 @@ def test_import_normalize_and_summary(store: SessionStore, logs: Path) -> None:
     assert not C.events_path(store, sid).exists() and C.events(store, sid) == []
     with pytest.raises(C.ChronicleError, match="chronicle_not_found"):
         C.remove(store, sid, "20261203212848")
+
+
+def test_logger_0_3(store: SessionStore, tmp_path: Path) -> None:
+    """Logger 0.3.0 (M3-16): the engine clock on the state changes and every few minutes, the end
+    of the Lua state; the import keeps them, the index of the events ignores them."""
+    root = tmp_path / "chronicle3"
+    write_sitting(root, "20261217210000", [
+        rec(0, "2026-12-17 21:00:00.0000000", "session_start", version="0.3.0"),
+        rec(1, "2026-12-17 21:00:00.0330000", "game_clock", engine=10.0, ticks=300, state=None),
+        rec(2, "2026-12-17 21:05:00.0330000", "game_clock", engine=310.0, ticks=9300,
+            state="Running"),
+        rec(3, "2026-12-17 21:06:00.0000000", "game_state", to="Save", engine=370.0, ticks=11100),
+        rec(4, "2026-12-17 21:06:01.5000000", "game_state", to="Running", engine=371.5),
+        rec(5, "2026-12-17 21:07:00.0000000", "shutdown", state="Running", engine=430.0),
+    ])  # fmt: skip
+    (sit,) = C.scan(root)
+    assert sit.version == "0.3.0" and sit.version in C.KNOWN_VERSIONS
+    assert sit.saves == ["2026-12-17T21:06:00.000Z"] and sit.last == "2026-12-17T21:07:00.000Z"
+    sid = store.create(number=6, played_on="2026-12-17")["session_id"]
+    assert C.import_logs(store, sid, root) == ["20261217210000"]
+    evs = C.events(store, sid)
+    assert [e["kind"] for e in evs][-1] == "shutdown" and evs[3]["data"]["engine"] == 370.0
+    assert events._from_log(evs, sid) == []  # nothing for the timeline
+
+
+def test_logger_copies() -> None:
+    """The two copies of the logger are the same and log a version the app knows."""
+    base = Path(__file__).parents[2] / "legacy" / "BG3Chronicle"
+    lua = (base / "Chronicle.lua").read_bytes()
+    assert lua == (base / "Mods/BG3Chronicle/ScriptExtender/Lua/Chronicle.lua").read_bytes()
+    assert f'C.version = "{C.KNOWN_VERSIONS[-1]}"'.encode() in lua
 
 
 def test_recording_and_log_together(store: SessionStore, logs: Path) -> None:
