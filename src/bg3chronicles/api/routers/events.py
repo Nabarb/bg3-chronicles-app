@@ -8,9 +8,10 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
 
+from bg3chronicles import atlas
 from bg3chronicles import events as ev_mod
 from bg3chronicles.api.deps import Ctx, campaign_or_409
-from bg3chronicles.api.models import CampaignEvents
+from bg3chronicles.api.models import Atlas, CampaignEvents
 from bg3chronicles.sessions import SessionStore
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -38,6 +39,13 @@ def events(ctx: Ctx, from_: From = None, to: datetime.datetime | None = None,
     titles = ev_mod.quest_titles(store)
     quests = sorted({e["data"]["quest"] for e in found if e["data"].get("quest")})
     return {"events": found, "quest_titles": {q: titles[q] for q in quests if titles.get(q)}}
+
+
+@router.get("/timeline", response_model=Atlas)
+def timeline(ctx: Ctx) -> dict[str, Any]:
+    """The campaign timeline (M3-12): sessions, saves and the events of salience 2 and 3, each
+    with ``game_s``, game seconds estimated from the saves for the game-time axis."""
+    return atlas.view(SessionStore.open(campaign_or_409(ctx)))
 
 
 @router.post("/rebuild", response_model=CampaignEvents)

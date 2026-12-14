@@ -108,6 +108,9 @@ All notable changes to BG3 Chronicles. The format follows
   both counted once at the log's exact time. Each event has its session, its characters and
   players, and a salience from 1 to 3. What a reload undid (closing the game after a lost fight)
   is kept apart as undone. For now from the command line: `bg3c events list|rebuild`.
+- **Campaign timeline:** on the Campaign page, one line with the sessions, the saves and the key
+  events, about a month at a time, in real time or game time. Filters by kind of event, the undone
+  attempts on a branch of their own, details on hover or keyboard focus; a click opens the session.
 
 ### Changed
 

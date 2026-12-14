@@ -1013,3 +1013,42 @@ class CampaignEvent(BaseModel):
 class CampaignEvents(BaseModel):
     events: list[CampaignEvent]
     quest_titles: dict[str, str] = Field(description="Titles of the events' quests, when known")
+
+
+class AtlasEvent(CampaignEvent):
+    game_s: float | None = Field(description="Game seconds, estimated from the saves")
+
+
+class AtlasSession(BaseModel):
+    session_id: str
+    number: int
+    label: str | None
+    played_on: str
+    start: str = Field(description="UTC with milliseconds")
+    end: str
+    nominal: bool = Field(description="No times known: an evening on the day of play")
+    game_from: float | None = Field(description="Game seconds at the start, estimated")
+    game_to: float | None
+    game_days: list[int] | None = Field(description="First and last game day of its saves")
+    snapshots: list[str] = Field(description="Snapshots saved during the session")
+
+
+class AtlasSnapshot(BaseModel):
+    snapshot_id: str
+    at: str = Field(description="Save time, UTC with milliseconds")
+    game_time_s: int | None
+    game_day: int | None
+    game_s: float | None = Field(description="Game seconds on the timeline (non-decreasing)")
+    label: str | None
+    party_level: int | None
+    session_id: str | None
+
+
+class Atlas(BaseModel):
+    """The campaign timeline (M3-12): sessions, saves and events, salience 2 and 3."""
+
+    sessions: list[AtlasSession]
+    snapshots: list[AtlasSnapshot]
+    events: list[AtlasEvent]
+    quest_titles: dict[str, str]
+    game_time: bool = Field(description="Whether any save knows its game time")

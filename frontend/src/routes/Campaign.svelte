@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The open campaign: its folder and its settings. Opening, creating and switching campaigns
+  // The open campaign: its timeline (M3-12), its folder and its settings. Opening, creating and switching campaigns
   // happen in the library (M3-05).
   import CampaignConfig from '../lib/components/CampaignConfig.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
@@ -16,6 +16,10 @@
 </PageHeader>
 
 {#if openCampaign.loaded}
+  {#if campaign}
+    <!-- d3 and the line load only here (ADR-015) -->
+    {#key campaign.root}{#await import('../lib/components/CampaignLine.svelte') then line}<line.default />{/await}{/key}
+  {/if}
   <section class="card">
     {#if campaign}
       <div class="row"><span class="muted label">{t('campaign_folder')}</span><span>{campaign.root}</span></div>

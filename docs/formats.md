@@ -552,6 +552,33 @@ quest_titles}`; a time without offset is UTC), `POST /api/events/rebuild`. CLI:
 `bg3c events list [--session ID] [--kind K]... [--min-salience N] [--from T] [--to T]` (local
 times; `~` marks an estimated time, `…` a window, `(undone)` an undone event) and `bg3c events rebuild`.
 
+### Campaign timeline (`bg3chronicles.atlas`, M3-12)
+
+Nothing on disk: `GET /api/events/timeline` reads the store and the events index and returns
+what the campaign line draws (ADR-015): `sessions` (number, label, `start` and `end` in UTC,
+`nominal` when only the day of play is known, then drawn as an evening from 19:00 UTC, the game
+days of its saves, its snapshots), `snapshots` of the playthrough (save time, `game_time_s` and
+`game_day` from `state.json`, session) and `events` of salience 2 and 3 as in the index, plus
+`quest_titles` and `game_time` (whether any save knows its game time).
+
+**Game time.** Every session bound, save and event has `game_s`, game seconds estimated from
+anchors: each save, and each session's start with the game time of the save before it (the
+game was closed in between). Between two anchors game time is interpolated linearly (slower than
+real time when the table reloaded, still across the days between sessions); before the first
+and after the last anchor it runs with real time. Anchors are made non-decreasing first, so the
+order on the game axis is the order on the real one.
+
+**The line** (Campaign page). Real time, about a month in view, the days between sessions
+compressed to a break with `+N d`; or game time, 8 game days in view (a game day ends with a
+long rest, so its length comes from the saves: game time between the first and last save over
+the days between them). Sessions are bars, saves diamonds, events circles coloured by group;
+salience 3 by default, 2 and 3 with "All"; filters by group; undone events hang above the line
+on a dashed branch and can be hidden. Buttons, drag, the horizontal wheel or Shift + wheel slide
+the window (the vertical wheel scrolls the page). Keyboard: ←/→ between marks, ↑/↓ between
+sessions, Page Up/Down a week (with Shift a month), Home/End, Enter opens the session (a save
+opens its snapshot); announcements go to a live region. Salience 1 is left to the session lanes
+(M3-13).
+
 ## Language model (`bg3chronicles.write`, M2-08)
 
 The journal is written by a language model behind one interface, `LLMBackend`
