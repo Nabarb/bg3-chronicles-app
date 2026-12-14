@@ -23,5 +23,6 @@ CHRONICLE_SCHEMA_VERSION = 1  # events/<session id>/chronicle.jsonl, its header 
 TRACK_TRANSCRIPT_SCHEMA_VERSION = 1
 TRANSCRIPT_SCHEMA_VERSION = 1  # the merged transcript.json (M2-05)
 TIMELINE_SCHEMA_VERSION = 1  # sessions/<id>/timeline.json (M2-07)
+EVENTS_SCHEMA_VERSION = 1  # events/index.jsonl, meta.json and diffs/ of the campaign (M3-09)
 CORRECTIONS_SCHEMA_VERSION = 1  # sessions/<id>/transcript/corrections.json (M2-06)
 DRAFTS_SCHEMA_VERSION = 1  # sessions/<id>/drafts/drafts.json and material files (M2-09)

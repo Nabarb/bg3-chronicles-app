@@ -974,3 +974,42 @@ class JournalPackage(BaseModel):
 
 class JournalLanguageUpdate(BaseModel):
     language: JournalLanguage | None = Field(description="null: follow the interface")
+
+
+# ----------------------------------------------------------------------------- events (M3-09)
+
+
+class EventActor(BaseModel):
+    name: str
+    template: str | None = None
+    character: str | None = None
+    player: str | None = None
+
+
+class CampaignEvent(BaseModel):
+    """One event of the campaign's index (ADR-014): ids and numbers, no sentences."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str = Field(description="Stable across rebuilds: source and hash of the reference")
+    kind: str = Field(description="quest.new, quest.step, quest.done, level.up, party.join, "
+                      "party.leave, approval, death, downed, resurrect, rest.long, roll, "
+                      "combat, kill, crime, area")  # fmt: skip
+    at: str = Field(description="UTC with milliseconds")
+    at_from: str | None = Field(default=None, description="Windows only: it happened between")
+    time_quality: Literal["exact", "estimated", "window"]
+    game_time_s: int | None = None
+    game_day: int | None = None
+    session_id: str | None
+    actors: list[EventActor]
+    salience: int = Field(ge=1, le=3)
+    undone: bool = Field(
+        default=False, description="Lived, then undone by reloading an earlier save"
+    )
+    data: dict[str, Any]
+    sources: list[dict[str, Any]]
+
+
+class CampaignEvents(BaseModel):
+    events: list[CampaignEvent]
+    quest_titles: dict[str, str] = Field(description="Titles of the events' quests, when known")
