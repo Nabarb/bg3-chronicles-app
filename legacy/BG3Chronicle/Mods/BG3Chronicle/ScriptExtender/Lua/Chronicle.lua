@@ -14,13 +14,18 @@ if C.loaded then
     return C
 end
 C.loaded = true
-C.version = "0.2.0"
+C.version = "0.3.0"
 C.buffer = {}
 C.part = 0
 C.lines = 0
 C.flushEvery = 25          -- events
 C.flushSeconds = 20        -- or seconds, whichever first
 C.lastFlush = 0
+C.clockEvery = 300         -- seconds between game_clock lines
+C.lastClock = 0
+C.engine = nil             -- engine time of the last tick, seconds (Ext.Events.Tick)
+C.ticks = nil
+C.state = nil              -- last server game state seen
 C.names = {}
 
 -- ---------- helpers ----------
@@ -228,10 +233,46 @@ on("CrimeIsRegistered", 8, function(victim, crime, id, evidence, c1, c2, c3, c4)
     C.log("crime", { victim = who(victim), crime = crime, criminals = cr })
 end)
 
--- save on game save/exit as well
+-- ---------- game state, clock, exit ----------
+-- The save's game time (Journal CurrentGameTime) is not reachable from Lua: neither the Script
+-- Extender nor Osiris exposes it (checked 2026-12-14). The engine clock of Ext.Events.Tick is
+-- logged instead, at every change of state and every C.clockEvery seconds, so the app can line it
+-- up with the game time of the saves.
+local function engine()
+    return C.engine and math.floor(C.engine * 1000 + 0.5) / 1000 or nil
+end
+
+-- every change of state writes its block at once: "Running -> Save" is a save (ADR-014)
 pcall(function()
     Ext.Events.GameStateChanged:Subscribe(function(e)
-        C.log("game_state", { from = tostring(e.FromState), to = tostring(e.ToState) })
+        C.state = tostring(e.ToState)
+        C.log("game_state", { from = tostring(e.FromState), to = C.state, engine = engine(), ticks = C.ticks })
+        C.flush()
+    end)
+end)
+
+pcall(function()
+    Ext.Events.Tick:Subscribe(function(e)
+        local ok = pcall(function()
+            C.engine = e.Time.Time
+            C.ticks = e.Time.Ticks
+        end)
+        if not ok then return end
+        local now = mono()
+        if now - C.lastClock >= C.clockEvery * 1000 then
+            C.lastClock = now
+            C.log("game_clock", { engine = engine(), ticks = C.ticks, state = C.state })
+        elseif #C.buffer > 0 and now - C.lastFlush > C.flushSeconds * 1000 then
+            save()  -- quiet stretches: the last lines reach the disk within C.flushSeconds
+        end
+    end)
+end)
+
+-- the Lua state ends: the game quits, goes back to the menu or loads a save (which starts a new
+-- sitting). Written at once, since nothing runs after it.
+pcall(function()
+    Ext.Events.Shutdown:Subscribe(function()
+        C.log("shutdown", { state = C.state, engine = engine(), ticks = C.ticks })
         C.flush()
     end)
 end)
