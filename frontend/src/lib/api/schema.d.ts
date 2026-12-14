@@ -3763,6 +3763,11 @@ export interface components {
         };
         /** TranscriptStatus */
         TranscriptStatus: {
+            /**
+             * Job
+             * @description The transcription of this session still running: its job id
+             */
+            job?: string | null;
             summary: components["schemas"]["TranscriptSummary"] | null;
             /** Tracks */
             tracks: components["schemas"]["TranscriptTrack"][];

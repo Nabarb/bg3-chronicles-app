@@ -622,6 +622,9 @@ class TranscriptSummary(BaseModel):
 class TranscriptStatus(BaseModel):
     tracks: list[TranscriptTrack]
     summary: TranscriptSummary | None
+    job: str | None = Field(
+        default=None, description="The transcription of this session still running: its job id"
+    )
 
 
 class TranscriptSegment(BaseModel):
