@@ -1,9 +1,10 @@
 <script lang="ts">
-  // The open campaign: its timeline (M3-12) with the lanes of a session (M3-13, `#/campaign/<session id>`,
+  // The open campaign: its recap (M3-10), its timeline (M3-12) with the lanes of a session (M3-13, `#/campaign/<session id>`,
   // `…/at/<second>` to open them at an instant), its folder and its settings. Opening, creating and switching campaigns
   // happen in the library (M3-05).
   import CampaignConfig from '../lib/components/CampaignConfig.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import Recap from '../lib/components/Recap.svelte'
   import { loadCampaign, openCampaign } from '../lib/campaign.svelte'
   import { t } from '../lib/i18n.svelte'
   import { href, router } from '../lib/router.svelte'
@@ -23,6 +24,7 @@
 
 {#if openCampaign.loaded}
   {#if campaign}
+    {#key campaign.root}<Recap />{/key}
     <!-- d3 and the line load only here (ADR-015) -->
     {#key campaign.root}{#await import('../lib/components/CampaignLine.svelte') then line}<line.default {selected} onselect={select} />{/await}{/key}
     {#if selected}

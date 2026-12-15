@@ -71,6 +71,7 @@ from typing import Any
 
 from bg3chronicles import campaign
 from bg3chronicles.diff.semantic import semantic_diff
+from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.schemas import EVENTS_SCHEMA_VERSION
 from bg3chronicles.sessions import chronicle, intervals
 from bg3chronicles.sessions.store import SessionStore, _read
@@ -641,9 +642,20 @@ def query(events: list[dict[str, Any]], start: str | None = None, end: str | Non
 
 
 def quest_titles(store: SessionStore) -> dict[str, str]:
-    """Quest titles from the newest snapshot (game text: never stored in the index)."""
+    """Quest titles (game text: never stored in the index): ``quest_titles`` of the newest
+    snapshot's state, then the titles of the newest ``state_text.json`` (where the extraction
+    writes them with the game's texts), without the game's ``%%%`` placeholders."""
     entries = store.snapshots.snapshots()
     ours = intervals.ours(entries, campaign.current_run(store.root, entries))
     if not ours:
         return {}
-    return dict(_state(store, ours[-1]["snapshot_id"]).get("quest_titles") or {})
+    titles = dict(_state(store, ours[-1]["snapshot_id"]).get("quest_titles") or {})
+    for e in reversed(ours):
+        texts = _read(store.snapshots.path(e["snapshot_id"]) / "state_text.json")
+        if texts is None:
+            continue
+        for qid, q in (upgrade_state_text(texts).get("quests") or {}).items():
+            if isinstance(q, dict) and isinstance(q.get("title"), str):
+                titles[qid] = q["title"]
+        break
+    return {q: v for q, v in titles.items() if v and not v.startswith("%%%")}

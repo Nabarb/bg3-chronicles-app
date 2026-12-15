@@ -1101,6 +1101,42 @@ class SessionLanes(BaseModel):
     quest_titles: dict[str, str]
 
 
+class RecapSnapshot(BaseModel):
+    snapshot_id: str
+    save_time: str
+    label: str | None
+    level: str | None = Field(description="The save's area (level), as the game names it")
+    game_day: int | None
+    game_time_s: int | None
+    has_thumbnail: bool
+
+
+class RecapSession(BaseModel):
+    session_id: str
+    number: int
+    label: str | None
+    played_on: str
+    snapshot_before: str | None
+    snapshot_after: str | None
+
+
+class RecapPreviously(BaseModel):
+    source: Literal["cronaca", "events", "none"]
+    items: list[str] = Field(description="Cronaca: the titles of its sections, in order")
+    events: list[CampaignEvent] = Field(description="Without a cronaca: the key events")
+    draft: str | None = Field(description="The cronaca's draft file")
+
+
+class Recap(BaseModel):
+    """The top of the Campaign page (M3-10): the newest snapshot, the last session and what
+    happened in it; no language model."""
+
+    snapshot: RecapSnapshot | None
+    session: RecapSession | None
+    previously: RecapPreviously
+    quest_titles: dict[str, str]
+
+
 class Atlas(BaseModel):
     """The campaign timeline (M3-12): sessions, saves and events, salience 2 and 3."""
 

@@ -86,6 +86,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaign/recap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Campaign Recap
+         * @description The recap (M3-10): the newest snapshot, the last session and "previously on", from its
+         *     cronaca when it has one, else from its key events.
+         */
+        get: operations["campaign_recap_api_campaign_recap_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/diff": {
         parameters: {
             query?: never;
@@ -1479,6 +1500,26 @@ export interface paths {
          *     copy is gone.
          */
         post: operations["regenerate_api_snapshots__snapshot_id__regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/snapshots/{snapshot_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Snapshot Thumbnail
+         * @description The save's screenshot, kept with the snapshot (1280 x 720).
+         */
+        get: operations["snapshot_thumbnail_api_snapshots__snapshot_id__thumbnail_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3133,6 +3174,78 @@ export interface components {
              */
             number?: number | null;
         };
+        /**
+         * Recap
+         * @description The top of the Campaign page (M3-10): the newest snapshot, the last session and what
+         *     happened in it; no language model.
+         */
+        Recap: {
+            previously: components["schemas"]["RecapPreviously"];
+            /** Quest Titles */
+            quest_titles: {
+                [key: string]: string;
+            };
+            session: components["schemas"]["RecapSession"] | null;
+            snapshot: components["schemas"]["RecapSnapshot"] | null;
+        };
+        /** RecapPreviously */
+        RecapPreviously: {
+            /**
+             * Draft
+             * @description The cronaca's draft file
+             */
+            draft: string | null;
+            /**
+             * Events
+             * @description Without a cronaca: the key events
+             */
+            events: components["schemas"]["CampaignEvent"][];
+            /**
+             * Items
+             * @description Cronaca: the titles of its sections, in order
+             */
+            items: string[];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "cronaca" | "events" | "none";
+        };
+        /** RecapSession */
+        RecapSession: {
+            /** Label */
+            label: string | null;
+            /** Number */
+            number: number;
+            /** Played On */
+            played_on: string;
+            /** Session Id */
+            session_id: string;
+            /** Snapshot After */
+            snapshot_after: string | null;
+            /** Snapshot Before */
+            snapshot_before: string | null;
+        };
+        /** RecapSnapshot */
+        RecapSnapshot: {
+            /** Game Day */
+            game_day: number | null;
+            /** Game Time S */
+            game_time_s: number | null;
+            /** Has Thumbnail */
+            has_thumbnail: boolean;
+            /** Label */
+            label: string | null;
+            /**
+             * Level
+             * @description The save's area (level), as the game names it
+             */
+            level: string | null;
+            /** Save Time */
+            save_time: string;
+            /** Snapshot Id */
+            snapshot_id: string;
+        };
         /** Recording */
         Recording: {
             /** Channel */
@@ -4248,6 +4361,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignInfo"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    campaign_recap_api_campaign_recap_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recap"];
                 };
             };
             /** @description Unauthorized */
@@ -7591,6 +7742,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    snapshot_thumbnail_api_snapshots__snapshot_id__thumbnail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
                 };
             };
             /** @description Unauthorized */

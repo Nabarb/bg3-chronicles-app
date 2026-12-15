@@ -116,6 +116,23 @@ def portrait(snapshot_id: str, template: str, ctx: Ctx) -> Response:
     )
 
 
+@router.get(
+    "/{snapshot_id}/thumbnail",
+    response_class=Response,
+    responses={200: {"content": {"image/webp": {}}}},
+)
+def snapshot_thumbnail(snapshot_id: str, ctx: Ctx) -> Response:
+    """The save's screenshot, kept with the snapshot (1280 x 720)."""
+    store = campaign_or_409(ctx)
+    require_snapshot(store, snapshot_id)
+    path = store.path(snapshot_id) / "thumbnail.webp"
+    if not path.is_file():
+        raise ApiError(404, "thumbnail_not_found", save=snapshot_id)
+    return Response(
+        path.read_bytes(), media_type="image/webp", headers={"Cache-Control": "max-age=300"}
+    )
+
+
 @router.delete("/{snapshot_id}", response_model=SnapshotDeleted)
 def delete_snapshot(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
     """Delete a snapshot (to the recycle bin when possible). The original save is untouched and

@@ -568,6 +568,23 @@ quest_titles}`; a time without offset is UTC), `POST /api/events/rebuild`. CLI:
 `bg3c events list [--session ID] [--kind K]... [--min-salience N] [--from T] [--to T]` (local
 times; `~` marks an estimated time, `…` a window, `(undone)` an undone event) and `bg3c events rebuild`.
 
+### Recap (`bg3chronicles.recap`, M3-10)
+
+Nothing on disk: `GET /api/campaign/recap` returns the top of the Campaign page. `snapshot`: the
+newest snapshot of the playthrough (save time, label, the save's area `level`, `game_day`,
+`game_time_s`, `has_thumbnail`; the screenshot is `GET /api/snapshots/{id}/thumbnail`, 404
+`thumbnail_not_found`); the page reads its party and open quests from the snapshot's files.
+`session`: the last session played, by start, with its snapshots before and after.
+`previously`: from the newest cronaca of that session, the `###` titles of its first `##` part
+(numbers, `(00:21–00:44)` times and `[L0001, F01]` sources removed, at most 12; `source:
+"cronaca"`); without one, its key events of the index, salience 3 first then 2, at most 8, undone
+ones left out, in time order (`source: "events"`); else `"none"`. No language model.
+`quest_titles` names the quests of those events and of the newest snapshot.
+
+Quest titles (`events.quest_titles`, also for the timeline) come from the newest snapshot's
+`state.json` `quest_titles`, then from the newest `state_text.json`, where the extraction writes
+the game's texts; the game's `%%%` placeholders are left out.
+
 ### Campaign timeline (`bg3chronicles.atlas`, M3-12)
 
 Nothing on disk: `GET /api/events/timeline` reads the store and the events index and returns

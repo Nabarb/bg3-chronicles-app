@@ -11,7 +11,7 @@ from typing import Any, Literal
 from fastapi import APIRouter
 
 from bg3chronicles import campaign as campaign_cfg
-from bg3chronicles import library
+from bg3chronicles import library, recap
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
@@ -20,6 +20,7 @@ from bg3chronicles.api.models import (
     CampaignInfo,
     CampaignOpen,
     CampaignSettings,
+    Recap,
 )
 from bg3chronicles.api.routers import library as library_routes
 from bg3chronicles.api.routers.snapshots import extraction_inputs
@@ -28,6 +29,7 @@ from bg3chronicles.export import note_paths
 from bg3chronicles.i18n import normalize, system_language
 from bg3chronicles.save import read_characters
 from bg3chronicles.schemas import CHARACTERS_SCHEMA_VERSION
+from bg3chronicles.sessions import SessionStore
 from bg3chronicles.sessions.transcript import prompt_frame
 from bg3chronicles.snapshots import SnapshotStore
 
@@ -112,6 +114,13 @@ def _view(
             note_paths(latest or {"snapshot_id": "…", "session_label": "…"}, locale)
         ),
     }
+
+
+@router.get("/recap", response_model=Recap)
+def campaign_recap(ctx: Ctx) -> dict[str, Any]:
+    """The recap (M3-10): the newest snapshot, the last session and "previously on", from its
+    cronaca when it has one, else from its key events."""
+    return recap.recap(SessionStore.open(campaign_or_409(ctx)))
 
 
 @router.get("/config", response_model=CampaignConfigView)
