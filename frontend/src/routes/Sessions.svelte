@@ -2,7 +2,8 @@
   // Play sessions of the campaign (M2-01), newest first, with the stages each one has done.
   // "New session" creates one from the latest saves, as before, and opens it. Below,
   // the evenings worked out from the saves and the Chronicle logs that no session holds (M3-04):
-  // each one becomes a session with a click.
+  // each one becomes a session with a click, or is dismissed (M3-17): the dismissed ones are
+  // listed apart and can be restored; one that gains a save or a log is proposed again.
   import { api, ApiError, call, type Schemas } from '../lib/api/client'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { report } from '../lib/errors.svelte'
@@ -12,6 +13,7 @@
 
   let list = $state<SessionEntry[] | null>(null)
   let evenings = $state<Schemas['SessionEvening'][]>([])
+  let dismissed = $state<Schemas['SessionEveningDismissed'][]>([])
   let noCampaign = $state(false)
   let busy = $state(false)
 
@@ -19,6 +21,7 @@
     try {
       list = await call(api.GET('/api/sessions'))
       evenings = await call(api.GET('/api/sessions/proposals'))
+      dismissed = await call(api.GET('/api/sessions/proposals/dismissed'))
     } catch (err) {
       if (err instanceof ApiError && err.code === 'no_campaign') noCampaign = true
       else report(err)
@@ -43,6 +46,30 @@
     try {
       const s = await call(api.POST('/api/sessions/proposals/{key}', { params: { path: { key } }, body: {} }))
       go('sessions', s.session_id)
+    } catch (err) {
+      report(err)
+    } finally {
+      busy = false
+    }
+  }
+
+  async function dismiss(key: string): Promise<void> {
+    busy = true
+    try {
+      await call(api.POST('/api/sessions/proposals/{key}/dismiss', { params: { path: { key } } }))
+      await load()
+    } catch (err) {
+      report(err)
+    } finally {
+      busy = false
+    }
+  }
+
+  async function restore(key: string): Promise<void> {
+    busy = true
+    try {
+      await call(api.DELETE('/api/sessions/proposals/dismissed/{key}', { params: { path: { key } } }))
+      await load()
     } catch (err) {
       report(err)
     } finally {
@@ -101,9 +128,28 @@
           <strong>{t('sessions_evening', { day: playedOn(e.played_on), from: time(e.start), to: time(e.end) })}</strong>
           <span class="muted small">{t('sessions_evening_counts', { snapshots: e.snapshots.length, logs: e.logs.length })}</span>
         </span>
+        <button disabled={busy} onclick={() => dismiss(e.key)} title={t('sessions_evening_dismiss_hint')}>{t('sessions_evening_dismiss')}</button>
         <button disabled={busy} onclick={() => accept(e.key)}>{t('sessions_evening_create', { number: e.number })}</button>
       </div>
     {/each}
+  </section>
+{/if}
+
+{#if dismissed.length}
+  <section class="card">
+    <details>
+      <summary>{t('sessions_dismissed', { count: dismissed.length })}</summary>
+      <p class="muted">{t('sessions_dismissed_intro')}</p>
+      {#each [...dismissed].reverse() as e (e.key)}
+        <div class="row">
+          <span class="label">
+            <strong>{t('sessions_evening', { day: playedOn(e.played_on), from: time(e.start), to: time(e.end) })}</strong>
+            <span class="muted small">{t('sessions_evening_counts', { snapshots: e.snapshots.length, logs: e.logs.length })}</span>
+          </span>
+          <button disabled={busy} onclick={() => restore(e.key)}>{t('sessions_evening_restore')}</button>
+        </div>
+      {/each}
+    </details>
   </section>
 {/if}
 
@@ -131,6 +177,13 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    min-height: var(--touch);
+    display: flex;
+    align-items: center;
   }
   .go {
     color: var(--gold);

@@ -35,6 +35,7 @@ from bg3chronicles.api.models import (
     SessionDeleted,
     SessionEntry,
     SessionEvening,
+    SessionEveningDismissed,
     SessionMerge,
     SessionSplit,
     SessionUpdate,
@@ -77,6 +78,7 @@ _STATUS = {
     "chronicle_not_found": 404,
     "chronicle_in_other_session": 409,
     "proposal_not_found": 404,
+    "dismissed_not_found": 404,
     "session_merge_material": 409,
 }
 
@@ -104,6 +106,30 @@ def proposals(ctx: Ctx) -> list[dict[str, Any]]:
     """The evenings of play without a session, from the snapshots and the Chronicle logs in the
     game's folder (ADR-014); replaces ``/proposal``."""
     return evenings.proposals(sessions_or_409(ctx), ctx.chronicle_root())
+
+
+@router.get("/proposals/dismissed", response_model=list[SessionEveningDismissed])
+def dismissed_proposals(ctx: Ctx) -> list[dict[str, Any]]:
+    """The dismissed evenings that are still the same (M3-17)."""
+    return evenings.dismissed(sessions_or_409(ctx), ctx.chronicle_root())
+
+
+@router.post("/proposals/{key}/dismiss", response_model=SessionEveningDismissed)
+def dismiss_proposal(key: str, ctx: Ctx) -> dict[str, Any]:
+    """Stop proposing an evening; only ``sessions/dismissed.json`` is written."""
+    try:
+        return evenings.dismiss(sessions_or_409(ctx), key, ctx.chronicle_root())
+    except SessionError as err:
+        raise _error(err) from err
+
+
+@router.delete("/proposals/dismissed/{key}", status_code=204)
+def restore_proposal(key: str, ctx: Ctx) -> None:
+    """Propose a dismissed evening again."""
+    try:
+        evenings.restore(sessions_or_409(ctx), key)
+    except SessionError as err:
+        raise _error(err) from err
 
 
 @router.post("/proposals/{key}", response_model=Session, status_code=201)

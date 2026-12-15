@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 import send2trash
 
-from bg3chronicles.schemas import SNAPSHOT_META_SCHEMA_VERSION
+from bg3chronicles.schemas import SESSION_DISMISSED_SCHEMA_VERSION, SNAPSHOT_META_SCHEMA_VERSION
 from bg3chronicles.sessions import SessionError, SessionStore
 from bg3chronicles.sessions import chronicle as C
 from bg3chronicles.sessions import evenings as E
@@ -57,7 +57,8 @@ def two_evenings(tmp_path: Path) -> SessionStore:
 
 def test_two_evenings_two_proposals(two_evenings: SessionStore, tmp_path: Path) -> None:
     got = E.proposals(two_evenings, tmp_path / "no-logs")
-    assert [(p["key"], p["start"], p["end"], p["played_on"], p["snapshots"], p["number"])
+    assert all(len(p["key"]) == 22 and p["key"][15] == "-" for p in got)
+    assert [(p["key"][:15], p["start"], p["end"], p["played_on"], p["snapshots"], p["number"])
             for p in got] == [
         ("20261203T194000", "2026-12-03T19:40:00.000Z", "2026-12-03T23:58:03.000Z",
          "2026-12-03", ["a0", "a1", "a2", "a3"], 1),
@@ -172,6 +173,78 @@ def test_split(two_evenings: SessionStore, tmp_path: Path) -> None:
         E.split(two_evenings, new["session_id"], "2026-12-03T23:00:00Z")
 
 
+# ----------------------------------------------------------------------------- dismissed (M3-17)
+
+
+def test_dismiss_survives_a_reopen_and_restore_brings_it_back(
+    two_evenings: SessionStore, tmp_path: Path
+) -> None:
+    root = tmp_path / "no-logs"
+    SnapshotStore.open(two_evenings.root)  # brings the hand-written metas up to date first
+    snaps_before = {p: p.read_bytes() for p in two_evenings.snapshots.dir.rglob("*") if p.is_file()}
+    first, second = E.proposals(two_evenings, root)
+    got = E.dismiss(two_evenings, first["key"], root)
+    assert got["key"] == first["key"] and got["dismissed_at"].endswith("Z")
+    data = json.loads((two_evenings.dir / E.DISMISSED).read_text(encoding="utf-8"))
+    assert data["schema_version"] == SESSION_DISMISSED_SCHEMA_VERSION
+    assert [e["key"] for e in data["dismissed"]] == [first["key"]]
+    # "after a restart": a new store on the same folder
+    again = SessionStore.open(SnapshotStore.open(two_evenings.root))
+    assert [p["key"] for p in E.proposals(again, root)] == [second["key"]]
+    assert [p["key"] for p in E.dismissed(again, root)] == [first["key"]]
+    assert len(E.evenings(again, root)) == 2
+    with pytest.raises(SessionError) as err:  # no longer proposed: neither dismissed nor accepted
+        E.dismiss(again, first["key"], root)
+    assert err.value.code == "proposal_not_found"
+    with pytest.raises(SessionError):
+        E.accept(again, first["key"], root)
+    E.restore(again, first["key"])
+    assert [p["key"] for p in E.proposals(again, root)] == [first["key"], second["key"]]
+    assert E.dismissed(again, root) == []
+    with pytest.raises(SessionError) as err:
+        E.restore(again, first["key"])
+    assert err.value.code == "dismissed_not_found"
+    # no snapshot touched, no session created
+    assert {
+        p: p.read_bytes() for p in again.snapshots.dir.rglob("*") if p.is_file()
+    } == snaps_before
+    assert again.sessions() == []
+
+
+def test_a_new_save_changes_the_key_and_proposes_again(
+    two_evenings: SessionStore, tmp_path: Path
+) -> None:
+    root = tmp_path / "chronicle"
+    _, second = E.proposals(two_evenings, root)
+    E.dismiss(two_evenings, second["key"], root)
+    assert len(E.proposals(two_evenings, root)) == 1
+    snap(two_evenings.snapshots, "b2", "2026-12-10T23:59:00Z", load="L3")
+    back = E.proposals(two_evenings, root)[1]
+    assert back["key"] != second["key"] and back["key"][:15] == second["key"][:15]
+    assert "b2" in back["snapshots"] and E.dismissed(two_evenings, root) == []
+    # a log of that evening changes it too
+    E.dismiss(two_evenings, back["key"], root)
+    log(root, "20261210230000", "2026-12-10 23:00:00.0000000", "2026-12-11 00:30:00.0000000")
+    again = E.proposals(two_evenings, root)[1]
+    assert again["key"] != back["key"] and again["logs"] == ["20261210230000"]
+
+
+def test_an_unreadable_dismissed_file_dismisses_nothing(two_evenings: SessionStore,
+                                                         tmp_path: Path) -> None:  # fmt: skip
+    root = tmp_path / "no-logs"
+    two_evenings.dir.mkdir(parents=True, exist_ok=True)
+    path = two_evenings.dir / E.DISMISSED
+    keys = [p["key"] for p in E.proposals(two_evenings, root)]
+    for text in ("{not json", json.dumps({"schema_version": 99, "dismissed": [{"key": keys[0]}]}),
+                 json.dumps([keys[0]])):  # fmt: skip
+        path.write_text(text, encoding="utf-8")
+        assert [p["key"] for p in E.proposals(two_evenings, root)] == keys
+    path.write_text(json.dumps({"schema_version": 1, "dismissed": [{"key": keys[0]}, 3, {}]}),
+                    encoding="utf-8")  # fmt: skip
+    assert [p["key"] for p in E.proposals(two_evenings, root)] == keys[1:]
+    assert E.dismissed(two_evenings, root)[0]["dismissed_at"] is None
+
+
 # ----------------------------------------------------------------------------- API and CLI
 
 
@@ -181,9 +254,22 @@ def test_api(two_evenings: SessionStore, tmp_path: Path) -> None:
     log(root, "20261203220000", "2026-12-03 22:00:00.0000000", "2026-12-03 23:59:00.0000000")
     c, _ = make(tmp_path, campaign=two_evenings.snapshots, chronicle_root=lambda: root)
     got = c.get("/api/sessions/proposals", headers=AUTH).json()
-    assert [p["key"] for p in got] == ["20261203T193000", "20261210T213000"]
+    assert [p["key"][:15] for p in got] == ["20261203T193000", "20261210T213000"]
     r = c.post("/api/sessions/proposals/nope", json={}, headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "proposal_not_found"
+    # dismiss and restore (M3-17)
+    r = c.post(f"/api/sessions/proposals/{got[1]['key']}/dismiss", headers=AUTH)
+    assert r.status_code == 200 and r.json()["dismissed_at"]
+    assert len(c.get("/api/sessions/proposals", headers=AUTH).json()) == 1
+    gone = c.get("/api/sessions/proposals/dismissed", headers=AUTH).json()
+    assert [p["key"] for p in gone] == [got[1]["key"]]
+    r = c.post("/api/sessions/proposals/nope/dismiss", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "proposal_not_found"
+    r = c.delete(f"/api/sessions/proposals/dismissed/{got[1]['key']}", headers=AUTH)
+    assert r.status_code == 204
+    r = c.delete(f"/api/sessions/proposals/dismissed/{got[1]['key']}", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "dismissed_not_found"
+    assert c.get("/api/sessions/proposals/dismissed", headers=AUTH).json() == []
     a = c.post(f"/api/sessions/proposals/{got[0]['key']}", json={}, headers=AUTH)
     assert a.status_code == 201
     sid = a.json()["session_id"]
@@ -215,11 +301,26 @@ def test_cli(tmp_path: Path) -> None:
     none = str(tmp_path / "none")
     code, out, _ = run("session", "proposals", "--folder", none)
     rows = out.splitlines()
-    assert code == 0 and len(rows) == 2 and rows[0].startswith("20261203T194000  2026-12-03")
+    first, second = (r.split()[0] for r in rows)
+    assert code == 0 and len(rows) == 2 and rows[0].startswith(f"{first}  2026-12-03")
+    assert first.startswith("20261203T194000-")
     assert rows[0].endswith("2 snapshots, 0 logs  → session 1")
-    code, out, _ = run("session", "proposals", "--folder", none, "--accept", "20261203T194000")
+    # dismiss, list the dismissed, restore (M3-17)
+    code, out, _ = run("session", "proposals", "--folder", none, "--dismiss", second)
+    assert code == 0 and out == f"Evening {second} dismissed: it is no longer proposed.\n"
+    assert len(run("session", "proposals", "--folder", none)[1].splitlines()) == 1
+    code, out, _ = run("session", "proposals", "--folder", none, "--dismissed")
+    assert code == 0 and out.startswith(f"{second}  2026-12-10")
+    code, out, _ = run("session", "proposals", "--folder", none, "--restore", second)
+    assert code == 0 and out == f"Evening {second} restored: it is proposed again.\n"
+    assert (
+        run("session", "proposals", "--folder", none, "--dismissed")[1] == "No dismissed evening.\n"
+    )
+    code, _, err = run("session", "proposals", "--folder", none, "--restore", second)
+    assert code == 1 and f"No dismissed evening {second}." in err
+    code, out, _ = run("session", "proposals", "--folder", none, "--accept", first)
     assert code == 0 and out == "Session 1 created as 2026-12-03_s01.\n"
-    run("session", "proposals", "--folder", none, "--accept", "20261210T213000")
+    run("session", "proposals", "--folder", none, "--accept", second)
     code, out, _ = run("session", "split", "2026-12-03_s01", "2026-12-03T21:00:00+00:00")
     assert code == 0 and out == "2026-12-03_s01 split: what came after is now 2026-12-03_s02.\n"
     code, out, _ = run("session", "merge", "2026-12-03_s01", "2026-12-03_s02")

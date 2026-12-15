@@ -19,6 +19,7 @@ CONFIG_SCHEMA_VERSION = 2  # 2: the campaign library (M3-05)
 SESSION_SCHEMA_VERSION = 2  # 2: interval and overrides, before/after derived (M3-01)
 SESSION_INDEX_SCHEMA_VERSION = 2  # 2: derived values, keyed to the snapshots (M3-01)
 RECORDING_SCHEMA_VERSION = 1
+SESSION_DISMISSED_SCHEMA_VERSION = 1  # sessions/dismissed.json, the evenings not to propose (M3-17)
 CHRONICLE_SCHEMA_VERSION = 1  # events/<session id>/chronicle.jsonl, its header line (M3-08)
 TRACK_TRANSCRIPT_SCHEMA_VERSION = 1
 TRANSCRIPT_SCHEMA_VERSION = 1  # the merged transcript.json (M2-05)

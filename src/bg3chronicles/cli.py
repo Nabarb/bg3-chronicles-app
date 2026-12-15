@@ -178,7 +178,12 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     sdel.add_argument("--yes", action="store_true", help=t("cli_session_delete_yes", loc))
     campaign_option(sdel)
     spr = command(sactions, "proposals", "cli_session_proposals")
-    spr.add_argument("--accept", metavar="KEY", help=t("cli_proposals_accept_help", loc))
+    sprx = spr.add_mutually_exclusive_group()
+    sprx.add_argument("--accept", metavar="KEY", help=t("cli_proposals_accept_help", loc))
+    sprx.add_argument("--dismiss", metavar="KEY", help=t("cli_proposals_dismiss_help", loc))
+    sprx.add_argument("--restore", metavar="KEY", help=t("cli_proposals_restore_help", loc))
+    sprx.add_argument("--dismissed", action="store_true",
+                      help=t("cli_proposals_dismissed_help", loc))  # fmt: skip
     spr.add_argument("--number", type=int, help=t("cli_session_number", loc))
     spr.add_argument("--folder", help=t("cli_chronicle_folder_help", loc))
     campaign_option(spr)
@@ -646,15 +651,24 @@ def _local_to_utc(text: str) -> str:
 
 
 def _proposals(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
-    """The evenings without a session (M3-04), or create the session of one."""
+    """The evenings without a session (M3-04), or create the session of one; dismiss one,
+    list the dismissed ones or restore one (M3-17)."""
     folder = Path(args.folder) if args.folder else chron.default_root()
     if args.accept:
         s = evenings.accept(store, args.accept, folder, _campaign_or_none(store), args.number)
         env.say("cli_proposals_created", number=s["number"], id=s["session_id"])
         return
-    rows = evenings.proposals(store, folder)
+    if args.dismiss:
+        evenings.dismiss(store, args.dismiss, folder)
+        env.say("cli_proposals_dismissed_done", evening=args.dismiss)
+        return
+    if args.restore:
+        evenings.restore(store, args.restore)
+        env.say("cli_proposals_restored", evening=args.restore)
+        return
+    rows = (evenings.dismissed if args.dismissed else evenings.proposals)(store, folder)
     if not rows:
-        env.say("cli_proposals_none")
+        env.say("cli_proposals_dismissed_none" if args.dismissed else "cli_proposals_none")
     for p in rows:
         env.say("cli_proposals_row", evening=p["key"], day=p["played_on"],
                 start=_local(p["start"]), end=_local(p["end"]),

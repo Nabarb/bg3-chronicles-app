@@ -410,13 +410,22 @@ class Session(SessionEntry):
 class SessionEvening(BaseModel):
     """An evening of play without a session (M3-04, ADR-014): a proposal."""
 
-    key: str = Field(description="Stable while the evening stays the same")
+    key: str = Field(
+        description="The start in UTC and a digest of the evening's content: "
+        "it changes when a save or a log joins the evening"
+    )
     start: str
     end: str
     played_on: str
     snapshots: list[str] = Field(description="Snapshots saved that evening")
     logs: list[str] = Field(description="Chronicle logs of that evening")
     number: int = Field(description="Proposed number: the next free one, the same for all")
+
+
+class SessionEveningDismissed(SessionEvening):
+    """An evening no longer proposed (M3-17)."""
+
+    dismissed_at: str | None = Field(description="When it was dismissed (UTC)")
 
 
 class ProposalAccept(BaseModel):
