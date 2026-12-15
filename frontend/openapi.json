@@ -3722,6 +3722,229 @@
         "title": "ProposalAccept",
         "type": "object"
       },
+      "Recap": {
+        "description": "The top of the Campaign page (M3-10): the newest snapshot, the last session and what\nhappened in it; no language model.",
+        "properties": {
+          "previously": {
+            "$ref": "#/components/schemas/RecapPreviously"
+          },
+          "quest_titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Quest Titles",
+            "type": "object"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapSession"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "snapshot",
+          "session",
+          "previously",
+          "quest_titles"
+        ],
+        "title": "Recap",
+        "type": "object"
+      },
+      "RecapPreviously": {
+        "properties": {
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cronaca's draft file",
+            "title": "Draft"
+          },
+          "events": {
+            "description": "Without a cronaca: the key events",
+            "items": {
+              "$ref": "#/components/schemas/CampaignEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "items": {
+            "description": "Cronaca: the titles of its sections, in order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "cronaca",
+              "events",
+              "none"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "items",
+          "events",
+          "draft"
+        ],
+        "title": "RecapPreviously",
+        "type": "object"
+      },
+      "RecapSession": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "played_on": {
+            "title": "Played On",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "snapshot_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot After"
+          },
+          "snapshot_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Before"
+          }
+        },
+        "required": [
+          "session_id",
+          "number",
+          "label",
+          "played_on",
+          "snapshot_before",
+          "snapshot_after"
+        ],
+        "title": "RecapSession",
+        "type": "object"
+      },
+      "RecapSnapshot": {
+        "properties": {
+          "game_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Day"
+          },
+          "game_time_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Time S"
+          },
+          "has_thumbnail": {
+            "title": "Has Thumbnail",
+            "type": "boolean"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The save's area (level), as the game names it",
+            "title": "Level"
+          },
+          "save_time": {
+            "title": "Save Time",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "save_time",
+          "label",
+          "level",
+          "game_day",
+          "game_time_s",
+          "has_thumbnail"
+        ],
+        "title": "RecapSnapshot",
+        "type": "object"
+      },
       "Recording": {
         "properties": {
           "channel": {
@@ -6563,6 +6786,53 @@
           }
         ],
         "summary": "Open Campaign",
+        "tags": [
+          "campaign"
+        ]
+      }
+    },
+    "/api/campaign/recap": {
+      "get": {
+        "description": "The recap (M3-10): the newest snapshot, the last session and \"previously on\", from its\ncronaca when it has one, else from its key events.",
+        "operationId": "campaign_recap_api_campaign_recap_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Campaign Recap",
         "tags": [
           "campaign"
         ]
@@ -11573,6 +11843,60 @@
           }
         ],
         "summary": "Regenerate",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/snapshots/{snapshot_id}/thumbnail": {
+      "get": {
+        "description": "The save's screenshot, kept with the snapshot (1280 x 720).",
+        "operationId": "snapshot_thumbnail_api_snapshots__snapshot_id__thumbnail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Snapshot Thumbnail",
         "tags": [
           "snapshots"
         ]

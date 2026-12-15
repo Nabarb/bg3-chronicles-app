@@ -115,12 +115,19 @@ All notable changes to BG3 Chronicles. The format follows
 - **Campaign timeline:** on the Campaign page, one line with the sessions, the saves and the key
   events, about a month at a time, in real time or game time. Filters by kind of event, the undone
   attempts on a branch of their own, details on hover or keyboard focus; a click opens the session.
+- **Recap:** the Campaign page opens on where the story stands: the screenshot of the latest save
+  with its area, game day and time played, the party with portraits, levels and classes,
+  "Previously on" from the last session's cronaca (or, without one, its key events), the open
+  quests, and shortcuts to the session, the comparison of its saves, its export and the snapshot.
 - **Session lanes:** a click on a session of the campaign line opens it below, minute by minute:
   who was speaking, dialogs and rolls, combats, quests and progress, saves and rests, with the
   minor events too (every dialog, short rests, items picked up). Zoom down to a minute, details on
   hover, and the players' audio from any point, all tracks together, each one mutable.
 
 ### Changed
+
+- Quest titles on the timeline come from the saves' texts: before, real saves showed the quests'
+  ids.
 
 - The list of recent campaigns in `config.toml` (`recent_campaigns`, at most 8) becomes the
   campaign library (`[[campaigns]]`, schema 2); the old list is converted the first time the app
