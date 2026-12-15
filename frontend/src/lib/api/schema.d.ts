@@ -147,6 +147,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Session Lanes
+         * @description One session for the session lanes (M3-13): transcript lines, saves, the index's events
+         *     and the minor ones (salience 1) read from the session's sources; seconds from its start.
+         */
+        get: operations["session_lanes_api_events_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/timeline": {
         parameters: {
             query?: never;
@@ -2702,6 +2723,128 @@ export interface components {
              */
             step: "blocco" | "cronaca" | "racconto" | "sezione";
         };
+        /**
+         * LaneEvent
+         * @description An event of the session lanes: the index's (salience 2 and 3) or a minor one (1: dialog,
+         *     rest.short, item), never written to the index.
+         */
+        LaneEvent: {
+            /** Actors */
+            actors: components["schemas"]["EventActor"][];
+            /**
+             * At
+             * @description UTC with milliseconds
+             */
+            at: string;
+            /**
+             * At From
+             * @description Windows only: it happened between
+             */
+            at_from?: string | null;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Game Day */
+            game_day?: number | null;
+            /** Game Time S */
+            game_time_s?: number | null;
+            /**
+             * Id
+             * @description Stable across rebuilds: source and hash of the reference
+             */
+            id: string;
+            /**
+             * Kind
+             * @description quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area
+             */
+            kind: string;
+            /** Salience */
+            salience: number;
+            /** Session Id */
+            session_id: string | null;
+            /** Sources */
+            sources: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * T
+             * @description Seconds from the start of the session
+             */
+            t: number;
+            /**
+             * T End
+             * @description Combats and dialogs: their end, in seconds
+             */
+            t_end: number | null;
+            /**
+             * T From
+             * @description Windows: the start of the window, in seconds
+             */
+            t_from: number | null;
+            /**
+             * Time Quality
+             * @enum {string}
+             */
+            time_quality: "exact" | "estimated" | "window";
+            /**
+             * Undone
+             * @description Lived, then undone by reloading an earlier save
+             * @default false
+             */
+            undone: boolean;
+        };
+        /** LaneLine */
+        LaneLine: {
+            /** End */
+            end: number;
+            /** T */
+            t: number;
+            /** Text */
+            text: string;
+            /** Track */
+            track: number;
+        };
+        /** LaneRecording */
+        LaneRecording: {
+            /** Duration S */
+            duration_s: number;
+            /**
+             * Offset S
+             * @description Start of the recording, in seconds from the session's
+             */
+            offset_s: number;
+            /** Tracks */
+            tracks: components["schemas"]["LaneTrack"][];
+        };
+        /** LaneSave */
+        LaneSave: {
+            /** Game Day */
+            game_day: number | null;
+            /** Label */
+            label: string | null;
+            /**
+             * Snapshot Id
+             * @description The campaign's snapshot of this save, if any
+             */
+            snapshot_id: string | null;
+            /** T */
+            t: number;
+            /**
+             * Undone
+             * @description A save of a sitting undone by reloading an earlier save
+             */
+            undone: boolean;
+        };
+        /** LaneTrack */
+        LaneTrack: {
+            /** Number */
+            number: number;
+            /** Player */
+            player: string | null;
+            /** Username */
+            username: string;
+        };
         /** LibraryAdd */
         LibraryAdd: {
             /**
@@ -3430,6 +3573,45 @@ export interface components {
             /**
              * Start
              * Format: date-time
+             */
+            start: string;
+        };
+        /**
+         * SessionLanes
+         * @description One session for the session lanes (M3-13); times in seconds from its start.
+         */
+        SessionLanes: {
+            /** Duration S */
+            duration_s: number;
+            /** End */
+            end: string;
+            /** Events */
+            events: components["schemas"]["LaneEvent"][];
+            /**
+             * Has Log
+             * @description The session has Chronicle logs
+             */
+            has_log: boolean;
+            /** Label */
+            label: string | null;
+            /** Nominal */
+            nominal: boolean;
+            /** Number */
+            number: number;
+            /** Quest Titles */
+            quest_titles: {
+                [key: string]: string;
+            };
+            recording: components["schemas"]["LaneRecording"] | null;
+            /** Saves */
+            saves: components["schemas"]["LaneSave"][];
+            /** Session Id */
+            session_id: string;
+            /** Speech */
+            speech: components["schemas"]["LaneLine"][];
+            /**
+             * Start
+             * @description UTC with milliseconds
              */
             start: string;
         };
@@ -4191,6 +4373,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignEvents"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    session_lanes_api_events_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionLanes"];
                 };
             };
             /** @description Unauthorized */

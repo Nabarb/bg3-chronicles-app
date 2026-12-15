@@ -11,8 +11,9 @@ from fastapi import APIRouter, Query
 from bg3chronicles import atlas
 from bg3chronicles import events as ev_mod
 from bg3chronicles.api.deps import Ctx, campaign_or_409
-from bg3chronicles.api.models import Atlas, CampaignEvents
-from bg3chronicles.sessions import SessionStore
+from bg3chronicles.api.errors import ApiError
+from bg3chronicles.api.models import Atlas, CampaignEvents, SessionLanes
+from bg3chronicles.sessions import SessionError, SessionStore
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -46,6 +47,17 @@ def timeline(ctx: Ctx) -> dict[str, Any]:
     """The campaign timeline (M3-12): sessions, saves and the events of salience 2 and 3, each
     with ``game_s``, game seconds estimated from the saves for the game-time axis."""
     return atlas.view(SessionStore.open(campaign_or_409(ctx)))
+
+
+@router.get("/sessions/{session_id}", response_model=SessionLanes)
+def session_lanes(session_id: str, ctx: Ctx) -> dict[str, Any]:
+    """One session for the session lanes (M3-13): transcript lines, saves, the index's events
+    and the minor ones (salience 1) read from the session's sources; seconds from its start."""
+    store = SessionStore.open(campaign_or_409(ctx))
+    try:
+        return atlas.lanes(store, session_id)
+    except SessionError as err:
+        raise ApiError(404, err.code, **err.params) from err
 
 
 @router.post("/rebuild", response_model=CampaignEvents)

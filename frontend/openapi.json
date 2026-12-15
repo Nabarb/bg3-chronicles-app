@@ -2724,6 +2724,298 @@
         "title": "JournalStep",
         "type": "object"
       },
+      "LaneEvent": {
+        "description": "An event of the session lanes: the index's (salience 2 and 3) or a minor one (1: dialog,\nrest.short, item), never written to the index.",
+        "properties": {
+          "actors": {
+            "items": {
+              "$ref": "#/components/schemas/EventActor"
+            },
+            "title": "Actors",
+            "type": "array"
+          },
+          "at": {
+            "description": "UTC with milliseconds",
+            "title": "At",
+            "type": "string"
+          },
+          "at_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Windows only: it happened between",
+            "title": "At From"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "game_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Day"
+          },
+          "game_time_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Time S"
+          },
+          "id": {
+            "description": "Stable across rebuilds: source and hash of the reference",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area",
+            "title": "Kind",
+            "type": "string"
+          },
+          "salience": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Salience",
+            "type": "integer"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "sources": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "t": {
+            "description": "Seconds from the start of the session",
+            "title": "T",
+            "type": "number"
+          },
+          "t_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Combats and dialogs: their end, in seconds",
+            "title": "T End"
+          },
+          "t_from": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Windows: the start of the window, in seconds",
+            "title": "T From"
+          },
+          "time_quality": {
+            "enum": [
+              "exact",
+              "estimated",
+              "window"
+            ],
+            "title": "Time Quality",
+            "type": "string"
+          },
+          "undone": {
+            "default": false,
+            "description": "Lived, then undone by reloading an earlier save",
+            "title": "Undone",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "time_quality",
+          "session_id",
+          "actors",
+          "salience",
+          "data",
+          "sources",
+          "t",
+          "t_from",
+          "t_end"
+        ],
+        "title": "LaneEvent",
+        "type": "object"
+      },
+      "LaneLine": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "t": {
+            "title": "T",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "track": {
+            "title": "Track",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "track",
+          "t",
+          "end",
+          "text"
+        ],
+        "title": "LaneLine",
+        "type": "object"
+      },
+      "LaneRecording": {
+        "properties": {
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "offset_s": {
+            "description": "Start of the recording, in seconds from the session's",
+            "title": "Offset S",
+            "type": "number"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/LaneTrack"
+            },
+            "title": "Tracks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "offset_s",
+          "duration_s",
+          "tracks"
+        ],
+        "title": "LaneRecording",
+        "type": "object"
+      },
+      "LaneSave": {
+        "properties": {
+          "game_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Day"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The campaign's snapshot of this save, if any",
+            "title": "Snapshot Id"
+          },
+          "t": {
+            "title": "T",
+            "type": "number"
+          },
+          "undone": {
+            "description": "A save of a sitting undone by reloading an earlier save",
+            "title": "Undone",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "t",
+          "snapshot_id",
+          "label",
+          "game_day",
+          "undone"
+        ],
+        "title": "LaneSave",
+        "type": "object"
+      },
+      "LaneTrack": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "player",
+          "username"
+        ],
+        "title": "LaneTrack",
+        "type": "object"
+      },
       "LibraryAdd": {
         "properties": {
           "name": {
@@ -4602,6 +4894,107 @@
         "title": "SessionIntervalEdit",
         "type": "object"
       },
+      "SessionLanes": {
+        "description": "One session for the session lanes (M3-13); times in seconds from its start.",
+        "properties": {
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/LaneEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "has_log": {
+            "description": "The session has Chronicle logs",
+            "title": "Has Log",
+            "type": "boolean"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "nominal": {
+            "title": "Nominal",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "quest_titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Quest Titles",
+            "type": "object"
+          },
+          "recording": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LaneRecording"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saves": {
+            "items": {
+              "$ref": "#/components/schemas/LaneSave"
+            },
+            "title": "Saves",
+            "type": "array"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "speech": {
+            "items": {
+              "$ref": "#/components/schemas/LaneLine"
+            },
+            "title": "Speech",
+            "type": "array"
+          },
+          "start": {
+            "description": "UTC with milliseconds",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "number",
+          "label",
+          "start",
+          "end",
+          "nominal",
+          "duration_s",
+          "recording",
+          "speech",
+          "saves",
+          "events",
+          "has_log",
+          "quest_titles"
+        ],
+        "title": "SessionLanes",
+        "type": "object"
+      },
       "SessionMerge": {
         "properties": {
           "other": {
@@ -6416,6 +6809,64 @@
           }
         ],
         "summary": "Rebuild",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/sessions/{session_id}": {
+      "get": {
+        "description": "One session for the session lanes (M3-13): transcript lines, saves, the index's events\nand the minor ones (salience 1) read from the session's sources; seconds from its start.",
+        "operationId": "session_lanes_api_events_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionLanes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Session Lanes",
         "tags": [
           "events"
         ]

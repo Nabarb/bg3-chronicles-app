@@ -591,9 +591,41 @@ the days between them). Sessions are bars, saves diamonds, events circles colour
 salience 3 by default, 2 and 3 with "All"; filters by group; undone events hang above the line
 on a dashed branch and can be hidden. Buttons, drag, the horizontal wheel or Shift + wheel slide
 the window (the vertical wheel scrolls the page). Keyboard: ←/→ between marks, ↑/↓ between
-sessions, Page Up/Down a week (with Shift a month), Home/End, Enter opens the session (a save
-opens its snapshot); announcements go to a live region. Salience 1 is left to the session lanes
-(M3-13).
+sessions, Page Up/Down a week (with Shift a month), Home/End, Enter opens the session's lanes
+below the line (an event opens them at its time, a save opens its snapshot); announcements go to
+a live region. Salience 1 is left to the session lanes.
+
+### Session lanes (`bg3chronicles.atlas.lanes`, M3-13)
+
+Nothing on disk either: `GET /api/events/sessions/{id}` (404 `session_not_found`) returns one
+session in seconds from its start (`t`): `start`, `end`, `duration_s`, `nominal`; `recording`
+(`offset_s` of the recording from the session's start, `duration_s`, `tracks` with number,
+player and username) and `speech`, the merged transcript's lines (`track`, `t`, `end`, `text`);
+`saves`, the Chronicle log's save markers (`game_state` to `Save`), each with the campaign's
+snapshot saved within 2 minutes of it (`snapshot_id`, `label`, `game_day`) or none, then the
+snapshots of the session that no marker has, and `undone` for the markers of a sitting a reload
+undid; `events`, the index's events of the session plus the **minor events** (salience 1), read
+from the session's sources and never written to the index (ADR-014), each with `t`, `t_from`
+(windows) and `t_end` (combats and dialogs); `has_log` and `quest_titles`.
+
+Minor events, from the Chronicle log: `dialog` (`dialog_start` to `dialog_end` of the same
+instance; `data.dialog` is the dialog's resource without its GUID), `rest.short` (the party's
+short rests within 2 minutes are one, with every member) and `item` (picked up by the party,
+gold aside). They carry `undone` like the index's. Without a log, `dialog` comes from the "after"
+save as in the session timeline (estimated; the dialogs with rolls are the index's `roll`).
+
+**The lanes** (Campaign page, `#/campaign/<session id>`, `…/at/<second>` to open at an instant):
+speech per player (a lane for each track with lines, and for each player's track before its
+transcript), dialogs and rolls (failed rolls in red), combats (windows; kills, downs, deaths,
+resurrections, crimes), quests and progress (quests, levels, party, approval, areas, items),
+saves and rests (a filled diamond for a save with a snapshot, hollow for one only in the log,
+dashed when undone). Speech is drawn as density, single lines under 30 minutes in view. Drag
+pans, Ctrl + wheel (or a pinch) zooms down to a minute, the horizontal wheel or Shift + wheel
+pans; the vertical wheel scrolls the page. A click places the cursor (on a save with a snapshot
+it opens it); **Play** plays the players' tracks together from the cursor, kept in step, each
+lane's speaker button mutes its track, and the view follows the cursor. Keyboard: ←/→ pan, ↑/↓
+or +/− zoom, N/P between the events of salience 2 and 3 and the saves, Home the whole session,
+Space plays or pauses, Enter places the cursor or opens the save, Esc.
 
 ## Language model (`bg3chronicles.write`, M2-08)
 

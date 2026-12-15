@@ -1,14 +1,20 @@
 <script lang="ts">
-  // The open campaign: its timeline (M3-12), its folder and its settings. Opening, creating and switching campaigns
+  // The open campaign: its timeline (M3-12) with the lanes of a session (M3-13, `#/campaign/<session id>`,
+  // `…/at/<second>` to open them at an instant), its folder and its settings. Opening, creating and switching campaigns
   // happen in the library (M3-05).
   import CampaignConfig from '../lib/components/CampaignConfig.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { loadCampaign, openCampaign } from '../lib/campaign.svelte'
   import { t } from '../lib/i18n.svelte'
-  import { href } from '../lib/router.svelte'
+  import { href, router } from '../lib/router.svelte'
 
   const campaign = $derived(openCampaign.info)
   loadCampaign()
+  const selected = $derived(router.param)
+  const at = $derived(router.sub === 'at' && router.item ? Number(router.item) : null)
+  function select(sessionId: string, second?: number): void {
+    location.hash = second != null ? href('campaign', sessionId, 'at', String(Math.round(second))) : href('campaign', sessionId)
+  }
 </script>
 
 <PageHeader eyebrow={t('nav_campaign')} title={campaign ? campaign.name : t('campaign_title_none')}>
@@ -18,7 +24,10 @@
 {#if openCampaign.loaded}
   {#if campaign}
     <!-- d3 and the line load only here (ADR-015) -->
-    {#key campaign.root}{#await import('../lib/components/CampaignLine.svelte') then line}<line.default />{/await}{/key}
+    {#key campaign.root}{#await import('../lib/components/CampaignLine.svelte') then line}<line.default {selected} onselect={select} />{/await}{/key}
+    {#if selected}
+      {#key `${campaign.root}|${selected}`}{#await import('../lib/components/SessionLanes.svelte') then lanes}<lanes.default sessionId={selected} {at} />{/await}{/key}
+    {/if}
   {/if}
   <section class="card">
     {#if campaign}
