@@ -12,6 +12,7 @@ import pytest
 from bg3chronicles import atlas
 from bg3chronicles import events as E
 from bg3chronicles.campaign import config as cc
+from bg3chronicles.schemas import STATE_TEXT_SCHEMA_VERSION
 from bg3chronicles.sessions import SessionError, SessionStore
 from bg3chronicles.sessions import chronicle as C
 from bg3chronicles.sessions import transcript as T
@@ -226,3 +227,121 @@ def test_frontend_has_the_minor_kinds() -> None:
         messages = json.loads((ROOT / "frontend" / "messages" / f"{lang}.json").read_text("utf-8"))
         for kind in ("dialog", "rest.short", "item"):
             assert "timeline_event_" + kind.replace(".", "_") in messages, (lang, kind)
+
+
+# --------------------------------------------------------------------------- the instant (M3-14)
+
+
+def _states(store: SessionStore) -> None:
+    before = {"game_time_s": 1000, "party": [{"name": "Nab", "template": "t1", "level": 3},
+              {"name": "Gale", "template": "t2", "level": 3}],
+              "quests": {"Q1": {"category": "Active", "steps": ["a"]}},
+              "inventory": {"Nab": ["Potion"]},
+              "ecs": {"approval": [{"companion": "Gale",
+                                    "towards": {"Nab": 10, "Riccardo": 5}}]}}  # fmt: skip
+    items = ["Potion"] + [f"Item{i}" for i in range(10)]
+    after = {"game_time_s": 2000, "game_day": 4,
+             "party": [{"name": "Nab", "template": "t1", "level": 4},
+                       {"name": "Karlach", "template": "t3", "level": 4}],
+             "quests": {"Q1": {"category": "CompletedQuests", "steps": ["a"]},
+                        "Q2": {"category": "Active", "steps": []}},
+             "quest_titles": {"Q2": "Rescue the Grand Duke"},
+             "inventory": {"Nab": items},
+             "ecs": {"approval": [{"companion": "Gale", "towards": {"Nab": 15, "Riccardo": 5}}],
+                     "dead_globals": [{"name": "Gnoll", "internal": "S_Gnoll"},
+                                      {"name": None, "internal": None}]}}  # fmt: skip
+    for sid, state in (("s03", before), ("s04", after)):
+        (store.snapshots.path(sid) / "state.json").write_text(json.dumps(state), "utf-8")
+    texts = {
+        "schema_version": STATE_TEXT_SCHEMA_VERSION,
+        "items": {"Item0": "Longsword"},
+        "quests": {"Q1": {"title": "Find the Druid"}},
+    }
+    (store.snapshots.path("s04") / "state_text.json").write_text(json.dumps(texts), "utf-8")
+    (store.snapshots.path("s03") / "state_text.json").write_text('{"schema_version": 99}', "utf-8")
+
+
+def test_instant(tmp_path: Path) -> None:
+    from bg3chronicles.write import drafts
+
+    store, sid = recorded(tmp_path)
+    _states(store)
+    T.transcribe_session(store, sid, FakeTranscriber(), Options(model="small"))
+    merged = T.read_merged(store, sid)
+    assert merged is not None
+    first = merged["lines"][0]["id"]
+    run = drafts.next_run(store, sid)
+    material = drafts.write_material(store, sid, run, {"lines": [first], "facts": [{"id": "F01"}]})
+    text = f"# Cronaca\n\n## Inizio\n\n- Nab parla per primo [{first}, F01]\n- Non citato\n"
+    drafts.add(store, sid, "cronaca", text, run=run, material=material)
+
+    d = atlas.instant(store, sid, 5.0)
+    assert d["session_id"] == sid and d["t"] == 5.0 and d["at"] == "2026-12-03T21:25:12.542Z"
+    assert d["has_recording"] and d["cronaca"] == "cronaca.v001.md"
+    # the nearest snapshot is the one of 21:30, the one before it is the last session's
+    assert d["snapshot"] == {
+        "snapshot_id": "s04", "at": "2026-12-03T21:30:07.542Z", "t": 300.0,
+        "label": "Sessione 04", "game_day": 4, "game_time_s": 2000}  # fmt: skip
+    assert d["previous"]["snapshot_id"] == "s03" and d["previous"]["t"] < 0
+    c = d["changes"]
+    assert c["quests_new"] == ["Rescue the Grand Duke"] and c["quests_completed"] == [
+        "Find the Druid"
+    ]
+    assert c["level_ups"] == [{"name": "Nab", "level": 4}]
+    assert (c["joined"], c["left"], c["deaths"]) == (["Karlach"], ["Gale"], ["Gnoll"])
+    assert c["items"][0] == {"name": "Longsword", "count": 1}
+    assert len(c["items"]) == atlas.INSTANT_ITEMS and c["items_more"] == 2
+    assert c["approval"] == [{"companion": "Gale", "towards": "Nab", "delta": 5}]
+    assert c["summary"]["level_ups"] == 1 and c["summary"]["deaths"] == 2
+    # a minute of transcript either side, each line with the claims of the cronaca citing it
+    assert d["speech"] and all(-55 <= line["t"] <= 65 for line in d["speech"])
+    line = d["speech"][0]
+    assert line["id"] == first and line["start_s"] == 0.0 and line["username"] is not None
+    assert line["cited"] == [{"line": 5, "section": "Inizio", "text": "Nab parla per primo [" +
+                              first + ", F01]"}]  # fmt: skip
+    assert all(not x["cited"] for x in d["speech"][1:])
+    # the events within five minutes: what the save brought, at 300 s
+    kinds = {e["kind"] for e in d["events"]}
+    assert {"quest.new", "quest.done", "level.up"} <= kinds
+    assert {e["t"] for e in atlas.instant(store, sid, 400.0)["events"]} == {300.0}
+    assert atlas.instant(store, sid, 1000.0)["events"] == []
+
+
+def test_instant_without_material(tmp_path: Path) -> None:
+    from bg3chronicles.write import drafts
+
+    store, sid = recorded(tmp_path)  # transcript not yet made: no speech
+    _states(store)
+    drafts.add(store, sid, "cronaca", "# Cronaca", run=1, material="material.v001.json")
+    (store.snapshots.path("s03") / "state.json").unlink()
+    d = atlas.instant(store, sid, -595000.0)  # nearer the first snapshot: nothing before it
+    assert d["snapshot"]["snapshot_id"] == "s03" and d["previous"] is None
+    assert d["changes"] is None and d["cronaca"] == "cronaca.v001.md" and d["speech"] == []
+    d = atlas.instant(store, sid, 300.0)  # the state before is missing: no changes
+    assert d["previous"]["snapshot_id"] == "s03" and d["changes"] is None
+
+
+def test_instant_without_snapshots(tmp_path: Path) -> None:
+    store = SessionStore.open(SnapshotStore.open(tmp_path / "campaign"))
+    sid = store.create(number=1, played_on="2026-11-19")["session_id"]
+    d = atlas.instant(store, sid, 60.0)
+    assert d["snapshot"] is None and d["previous"] is None and d["changes"] is None
+    assert d["speech"] == [] and d["events"] == [] and not d["has_recording"]
+    assert d["cronaca"] is None
+
+
+def test_instant_api(logged: tuple[SessionStore, str], tmp_path: Path) -> None:
+    store, sid = logged
+    c, _ = make(tmp_path / "app", campaign=store.snapshots)
+    r = c.get(f"/api/events/sessions/{sid}/instant", params={"t": 65}, headers=AUTH)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["snapshot"]["snapshot_id"] == "a" and d["previous"] is None
+    # the log's events within five minutes, the dialog of 10-40 s among them
+    assert {e["kind"] for e in d["events"]} >= {"dialog", "rest.short"}
+    r = c.get(f"/api/events/sessions/{sid}/instant", params={"t": 1000}, headers=AUTH)
+    assert r.json()["snapshot"]["snapshot_id"] == "b"
+    assert r.json()["previous"]["snapshot_id"] == "a" and r.json()["changes"] is not None
+    r = c.get("/api/events/sessions/nope/instant", params={"t": 0}, headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "session_not_found"
+    assert c.get(f"/api/events/sessions/{sid}/instant", headers=AUTH).status_code == 422

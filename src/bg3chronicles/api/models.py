@@ -1101,6 +1101,84 @@ class SessionLanes(BaseModel):
     quest_titles: dict[str, str]
 
 
+class InstantSnapshot(BaseModel):
+    snapshot_id: str
+    at: str = Field(description="Save time, UTC with milliseconds")
+    t: float = Field(description="Seconds from the start of the session (negative: before it)")
+    label: str | None
+
+
+class InstantNearest(InstantSnapshot):
+    game_day: int | None
+    game_time_s: int | None
+
+
+class InstantLevel(BaseModel):
+    name: str | None
+    level: int | None
+
+
+class InstantItem(BaseModel):
+    name: str
+    count: int
+
+
+class InstantApproval(BaseModel):
+    companion: str | None
+    towards: str
+    delta: int
+
+
+class InstantChanges(BaseModel):
+    """The semantic diff from the previous snapshot to the nearest, cut short."""
+
+    summary: dict[str, int | None] = Field(description="As the semantic diff's summary")
+    quests_new: list[str] = Field(description="Titles (or ids) of the new quests")
+    quests_completed: list[str]
+    level_ups: list[InstantLevel]
+    joined: list[str | None]
+    left: list[str | None]
+    deaths: list[str] = Field(description="Names of the dead the save knows; see the summary")
+    items: list[InstantItem] = Field(description="Items gained, the first few")
+    items_more: int = Field(description="Items gained beyond those listed")
+    approval: list[InstantApproval] = Field(description="Approval changes, the first few")
+
+
+class InstantCitation(BaseModel):
+    line: int = Field(description="1-based line of the cronaca's draft")
+    section: str | None
+    text: str
+
+
+class InstantLine(BaseModel):
+    id: str
+    track: int
+    player: str | None
+    username: str | None
+    t: float = Field(description="Seconds from the start of the session")
+    end: float
+    start_s: float = Field(description="Start in the track's audio, in seconds")
+    text: str
+    cited: list[InstantCitation] = Field(description="Claims of the latest cronaca citing it")
+
+
+class Instant(BaseModel):
+    """One instant of a session (M3-14): the nearest snapshot and what changed since the one
+    before it, the events within five minutes, a minute of transcript either side."""
+
+    session_id: str
+    t: float
+    at: str = Field(description="UTC with milliseconds")
+    snapshot: InstantNearest | None = Field(description="The campaign's snapshot nearest in time")
+    previous: InstantSnapshot | None = Field(description="The snapshot before the nearest")
+    changes: InstantChanges | None = Field(description="Null when a state is missing")
+    events: list[LaneEvent]
+    speech: list[InstantLine]
+    has_recording: bool
+    cronaca: str | None = Field(description="The latest cronaca's draft file")
+    quest_titles: dict[str, str]
+
+
 class RecapSnapshot(BaseModel):
     snapshot_id: str
     save_time: str

@@ -123,6 +123,11 @@ All notable changes to BG3 Chronicles. The format follows
   who was speaking, dialogs and rolls, combats, quests and progress, saves and rests, with the
   minor events too (every dialog, short rests, items picked up). Zoom down to a minute, details on
   hover, and the players' audio from any point, all tracks together, each one mutable.
+- **Moment inspector:** a click on an event or on any point of the session lanes (or Enter on
+  it) opens that moment below them: the nearest snapshot and what changed since the one before,
+  the events within five minutes, a minute of transcript before and after with its audio, and
+  the claims of the cronaca that cite those lines; with links to the snapshot, the comparison,
+  the journal and the transcript.
 
 ### Changed
 

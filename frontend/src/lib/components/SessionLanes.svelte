@@ -5,16 +5,18 @@
   // SVG: one <path> per lane and style, rebuilt from the visible slice of sorted arrays, so the DOM
   // stays at a few dozen nodes. Drag pans, Ctrl + wheel (or a pinch) zooms, the horizontal wheel or
   // Shift + wheel pans; the vertical wheel is the page's. A click sets the cursor, where the audio
-  // of the players' tracks plays from, in step.
+  // of the players' tracks plays from, in step, and opens the inspector of that instant below
+  // (M3-14): on an event or a save, at its time; elsewhere, at the point of the axis.
   import { scaleLinear } from 'd3-scale'
   import { select } from 'd3-selection'
   import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
-  import { onMount } from 'svelte'
+  import { onMount, tick as settle } from 'svelte'
   import { api, call } from '../api/client'
   import { i18n, t } from '../i18n.svelte'
   import { href } from '../router.svelte'
   import { buildLanes, elapsed, EVENT_LANES, laneOf, lowerBound, ticks, type EventLane, type LaneEvent, type LaneSave, type Mark, type SessionLanes } from '../timeline/lanes'
   import { eventText } from '../timeline/model'
+  import InstantPanel from './InstantPanel.svelte'
 
   let { sessionId, at = null }: { sessionId: string; at?: number | null } = $props()
 
@@ -229,6 +231,31 @@
     return { title: s.label ? `${t('timeline_save')} · ${s.label}` : t('timeline_save'), lines }
   }
 
+  // the inspector of an instant (M3-14) --------------------------------------------------------------
+  let inspecting = $state<number | null>(null)
+  let plot = $state<HTMLDivElement>()
+  function inspectAt(tt: number): void {
+    seek(tt)
+    inspecting = cursor
+    announce = t('instant_opened', { time: when(cursor ?? tt) })
+  }
+  async function closeInspector(): Promise<void> {
+    inspecting = null
+    announce = t('instant_closed')
+    await settle()
+    plot?.focus()
+  }
+  function playFrom(tt: number): void {
+    pause()
+    seek(tt)
+    if (cursor != null && (cursor < dom[0] || cursor > dom[1])) setWindow(cursor - span / 2, cursor + span / 2)
+    void play()
+  }
+  function inspectEvent(tt: number): void {
+    inspectAt(tt)
+    if (tt < dom[0] || tt > dom[1]) setWindow(tt - span / 2, tt + span / 2)
+  }
+
   // hover, click and focus ---------------------------------------------------------------------------
   type Target = { t: number; ev?: LaneEvent; save?: LaneSave; text?: string; who?: string; row: number }
   let hot = $state<Target | null>(null)
@@ -282,8 +309,7 @@
     if (!svg || !downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 3) return // a drag
     const r = svg.getBoundingClientRect()
     const target = targetAt(e.clientX - r.left, e.clientY - r.top)
-    if (target?.save?.snapshot_id) return void (location.hash = href('snapshots', target.save.snapshot_id))
-    seek(target ? target.t : x.invert(e.clientX - r.left))
+    inspectAt(target ? target.t : x.invert(e.clientX - r.left))
   }
   function onWheel(e: WheelEvent): void {
     // Ctrl + wheel (a pinch) is d3-zoom's; the horizontal wheel or Shift + wheel pans; the rest scrolls the page
@@ -322,10 +348,13 @@
       P: () => focusStop(-1),
       ' ': () => (playing ? pause() : void play()),
       Enter: () => {
-        if (focused?.save?.snapshot_id) location.hash = href('snapshots', focused.save.snapshot_id)
-        else if (focused) seek(focused.t)
+        if (focused) inspectAt(focused.t)
+        else if (cursor != null) inspectAt(cursor)
       },
-      Escape: () => (focused = null),
+      Escape: () => {
+        if (inspecting != null) closeInspector()
+        else focused = null
+      },
     }
     if (keys[e.key]) {
       e.preventDefault()
@@ -412,7 +441,7 @@
     {#if audioError}<p class="bad small pad" role="alert">{t('lanes_audio_error')}</p>{/if}
     <!-- the lanes are one focusable widget with their own keys (role application) -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="plot" bind:clientWidth={width} role="application" aria-roledescription={t('lanes_roledescription')} aria-label={t('lanes_aria')} tabindex="0" onkeydown={onKey}>
+    <div class="plot" bind:this={plot} bind:clientWidth={width} role="application" aria-roledescription={t('lanes_roledescription')} aria-label={t('lanes_aria')} tabindex="0" onkeydown={onKey}>
       <div class="labels" style:width="{LABEL_W}px">
         <div style:height="{AXIS_H}px"></div>
         {#each rows as r (r.key)}
@@ -466,6 +495,9 @@
       {#if !data.recording}· {t('lanes_no_recording')}{:else if !data.speech.length}· {t('lanes_no_transcript')}{/if}
       {#if !data.has_log}· {t('lanes_no_log')}{/if}
     </p>
+    {#if inspecting != null}
+      <InstantPanel {sessionId} at={inspecting} when={(tt) => `${elapsed(tt, true)} · ${clock(tt, true)}`} canPlay={!!data.recording && model.speech.length > 0} onplay={playFrom} oninspect={inspectEvent} onclose={() => void closeInspector()} />
+    {/if}
   {/if}
 </section>
 

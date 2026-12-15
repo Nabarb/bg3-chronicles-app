@@ -189,6 +189,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/sessions/{session_id}/instant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Session Instant
+         * @description One instant of a session (M3-14), ``t`` seconds from its start: the nearest snapshot,
+         *     what changed since the one before it, the events and the transcript around it.
+         */
+        get: operations["session_instant_api_events_sessions__session_id__instant_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/timeline": {
         parameters: {
             query?: never;
@@ -2585,6 +2606,192 @@ export interface components {
             /** Session Label */
             session_label?: string | null;
         };
+        /**
+         * Instant
+         * @description One instant of a session (M3-14): the nearest snapshot and what changed since the one
+         *     before it, the events within five minutes, a minute of transcript either side.
+         */
+        Instant: {
+            /**
+             * At
+             * @description UTC with milliseconds
+             */
+            at: string;
+            /** @description Null when a state is missing */
+            changes: components["schemas"]["InstantChanges"] | null;
+            /**
+             * Cronaca
+             * @description The latest cronaca's draft file
+             */
+            cronaca: string | null;
+            /** Events */
+            events: components["schemas"]["LaneEvent"][];
+            /** Has Recording */
+            has_recording: boolean;
+            /** @description The snapshot before the nearest */
+            previous: components["schemas"]["InstantSnapshot"] | null;
+            /** Quest Titles */
+            quest_titles: {
+                [key: string]: string;
+            };
+            /** Session Id */
+            session_id: string;
+            /** @description The campaign's snapshot nearest in time */
+            snapshot: components["schemas"]["InstantNearest"] | null;
+            /** Speech */
+            speech: components["schemas"]["InstantLine"][];
+            /** T */
+            t: number;
+        };
+        /** InstantApproval */
+        InstantApproval: {
+            /** Companion */
+            companion: string | null;
+            /** Delta */
+            delta: number;
+            /** Towards */
+            towards: string;
+        };
+        /**
+         * InstantChanges
+         * @description The semantic diff from the previous snapshot to the nearest, cut short.
+         */
+        InstantChanges: {
+            /**
+             * Approval
+             * @description Approval changes, the first few
+             */
+            approval: components["schemas"]["InstantApproval"][];
+            /**
+             * Deaths
+             * @description Names of the dead the save knows; see the summary
+             */
+            deaths: string[];
+            /**
+             * Items
+             * @description Items gained, the first few
+             */
+            items: components["schemas"]["InstantItem"][];
+            /**
+             * Items More
+             * @description Items gained beyond those listed
+             */
+            items_more: number;
+            /** Joined */
+            joined: (string | null)[];
+            /** Left */
+            left: (string | null)[];
+            /** Level Ups */
+            level_ups: components["schemas"]["InstantLevel"][];
+            /** Quests Completed */
+            quests_completed: string[];
+            /**
+             * Quests New
+             * @description Titles (or ids) of the new quests
+             */
+            quests_new: string[];
+            /**
+             * Summary
+             * @description As the semantic diff's summary
+             */
+            summary: {
+                [key: string]: number | null;
+            };
+        };
+        /** InstantCitation */
+        InstantCitation: {
+            /**
+             * Line
+             * @description 1-based line of the cronaca's draft
+             */
+            line: number;
+            /** Section */
+            section: string | null;
+            /** Text */
+            text: string;
+        };
+        /** InstantItem */
+        InstantItem: {
+            /** Count */
+            count: number;
+            /** Name */
+            name: string;
+        };
+        /** InstantLevel */
+        InstantLevel: {
+            /** Level */
+            level: number | null;
+            /** Name */
+            name: string | null;
+        };
+        /** InstantLine */
+        InstantLine: {
+            /**
+             * Cited
+             * @description Claims of the latest cronaca citing it
+             */
+            cited: components["schemas"]["InstantCitation"][];
+            /** End */
+            end: number;
+            /** Id */
+            id: string;
+            /** Player */
+            player: string | null;
+            /**
+             * Start S
+             * @description Start in the track's audio, in seconds
+             */
+            start_s: number;
+            /**
+             * T
+             * @description Seconds from the start of the session
+             */
+            t: number;
+            /** Text */
+            text: string;
+            /** Track */
+            track: number;
+            /** Username */
+            username: string | null;
+        };
+        /** InstantNearest */
+        InstantNearest: {
+            /**
+             * At
+             * @description Save time, UTC with milliseconds
+             */
+            at: string;
+            /** Game Day */
+            game_day: number | null;
+            /** Game Time S */
+            game_time_s: number | null;
+            /** Label */
+            label: string | null;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /**
+             * T
+             * @description Seconds from the start of the session (negative: before it)
+             */
+            t: number;
+        };
+        /** InstantSnapshot */
+        InstantSnapshot: {
+            /**
+             * At
+             * @description Save time, UTC with milliseconds
+             */
+            at: string;
+            /** Label */
+            label: string | null;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /**
+             * T
+             * @description Seconds from the start of the session (negative: before it)
+             */
+            t: number;
+        };
         /** JobProgress */
         JobProgress: {
             /** Done */
@@ -4564,6 +4771,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionLanes"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    session_instant_api_events_sessions__session_id__instant_get: {
+        parameters: {
+            query: {
+                t: number;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instant"];
                 };
             };
             /** @description Unauthorized */

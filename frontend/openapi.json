@@ -2275,6 +2275,504 @@
         "title": "ImportRequest",
         "type": "object"
       },
+      "Instant": {
+        "description": "One instant of a session (M3-14): the nearest snapshot and what changed since the one\nbefore it, the events within five minutes, a minute of transcript either side.",
+        "properties": {
+          "at": {
+            "description": "UTC with milliseconds",
+            "title": "At",
+            "type": "string"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstantChanges"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when a state is missing"
+          },
+          "cronaca": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest cronaca's draft file",
+            "title": "Cronaca"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/LaneEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "has_recording": {
+            "title": "Has Recording",
+            "type": "boolean"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstantSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The snapshot before the nearest"
+          },
+          "quest_titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Quest Titles",
+            "type": "object"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstantNearest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The campaign's snapshot nearest in time"
+          },
+          "speech": {
+            "items": {
+              "$ref": "#/components/schemas/InstantLine"
+            },
+            "title": "Speech",
+            "type": "array"
+          },
+          "t": {
+            "title": "T",
+            "type": "number"
+          }
+        },
+        "required": [
+          "session_id",
+          "t",
+          "at",
+          "snapshot",
+          "previous",
+          "changes",
+          "events",
+          "speech",
+          "has_recording",
+          "cronaca",
+          "quest_titles"
+        ],
+        "title": "Instant",
+        "type": "object"
+      },
+      "InstantApproval": {
+        "properties": {
+          "companion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companion"
+          },
+          "delta": {
+            "title": "Delta",
+            "type": "integer"
+          },
+          "towards": {
+            "title": "Towards",
+            "type": "string"
+          }
+        },
+        "required": [
+          "companion",
+          "towards",
+          "delta"
+        ],
+        "title": "InstantApproval",
+        "type": "object"
+      },
+      "InstantChanges": {
+        "description": "The semantic diff from the previous snapshot to the nearest, cut short.",
+        "properties": {
+          "approval": {
+            "description": "Approval changes, the first few",
+            "items": {
+              "$ref": "#/components/schemas/InstantApproval"
+            },
+            "title": "Approval",
+            "type": "array"
+          },
+          "deaths": {
+            "description": "Names of the dead the save knows; see the summary",
+            "items": {
+              "type": "string"
+            },
+            "title": "Deaths",
+            "type": "array"
+          },
+          "items": {
+            "description": "Items gained, the first few",
+            "items": {
+              "$ref": "#/components/schemas/InstantItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "items_more": {
+            "description": "Items gained beyond those listed",
+            "title": "Items More",
+            "type": "integer"
+          },
+          "joined": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Joined",
+            "type": "array"
+          },
+          "left": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Left",
+            "type": "array"
+          },
+          "level_ups": {
+            "items": {
+              "$ref": "#/components/schemas/InstantLevel"
+            },
+            "title": "Level Ups",
+            "type": "array"
+          },
+          "quests_completed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Quests Completed",
+            "type": "array"
+          },
+          "quests_new": {
+            "description": "Titles (or ids) of the new quests",
+            "items": {
+              "type": "string"
+            },
+            "title": "Quests New",
+            "type": "array"
+          },
+          "summary": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "As the semantic diff's summary",
+            "title": "Summary",
+            "type": "object"
+          }
+        },
+        "required": [
+          "summary",
+          "quests_new",
+          "quests_completed",
+          "level_ups",
+          "joined",
+          "left",
+          "deaths",
+          "items",
+          "items_more",
+          "approval"
+        ],
+        "title": "InstantChanges",
+        "type": "object"
+      },
+      "InstantCitation": {
+        "properties": {
+          "line": {
+            "description": "1-based line of the cronaca's draft",
+            "title": "Line",
+            "type": "integer"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "section",
+          "text"
+        ],
+        "title": "InstantCitation",
+        "type": "object"
+      },
+      "InstantItem": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "InstantItem",
+        "type": "object"
+      },
+      "InstantLevel": {
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "name",
+          "level"
+        ],
+        "title": "InstantLevel",
+        "type": "object"
+      },
+      "InstantLine": {
+        "properties": {
+          "cited": {
+            "description": "Claims of the latest cronaca citing it",
+            "items": {
+              "$ref": "#/components/schemas/InstantCitation"
+            },
+            "title": "Cited",
+            "type": "array"
+          },
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player"
+          },
+          "start_s": {
+            "description": "Start in the track's audio, in seconds",
+            "title": "Start S",
+            "type": "number"
+          },
+          "t": {
+            "description": "Seconds from the start of the session",
+            "title": "T",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "track": {
+            "title": "Track",
+            "type": "integer"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "id",
+          "track",
+          "player",
+          "username",
+          "t",
+          "end",
+          "start_s",
+          "text",
+          "cited"
+        ],
+        "title": "InstantLine",
+        "type": "object"
+      },
+      "InstantNearest": {
+        "properties": {
+          "at": {
+            "description": "Save time, UTC with milliseconds",
+            "title": "At",
+            "type": "string"
+          },
+          "game_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Day"
+          },
+          "game_time_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Time S"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "t": {
+            "description": "Seconds from the start of the session (negative: before it)",
+            "title": "T",
+            "type": "number"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "at",
+          "t",
+          "label",
+          "game_day",
+          "game_time_s"
+        ],
+        "title": "InstantNearest",
+        "type": "object"
+      },
+      "InstantSnapshot": {
+        "properties": {
+          "at": {
+            "description": "Save time, UTC with milliseconds",
+            "title": "At",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "t": {
+            "description": "Seconds from the start of the session (negative: before it)",
+            "title": "T",
+            "type": "number"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "at",
+          "t",
+          "label"
+        ],
+        "title": "InstantSnapshot",
+        "type": "object"
+      },
       "JobProgress": {
         "properties": {
           "done": {
@@ -7137,6 +7635,73 @@
           }
         ],
         "summary": "Session Lanes",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/sessions/{session_id}/instant": {
+      "get": {
+        "description": "One instant of a session (M3-14), ``t`` seconds from its start: the nearest snapshot,\nwhat changed since the one before it, the events and the transcript around it.",
+        "operationId": "session_instant_api_events_sessions__session_id__instant_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "t",
+            "required": true,
+            "schema": {
+              "title": "T",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instant"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Session Instant",
         "tags": [
           "events"
         ]

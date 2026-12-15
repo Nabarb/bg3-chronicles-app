@@ -35,11 +35,14 @@ from typing import Any
 
 from bg3chronicles import campaign
 from bg3chronicles import events as ev_mod
+from bg3chronicles.diff import semantic_diff
+from bg3chronicles.migrations import UnknownSchemaError, upgrade_state_text
 from bg3chronicles.sessions import SessionError, SessionStore, intervals
 from bg3chronicles.sessions import chronicle as chron
 from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions import timeline as tl_mod
 from bg3chronicles.sessions import transcript as tx
+from bg3chronicles.write import drafts, journal, sources
 
 # a session without times (no recording, log or save): an evening on its day of play
 NOMINAL_START = datetime.time(19, 0, tzinfo=datetime.UTC)
@@ -336,4 +339,142 @@ def lanes(store: SessionStore, session_id: str) -> dict[str, Any]:
         "recording": recording, "speech": speech, "saves": saves, "events": events,
         "has_log": bool(log),
         "quest_titles": {q: titles[q] for q in quests if titles.get(q)},
+    }  # fmt: skip
+
+
+# --------------------------------------------------------------------------- the instant (M3-14)
+
+INSTANT_EVENTS = 300.0  # seconds either side: the events around an instant
+INSTANT_SPEECH = 60.0  # a minute of transcript before and after
+INSTANT_ITEMS = 8  # items and approval changes of the diff, at most
+
+
+def _state(store: SessionStore, snapshot_id: str, name: str) -> dict[str, Any] | None:
+    try:
+        data = json.loads((store.snapshots.path(snapshot_id) / name).read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _texts(store: SessionStore, snapshot_id: str) -> dict[str, Any] | None:
+    texts = _state(store, snapshot_id, "state_text.json")
+    try:
+        return upgrade_state_text(texts) if texts is not None else None
+    except UnknownSchemaError:
+        return None
+
+
+def _changes(store: SessionStore, before: str, after: str,
+             titles: dict[str, str]) -> dict[str, Any] | None:  # fmt: skip
+    """What changed from snapshot ``before`` to ``after``, cut to what the inspector shows;
+    ``titles`` names the quests the save does not."""
+    a, b = _state(store, before, "state.json"), _state(store, after, "state.json")
+    if a is None or b is None:
+        return None
+    d = semantic_diff(a, b, _texts(store, after), _texts(store, before))
+    q, party = d["quests"], d["party"]
+
+    def title(e: dict[str, Any]) -> str:
+        return str(e.get("title") or titles.get(e["id"]) or e["id"])
+
+    items = [{"name": e.get("name") or e["item"], "count": e["count"]}
+             for e in d["inventory"]["added"]]  # fmt: skip
+    approval = [{"companion": e.get("companion"), "towards": e["towards"], "delta": e["delta"]}
+                for e in d["approval"] if e.get("delta")]  # fmt: skip
+    return {
+        "summary": d["summary"],
+        "quests_new": [title(e) for e in q["new"]],
+        "quests_completed": [title(e) for e in q["completed"]],
+        "level_ups": [
+            {"name": m.get("name"), "level": m["changes"]["level"]["after"]}
+            for m in party["changed"]
+            if "level" in m["changes"]
+        ],
+        "joined": [m.get("name") for m in party["joined"]],
+        "left": [m.get("name") for m in party["left"]],
+        "deaths": [n for x in d["deaths"] if (n := x.get("name") or x.get("internal"))],
+        "items": items[:INSTANT_ITEMS],
+        "items_more": max(0, len(items) - INSTANT_ITEMS),
+        "approval": approval[:INSTANT_ITEMS],
+    }
+
+
+def _cited(
+    store: SessionStore, session_id: str
+) -> tuple[str | None, dict[int, list[dict[str, Any]]]]:
+    """The latest cronaca's file and its claims by the number of each transcript line they cite."""
+    entry = drafts.latest(store, session_id, "cronaca")
+    if entry is None:
+        return None, {}
+    try:
+        found = journal.report(store, session_id, entry["file"])
+    except (journal.JournalError, OSError):
+        return entry["file"], {}
+    out: dict[int, list[dict[str, Any]]] = {}
+    for claim in found.claims:
+        for ref in claim.known:
+            k = sources.key(ref)
+            if k and k[0] == "L":
+                out.setdefault(k[1], []).append(
+                    {"line": claim.line, "section": claim.section, "text": claim.text}
+                )
+    return entry["file"], out
+
+
+def instant(store: SessionStore, session_id: str, t: float) -> dict[str, Any]:
+    """One instant of a session (M3-14), ``t`` seconds from its start: the nearest snapshot and
+    what changed since the one before it, the events and the transcript around it, and the
+    claims of the latest cronaca that cite those lines."""
+    d = lanes(store, session_id)
+    start = intervals.parse(d["start"])
+    assert start is not None
+    when = start + datetime.timedelta(seconds=t)
+
+    entries = store.snapshots.snapshots()
+    ours = sorted(intervals.ours(entries, campaign.current_run(store.root, entries)),
+                  key=lambda e: e["save_time"])  # fmt: skip
+    snapshot = previous = changes = None
+    times = [intervals.parse(e["save_time"]) or when for e in ours]  # ours() keeps timed ones
+    if ours:
+        i = min(range(len(ours)), key=lambda i: abs(times[i] - when))
+        game, day = _clock(store, ours[i]["snapshot_id"])
+
+        def snap(j: int) -> dict[str, Any]:
+            return {
+                "snapshot_id": ours[j]["snapshot_id"], "at": _iso(times[j]),
+                "t": round((times[j] - start).total_seconds(), 3),
+                "label": ours[j].get("session_label"),
+            }  # fmt: skip
+
+        snapshot = snap(i) | {"game_day": day, "game_time_s": game}
+        if i > 0:
+            previous = snap(i - 1)
+            titles = ev_mod.quest_titles(store)
+            changes = _changes(store, previous["snapshot_id"], snapshot["snapshot_id"], titles)
+
+    near = [e for e in d["events"]
+            if abs(e["t"] - t) <= INSTANT_EVENTS
+            or (e["t_end"] is not None and e["t"] <= t <= e["t_end"])]  # fmt: skip
+
+    file, cited = _cited(store, session_id)
+    lines = []
+    merged = tx.read_merged(store, session_id) if d["recording"] else None
+    offset = d["recording"]["offset_s"] if d["recording"] else 0.0
+    for line in (merged or {}).get("lines") or []:
+        a, b = offset + line["start"], offset + line["end"]
+        if b < t - INSTANT_SPEECH or a > t + INSTANT_SPEECH:
+            continue
+        k = sources.key(line["id"])
+        lines.append({
+            "id": line["id"], "track": line["track"], "player": line.get("player"),
+            "username": line.get("username"), "t": round(a, 3), "end": round(b, 3),
+            "start_s": line["start"], "text": line["text"],
+            "cited": cited.get(k[1], []) if k else [],
+        })  # fmt: skip
+    return {
+        "session_id": session_id, "t": t, "at": _iso(when),
+        "snapshot": snapshot, "previous": previous, "changes": changes,
+        "events": near, "speech": lines, "has_recording": d["recording"] is not None,
+        "cronaca": file, "quest_titles": d["quest_titles"],
     }  # fmt: skip
