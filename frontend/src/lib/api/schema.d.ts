@@ -614,6 +614,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/proposals/dismissed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dismissed Proposals
+         * @description The dismissed evenings that are still the same (M3-17).
+         */
+        get: operations["dismissed_proposals_api_sessions_proposals_dismissed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/proposals/dismissed/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Restore Proposal
+         * @description Propose a dismissed evening again.
+         */
+        delete: operations["restore_proposal_api_sessions_proposals_dismissed__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/proposals/{key}": {
         parameters: {
             query?: never;
@@ -628,6 +668,26 @@ export interface paths {
          * @description Create the session of an evening, with its Chronicle logs.
          */
         post: operations["accept_proposal_api_sessions_proposals__key__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/proposals/{key}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Proposal
+         * @description Stop proposing an evening; only ``sessions/dismissed.json`` is written.
+         */
+        post: operations["dismiss_proposal_api_sessions_proposals__key__dismiss_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3553,7 +3613,44 @@ export interface components {
             end: string;
             /**
              * Key
-             * @description Stable while the evening stays the same
+             * @description The start in UTC and a digest of the evening's content: it changes when a save or a log joins the evening
+             */
+            key: string;
+            /**
+             * Logs
+             * @description Chronicle logs of that evening
+             */
+            logs: string[];
+            /**
+             * Number
+             * @description Proposed number: the next free one, the same for all
+             */
+            number: number;
+            /** Played On */
+            played_on: string;
+            /**
+             * Snapshots
+             * @description Snapshots saved that evening
+             */
+            snapshots: string[];
+            /** Start */
+            start: string;
+        };
+        /**
+         * SessionEveningDismissed
+         * @description An evening no longer proposed (M3-17).
+         */
+        SessionEveningDismissed: {
+            /**
+             * Dismissed At
+             * @description When it was dismissed (UTC)
+             */
+            dismissed_at: string | null;
+            /** End */
+            end: string;
+            /**
+             * Key
+             * @description The start in UTC and a digest of the evening's content: it changes when a save or a log joins the evening
              */
             key: string;
             /**
@@ -5628,6 +5725,82 @@ export interface operations {
             };
         };
     };
+    dismissed_proposals_api_sessions_proposals_dismissed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionEveningDismissed"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    restore_proposal_api_sessions_proposals_dismissed__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     accept_proposal_api_sessions_proposals__key__post: {
         parameters: {
             query?: never;
@@ -5650,6 +5823,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_proposal_api_sessions_proposals__key__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionEveningDismissed"];
                 };
             };
             /** @description Unauthorized */

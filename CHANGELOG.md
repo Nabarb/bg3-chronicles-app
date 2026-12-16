@@ -106,6 +106,11 @@ All notable changes to BG3 Chronicles. The format follows
   pause) and the Chronicle logs; one click creates the session, with its logs. When the app
   guessed the evenings wrong, the session page merges another session into this one or splits
   it at a time. Also `bg3c session proposals|merge|split`.
+- **Dismiss an evening:** an evening that should not become a session (a lone save, a test log)
+  can be dismissed from the Sessions page and is no longer proposed, also after a restart; the
+  dismissed evenings are listed apart and can be restored. An evening that gains a save or a log
+  is proposed again. Nothing is deleted. Also `bg3c session proposals --dismiss|--restore KEY`
+  and `--dismissed`.
 - **Campaign events:** one index of what happened in the campaign, for the coming timeline:
   quests, level-ups, deaths, combats, kills, rolls in dialogs, approval changes, rests and more,
   from the differences between saves and from the Chronicle logs, with the same fact seen by

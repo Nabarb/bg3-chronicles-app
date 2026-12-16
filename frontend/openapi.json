@@ -4786,7 +4786,7 @@
             "type": "string"
           },
           "key": {
-            "description": "Stable while the evening stays the same",
+            "description": "The start in UTC and a digest of the evening's content: it changes when a save or a log joins the evening",
             "title": "Key",
             "type": "string"
           },
@@ -4830,6 +4830,73 @@
           "number"
         ],
         "title": "SessionEvening",
+        "type": "object"
+      },
+      "SessionEveningDismissed": {
+        "description": "An evening no longer proposed (M3-17).",
+        "properties": {
+          "dismissed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was dismissed (UTC)",
+            "title": "Dismissed At"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "key": {
+            "description": "The start in UTC and a digest of the evening's content: it changes when a save or a log joins the evening",
+            "title": "Key",
+            "type": "string"
+          },
+          "logs": {
+            "description": "Chronicle logs of that evening",
+            "items": {
+              "type": "string"
+            },
+            "title": "Logs",
+            "type": "array"
+          },
+          "number": {
+            "description": "Proposed number: the next free one, the same for all",
+            "title": "Number",
+            "type": "integer"
+          },
+          "played_on": {
+            "title": "Played On",
+            "type": "string"
+          },
+          "snapshots": {
+            "description": "Snapshots saved that evening",
+            "items": {
+              "type": "string"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "start",
+          "end",
+          "played_on",
+          "snapshots",
+          "logs",
+          "number",
+          "dismissed_at"
+        ],
+        "title": "SessionEveningDismissed",
         "type": "object"
       },
       "SessionExport": {
@@ -8548,6 +8615,108 @@
         ]
       }
     },
+    "/api/sessions/proposals/dismissed": {
+      "get": {
+        "description": "The dismissed evenings that are still the same (M3-17).",
+        "operationId": "dismissed_proposals_api_sessions_proposals_dismissed_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionEveningDismissed"
+                  },
+                  "title": "Response Dismissed Proposals Api Sessions Proposals Dismissed Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dismissed Proposals",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/proposals/dismissed/{key}": {
+      "delete": {
+        "description": "Propose a dismissed evening again.",
+        "operationId": "restore_proposal_api_sessions_proposals_dismissed__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore Proposal",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
     "/api/sessions/proposals/{key}": {
       "post": {
         "description": "Create the session of an evening, with its Chronicle logs.",
@@ -8611,6 +8780,64 @@
           }
         ],
         "summary": "Accept Proposal",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/proposals/{key}/dismiss": {
+      "post": {
+        "description": "Stop proposing an evening; only ``sessions/dismissed.json`` is written.",
+        "operationId": "dismiss_proposal_api_sessions_proposals__key__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionEveningDismissed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dismiss Proposal",
         "tags": [
           "sessions"
         ]

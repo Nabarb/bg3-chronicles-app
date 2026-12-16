@@ -154,6 +154,7 @@ session under the campaign folder:
 sessions/<session id>/session.json     # e.g. sessions/2026-12-03_s04/
 sessions/<session id>/session.v1.json  # the file as it was before schema 2, kept by the migration
 sessions/index.json                    # derived from the session.json files and the snapshots
+sessions/dismissed.json                # the evenings not to propose (M3-17)
 ```
 
 **Time model (M3-01, ADR-014).** A snapshot is a point in time (its `save_time`), a session an
@@ -184,7 +185,9 @@ each Chronicle log folder is one too, and joins the sitting of a `load_id` when 
 holds counts: snapshots that are not `snapshots_inside` or "after" of a session (a session's
 "before" belongs to the evening before) and logs neither imported nor owned by a session by
 time. Sittings less than 3 hours apart make an evening, and each evening is a proposal:
-`key` (the start in UTC, `YYYYMMDDTHHMMSS`), `start`, `end`, `played_on`, `snapshots`, `logs`
+`key` (the start in UTC, `YYYYMMDDTHHMMSS`, a dash and the first 6 hex digits of the SHA-256 of
+the evening's end, snapshots and logs, so the key changes when a save or a log joins the
+evening), `start`, `end`, `played_on`, `snapshots`, `logs`
 and `number` (the next free one, the same for all). Accepting one creates the session and
 imports its logs; when the derived interval would not hold the evening (two evenings on one
 day), the interval is set by hand to the evening's. **Merge** moves another session's logs into
@@ -193,6 +196,32 @@ the other must have no recording, transcript or drafts. **Split** at a time insi
 interval: the later sessions move up by one number, a new session with the next number gets
 the logs that start after the time, and both intervals are set by hand; a recording that goes
 past the time or a log that spans it refuses the split.
+
+**Dismissed evenings** (M3-17). An evening that should not become a session (a lone save, a test
+log) can be dismissed: its key is written to `sessions/dismissed.json` and the evening is no
+longer proposed; restoring removes the key. Since the key holds the evening's content, an evening
+that gains a save or a log has a new key and is proposed again; a key that no longer matches an
+evening stays in the file and does nothing. An unreadable file, or one of another
+`schema_version`, dismisses nothing. Nothing but this file is written:
+
+```json
+{
+ "schema_version": 1,
+ "dismissed": [
+  {"key": "20261125T235700-3fa2c1", "played_on": "2026-11-25",
+   "start": "2026-11-25T23:57:00.000Z", "end": "2026-11-25T23:57:00.000Z",
+   "dismissed_at": "2026-12-15T10:12:00Z"}
+ ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | `SESSION_DISMISSED_SCHEMA_VERSION`, 1 |
+| `dismissed` | one entry per dismissed key, sorted by key |
+| `key` | the evening's key as proposed; the only field read |
+| `played_on`, `start`, `end` | the evening when it was dismissed, for whoever reads the file |
+| `dismissed_at` | when, in UTC |
 
 `session.json` (`SESSION_SCHEMA_VERSION` 2):
 
