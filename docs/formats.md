@@ -667,11 +667,39 @@ resurrections, crimes), quests and progress (quests, levels, party, approval, ar
 saves and rests (a filled diamond for a save with a snapshot, hollow for one only in the log,
 dashed when undone). Speech is drawn as density, single lines under 30 minutes in view. Drag
 pans, Ctrl + wheel (or a pinch) zooms down to a minute, the horizontal wheel or Shift + wheel
-pans; the vertical wheel scrolls the page. A click places the cursor (on a save with a snapshot
-it opens it); **Play** plays the players' tracks together from the cursor, kept in step, each
+pans; the vertical wheel scrolls the page. A click places the cursor and opens the inspector
+of that instant (below); **Play** plays the players' tracks together from the cursor, kept in step, each
 lane's speaker button mutes its track, and the view follows the cursor. Keyboard: ←/→ pan, ↑/↓
 or +/− zoom, N/P between the events of salience 2 and 3 and the saves, Home the whole session,
-Space plays or pauses, Enter places the cursor or opens the save, Esc.
+Space plays or pauses, Enter opens the inspector of the focused event or save (or of the
+cursor), Esc closes it (or drops the focus).
+
+### Instant inspector (`bg3chronicles.atlas.instant`, M3-14)
+
+Nothing on disk: `GET /api/events/sessions/{id}/instant?t=<seconds>` (404 `session_not_found`,
+422 without `t`) describes one second of a session, `t` seconds from its start (`at` in UTC):
+
+- `snapshot`: the campaign's snapshot (of its current playthrough) saved nearest in time, before
+  or after, with `t` (negative: before the session), `label`, `game_day`, `game_time_s`;
+  `previous`: the snapshot saved before it, or null for the first one;
+- `changes`: the semantic diff from `previous` to `snapshot` (as `GET /api/diff`), cut short:
+  its `summary`, the titles of the quests new and completed (from the save's texts, else the
+  ids), `level_ups` (name and new level), `joined`, `left`, the names of the `deaths` the save
+  knows (the summary counts them all), the first 8 `items` gained (`items_more` the rest) and
+  the first 8 `approval` changes (companion, towards, delta); null when a state is missing;
+- `events`: the session lanes' events (salience 1 to 3) within 5 minutes of `t`, and the
+  windows (combats, dialogs) that contain it;
+- `speech`: the merged transcript's lines within a minute either side (`id`, `track`, `player`,
+  `username`, `t`, `end`, `start_s` in the track's audio, `text`), each with `cited`, the claims
+  of the session's latest cronaca that cite it (`line` of the draft, `section`, `text`); ids are
+  compared by number, as in the source check (M2-10);
+- `has_recording`, `cronaca` (the latest cronaca's draft file, or null), `quest_titles`.
+
+**The inspector** opens below the lanes, a plain region after their widget (ADR-015): headings,
+lists, links and buttons that Tab reaches; Esc closes it and gives the focus back to the lanes,
+and the lanes' live region says when it opens and closes. Each event re-opens the inspector at
+its time; each line plays the players' tracks from it, with the lanes' player; links open the
+snapshot, the comparison with the previous one, the journal and the transcript at a line.
 
 ## Language model (`bg3chronicles.write`, M2-08)
 

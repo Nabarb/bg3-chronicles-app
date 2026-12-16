@@ -12,7 +12,7 @@ from bg3chronicles import atlas
 from bg3chronicles import events as ev_mod
 from bg3chronicles.api.deps import Ctx, campaign_or_409
 from bg3chronicles.api.errors import ApiError
-from bg3chronicles.api.models import Atlas, CampaignEvents, SessionLanes
+from bg3chronicles.api.models import Atlas, CampaignEvents, Instant, SessionLanes
 from bg3chronicles.sessions import SessionError, SessionStore
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -56,6 +56,17 @@ def session_lanes(session_id: str, ctx: Ctx) -> dict[str, Any]:
     store = SessionStore.open(campaign_or_409(ctx))
     try:
         return atlas.lanes(store, session_id)
+    except SessionError as err:
+        raise ApiError(404, err.code, **err.params) from err
+
+
+@router.get("/sessions/{session_id}/instant", response_model=Instant)
+def session_instant(session_id: str, ctx: Ctx, t: Annotated[float, Query()]) -> dict[str, Any]:
+    """One instant of a session (M3-14), ``t`` seconds from its start: the nearest snapshot,
+    what changed since the one before it, the events and the transcript around it."""
+    store = SessionStore.open(campaign_or_409(ctx))
+    try:
+        return atlas.instant(store, session_id, t)
     except SessionError as err:
         raise ApiError(404, err.code, **err.params) from err
 
