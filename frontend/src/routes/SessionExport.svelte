@@ -4,6 +4,7 @@
   // the save note, a standalone HTML page, each previewed before it is written into the
   // campaign's export folder; the chapter or the chronicle as Discord posts of 2000 characters.
   import { api, call, type Schemas } from '../lib/api/client'
+  import { cid } from '../lib/campaign.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
@@ -27,8 +28,8 @@
 
   async function load(id: string): Promise<void> {
     try {
-      session = await call(api.GET('/api/sessions/{session_id}', { params: { path: { session_id: id } } }))
-      drafts = (await call(api.GET('/api/sessions/{session_id}/journal', { params: { path: { session_id: id } } }))).drafts
+      session = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}', { params: { path: { campaign: cid(), session_id: id } } }))
+      drafts = (await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/journal', { params: { path: { campaign: cid(), session_id: id } } }))).drafts
       await refresh()
     } catch (err) {
       report(err)
@@ -38,7 +39,7 @@
   async function refresh(): Promise<void> {
     if (!session) return
     const query = { cronaca: picked.cronaca, racconto: picked.racconto }
-    data = await call(api.GET('/api/sessions/{session_id}/export', { params: { path: { session_id: session.session_id }, query } }))
+    data = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/export', { params: { path: { campaign: cid(), session_id: session.session_id }, query } }))
     // what can be made is chosen, unless the user said otherwise
     const next = { ...chosen }
     for (const ex of data.items) if (next[ex.item] === undefined || !ex.available) next[ex.item] = ex.available
@@ -67,7 +68,7 @@
     writing = true
     try {
       const body = { items: selected.map((ex) => ex.item), overwrite, cronaca: picked.cronaca ?? null, racconto: picked.racconto ?? null }
-      written = (await call(api.POST('/api/sessions/{session_id}/export', { params: { path: { session_id: session.session_id } }, body }))).written
+      written = (await call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/export', { params: { path: { campaign: cid(), session_id: session.session_id } }, body }))).written
       overwrite = false
       await refresh()
     } catch (err) {

@@ -2,7 +2,8 @@
   import logoDark from './assets/logo-dark.svg'
   import logoLight from './assets/logo-light.svg'
   import ErrorBanner from './lib/components/ErrorBanner.svelte'
-  import { loadCampaign, openCampaign } from './lib/campaign.svelte'
+  import JobsPanel from './lib/components/JobsPanel.svelte'
+  import { cid, loadCampaign, openCampaign } from './lib/campaign.svelte'
   import { loadStatus } from './lib/config.svelte'
   import { report } from './lib/errors.svelte'
   import { t } from './lib/i18n.svelte'
@@ -99,7 +100,7 @@
       const created = !session
       if (!session) {
         try {
-          session = (await call(api.POST('/api/sessions', { body: {} }))).session_id
+          session = (await call(api.POST('/api/campaigns/{campaign}/sessions', { params: { path: { campaign: cid() } }, body: {} }))).session_id
         } catch (err) {
           report(err)
           return
@@ -151,14 +152,16 @@
     {#each main as route (route)}
       <a class="nav" href={href(route)} aria-current={router.route === route ? 'page' : undefined}>{t(`nav_${route}`)}</a>
     {/each}
+    <JobsPanel />
     <div class="spacer"></div>
     <a class="nav" href={href('settings')} aria-current={router.route === 'settings' ? 'page' : undefined}>{t('nav_settings')}</a>
   </nav>
 
   <main bind:this={scroller}>
     <ErrorBanner />
-    <!-- another campaign opened: every view mounts again and reloads its data -->
-    {#key openCampaign.epoch}<View />{/key}
+    <!-- another campaign opened: every view mounts again and reloads its data. A view waits for
+         the open campaign: its routes carry the campaign's id (M3-06) -->
+    {#key openCampaign.epoch}{#if openCampaign.loaded}<View />{/if}{/key}
   </main>
 </div>
 {/if}

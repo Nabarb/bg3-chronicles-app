@@ -18,6 +18,7 @@ The prompt package backend cannot chain steps: it writes one package per note
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import threading
 from collections.abc import Callable
@@ -298,14 +299,19 @@ def plan(
 # ----------------------------------------------------------------------------- run
 
 
-# what each running journal job has written so far, for the interface: session id -> text
-_partial: dict[str, dict[str, Any]] = {}
+# what each running journal job has written so far, for the interface, by campaign folder and
+# session id (two campaigns can both have a session 05, M3-06)
+_partial: dict[tuple[str, str], dict[str, Any]] = {}
 _partial_lock = threading.Lock()
 
 
-def partial(session_id: str) -> dict[str, Any] | None:
+def partial_key(store: SessionStore, session_id: str) -> tuple[str, str]:
+    return os.path.normcase(os.path.abspath(store.root)), session_id
+
+
+def partial(store: SessionStore, session_id: str) -> dict[str, Any] | None:
     with _partial_lock:
-        found = _partial.get(session_id)
+        found = _partial.get(partial_key(store, session_id))
         return dict(found) if found else None
 
 
@@ -338,16 +344,17 @@ def run(
     number = drafts.next_run(store, session_id)
     material_file = drafts.write_material(store, session_id, number, material.to_json())
     total, done = len(the_plan.steps), 0
+    key = partial_key(store, session_id)
 
     def ask(step: Step, prompt: Prompt) -> Reply:
         nonlocal done
         progress(step, done, total)
         with _partial_lock:
-            _partial[session_id] = {"step": step, "text": ""}
+            _partial[key] = {"step": step, "text": ""}
 
         def piece(text: str) -> None:
             with _partial_lock:
-                _partial[session_id]["text"] += text
+                _partial[key]["text"] += text
             if on_text:
                 on_text(step, text)
 
@@ -424,7 +431,7 @@ def run(
             )
     finally:
         with _partial_lock:
-            _partial.pop(session_id, None)
+            _partial.pop(key, None)
     return entries
 
 

@@ -71,6 +71,7 @@
   "job_state_failed": "Failed",
   "job_state_cancelled": "Cancelled",
   "job_cancel": "Cancel",
+  "jobs_panel_title": "Jobs",
   "error_dismiss": "Dismiss",
   "error_unknown": "Unexpected error ({code}).",
   "error_unexpected": "Unexpected error: {detail}",

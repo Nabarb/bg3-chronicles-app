@@ -5,6 +5,7 @@
   // each one becomes a session with a click, or is dismissed (M3-17): the dismissed ones are
   // listed apart and can be restored; one that gains a save or a log is proposed again.
   import { api, ApiError, call, type Schemas } from '../lib/api/client'
+  import { cid } from '../lib/campaign.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
@@ -19,9 +20,9 @@
 
   async function load(): Promise<void> {
     try {
-      list = await call(api.GET('/api/sessions'))
-      evenings = await call(api.GET('/api/sessions/proposals'))
-      dismissed = await call(api.GET('/api/sessions/proposals/dismissed'))
+      list = await call(api.GET('/api/campaigns/{campaign}/sessions', { params: { path: { campaign: cid() } } }))
+      evenings = await call(api.GET('/api/campaigns/{campaign}/sessions/proposals', { params: { path: { campaign: cid() } } }))
+      dismissed = await call(api.GET('/api/campaigns/{campaign}/sessions/proposals/dismissed', { params: { path: { campaign: cid() } } }))
     } catch (err) {
       if (err instanceof ApiError && err.code === 'no_campaign') noCampaign = true
       else report(err)
@@ -32,7 +33,7 @@
   async function create(): Promise<void> {
     busy = true
     try {
-      const s = await call(api.POST('/api/sessions', { body: {} }))
+      const s = await call(api.POST('/api/campaigns/{campaign}/sessions', { params: { path: { campaign: cid() } }, body: {} }))
       go('sessions', s.session_id)
     } catch (err) {
       report(err)
@@ -44,7 +45,7 @@
   async function accept(key: string): Promise<void> {
     busy = true
     try {
-      const s = await call(api.POST('/api/sessions/proposals/{key}', { params: { path: { key } }, body: {} }))
+      const s = await call(api.POST('/api/campaigns/{campaign}/sessions/proposals/{key}', { params: { path: { campaign: cid(), key } }, body: {} }))
       go('sessions', s.session_id)
     } catch (err) {
       report(err)
@@ -56,7 +57,7 @@
   async function dismiss(key: string): Promise<void> {
     busy = true
     try {
-      await call(api.POST('/api/sessions/proposals/{key}/dismiss', { params: { path: { key } } }))
+      await call(api.POST('/api/campaigns/{campaign}/sessions/proposals/{key}/dismiss', { params: { path: { campaign: cid(), key } } }))
       await load()
     } catch (err) {
       report(err)
@@ -68,7 +69,7 @@
   async function restore(key: string): Promise<void> {
     busy = true
     try {
-      await call(api.DELETE('/api/sessions/proposals/dismissed/{key}', { params: { path: { key } } }))
+      await call(api.DELETE('/api/campaigns/{campaign}/sessions/proposals/dismissed/{key}', { params: { path: { campaign: cid(), key } } }))
       await load()
     } catch (err) {
       report(err)

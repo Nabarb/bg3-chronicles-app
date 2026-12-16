@@ -273,18 +273,19 @@ def regenerate(
     )
     heading = section(note, index).heading
     progress("sezione", 0, 1)
+    key = journal.partial_key(store, session_id)
     with journal._partial_lock:
-        journal._partial[session_id] = {"step": "sezione", "text": ""}
+        journal._partial[key] = {"step": "sezione", "text": ""}
 
     def piece(text: str) -> None:
         with journal._partial_lock:
-            journal._partial[session_id]["text"] += text
+            journal._partial[key]["text"] += text
 
     try:
         reply = backend.write(p, piece, token)
     finally:
         with journal._partial_lock:
-            journal._partial.pop(session_id, None)
+            journal._partial.pop(key, None)
     progress("sezione", 1, 1)
     text = replace_section(note, index, clean_reply(reply.text, heading))
     number = drafts.next_run(store, session_id)

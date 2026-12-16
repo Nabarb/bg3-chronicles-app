@@ -93,7 +93,8 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
         return p
 
     def campaign_option(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--campaign", metavar=t("cli_folder", loc), help=t("cli_campaign_opt", loc))
+        p.add_argument("--campaign", metavar=t("cli_campaign_key", loc),
+                       help=t("cli_campaign_opt", loc))  # fmt: skip
 
     p = argparse.ArgumentParser(prog="bg3c", description=t("cli_description", loc),
                                 formatter_class=fmt, add_help=False)  # fmt: skip
@@ -367,10 +368,19 @@ class Env:
     def game(self) -> gamepaths.GameInstall | None:
         return locate_game(self.config.game_path)
 
-    def store(self, folder: str | None) -> SnapshotStore:
-        root = folder or self.config.campaign
+    def store(self, campaign: str | None) -> SnapshotStore:
+        """The campaign of ``--campaign`` (a folder, or a library id or name, M3-06), else the
+        open one. Naming a campaign does not change the library."""
+        root = campaign or self.config.campaign
         if not root:
             raise CliError("no_campaign")
+        if campaign and not Path(campaign).is_dir():
+            try:
+                root = library.find(self.config, campaign).path
+            except library.LibraryError:
+                if Path(campaign).is_absolute():
+                    raise CliError("campaign_missing", path=campaign) from None
+                raise CliError("campaign_not_found", campaign=campaign) from None
         if not Path(root).is_dir():
             raise CliError("campaign_missing", path=root)
         return SnapshotStore.open(Path(root))

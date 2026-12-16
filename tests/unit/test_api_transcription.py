@@ -81,15 +81,15 @@ def test_transcribe_session(app: tuple[TestClient, AppContext], tmp_path: Path) 
     root = tmp_path / "campaign"
     campaign_cfg.save(campaign_cfg.CampaignConfig(players=[campaign_cfg.Player("Condorello")]),
                       root)  # fmt: skip
-    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
-    url = f"/api/sessions/{sid}/transcript"
+    sid = c.post("/c/sessions", json={}, headers=AUTH).json()["session_id"]
+    url = f"/c/sessions/{sid}/transcript"
     r = c.post(url, headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "recording_missing"
     assert c.get(url, headers=AUTH).status_code == 404
-    assert c.post("/api/sessions/nope/transcript", headers=AUTH).status_code == 404
+    assert c.post("/c/sessions/nope/transcript", headers=AUTH).status_code == 404
 
     zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
-    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    wait(c, c.post(f"/c/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
     st = c.get(url, headers=AUTH).json()
     assert [t["done"] for t in st["tracks"]] == [False] * 3 and st["summary"] is None
     assert c.get(f"{url}/1", headers=AUTH).json()["error"]["code"] == "transcript_missing"
@@ -107,7 +107,7 @@ def test_transcribe_session(app: tuple[TestClient, AppContext], tmp_path: Path) 
     seg = c.get(f"{url}/2", headers=AUTH).json()
     assert seg["track"]["number"] == 2 and seg["segments"][0]["text"] == "2-calcalaida 0"
     assert c.get(f"{url}/9", headers=AUTH).json()["error"]["code"] == "track_not_found"
-    assert c.get(f"/api/sessions/{sid}", headers=AUTH).json()["stages"]["transcript"]
+    assert c.get(f"/c/sessions/{sid}", headers=AUTH).json()["stages"]["transcript"]
 
     r = c.post(url, params={"redo": "true"}, headers=AUTH)
     wait(c, r.json()["id"])
@@ -118,14 +118,14 @@ def test_one_at_a_time(app: tuple[TestClient, AppContext], tmp_path: Path) -> No
     import threading
 
     c, ctx = app
-    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    sid = c.post("/c/sessions", json={}, headers=AUTH).json()["session_id"]
     zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
-    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    wait(c, c.post(f"/c/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
     gate = threading.Event()
     blocker = Job("transcript", lambda report, token: gate.wait(10))
     ctx.jobs.add(blocker)
     try:
-        r = c.post(f"/api/sessions/{sid}/transcript", headers=AUTH)
+        r = c.post(f"/c/sessions/{sid}/transcript", headers=AUTH)
         assert r.status_code == 409 and r.json()["error"]["code"] == "transcription_running"
         r = c.post("/api/transcription/models/small", headers=AUTH)
         assert r.status_code == 409
@@ -155,20 +155,20 @@ def test_cancel_and_resume(app: tuple[TestClient, AppContext], tmp_path: Path) -
             return super().transcribe(audio, options, done, cancel)
 
     ctx.transcriber = fake = Stuck()
-    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    sid = c.post("/c/sessions", json={}, headers=AUTH).json()["session_id"]
     zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
-    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
-    other = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
-    url = f"/api/sessions/{sid}/transcript"
+    wait(c, c.post(f"/c/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    other = c.post("/c/sessions", json={}, headers=AUTH).json()["session_id"]
+    url = f"/c/sessions/{sid}/transcript"
     assert c.get(url, headers=AUTH).json()["job"] is None
 
     job_id = c.post(url, headers=AUTH).json()["id"]
     assert started.wait(10)
     assert c.get(url, headers=AUTH).json()["job"] == job_id
     other_zip = build_craig_zip(tmp_path / "other.zip", extra={"other.txt": b"x"}).read_bytes()
-    r = c.post(f"/api/sessions/{other}/recording", content=other_zip, headers=AUTH)
+    r = c.post(f"/c/sessions/{other}/recording", content=other_zip, headers=AUTH)
     assert wait(c, r.json()["id"])["state"] == "done"
-    assert c.get(f"/api/sessions/{other}/transcript", headers=AUTH).json()["job"] is None  # mine
+    assert c.get(f"/c/sessions/{other}/transcript", headers=AUTH).json()["job"] is None  # mine
 
     c.post(f"/api/jobs/{job_id}/cancel", headers=AUTH)
     assert wait(c, job_id)["state"] == "cancelled"
@@ -184,11 +184,11 @@ def test_cancel_and_resume(app: tuple[TestClient, AppContext], tmp_path: Path) -
 def test_bad_campaign_toml_still_transcribes(app: tuple[TestClient, AppContext],
                                              tmp_path: Path) -> None:  # fmt: skip
     c, _ = app
-    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    sid = c.post("/c/sessions", json={}, headers=AUTH).json()["session_id"]
     zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
-    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    wait(c, c.post(f"/c/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
     (tmp_path / "campaign" / "campaign.toml").write_text("players = 3", encoding="utf-8")
-    job = wait(c, c.post(f"/api/sessions/{sid}/transcript", headers=AUTH).json()["id"])
+    job = wait(c, c.post(f"/c/sessions/{sid}/transcript", headers=AUTH).json()["id"])
     assert job["state"] == "done"
 
 
@@ -260,11 +260,11 @@ def test_engine_busy_and_missing(
     from bg3chronicles.api.routers import sessions as sess
 
     c, ctx = app
-    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    sid = c.post("/c/sessions", json={}, headers=AUTH).json()["session_id"]
     zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
-    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    wait(c, c.post(f"/c/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
     monkeypatch.setattr(sess.runtime, "ready", lambda root=None: False)
-    r = c.post(f"/api/sessions/{sid}/transcript", headers=AUTH)
+    r = c.post(f"/c/sessions/{sid}/transcript", headers=AUTH)
     assert r.status_code == 409 and r.json()["error"]["code"] == "engine_missing"
 
     gate = threading.Event()
@@ -281,39 +281,39 @@ def test_engine_busy_and_missing(
 
 def test_merged_transcript(app: tuple[TestClient, AppContext], tmp_path: Path) -> None:
     c, _ = app
-    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
+    sid = c.post("/c/sessions", json={}, headers=AUTH).json()["session_id"]
     zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
-    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
-    url = f"/api/sessions/{sid}/transcript/merged"
+    wait(c, c.post(f"/c/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    url = f"/c/sessions/{sid}/transcript/merged"
     r = c.get(url, headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "merged_missing"
-    wait(c, c.post(f"/api/sessions/{sid}/transcript", headers=AUTH).json()["id"])
+    wait(c, c.post(f"/c/sessions/{sid}/transcript", headers=AUTH).json()["id"])
     m = c.get(url, headers=AUTH).json()
     assert m["lines"][0]["id"] == "L0001" and m["dropped"] == []
     assert len(m["lines"]) == sum(1 for _ in m["lines"])
     # assigning a player rewrites the merged file with the name
     cfg = campaign_cfg.CampaignConfig(players=[campaign_cfg.Player("Cala")])
     campaign_cfg.save(cfg, tmp_path / "campaign")
-    r = c.patch(f"/api/sessions/{sid}/recording", json={"tracks": {"2": "Cala"}}, headers=AUTH)
+    r = c.patch(f"/c/sessions/{sid}/recording", json={"tracks": {"2": "Cala"}}, headers=AUTH)
     assert r.status_code == 200, r.text
     m = c.get(url, headers=AUTH).json()
     assert {ln["player"] for ln in m["lines"] if ln["track"] == 2} == {"Cala"}
     (tmp_path / "campaign" / "sessions" / sid / "transcript" / "transcript.json").unlink()
     assert c.get(url, headers=AUTH).status_code == 200  # rebuilt on demand
-    assert c.get("/api/sessions/nope/transcript/merged", headers=AUTH).status_code == 404
+    assert c.get("/c/sessions/nope/transcript/merged", headers=AUTH).status_code == 404
 
 
 def test_timeline(app: tuple[TestClient, AppContext], tmp_path: Path) -> None:
     c, _ = app
-    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
-    url = f"/api/sessions/{sid}/timeline"
+    sid = c.post("/c/sessions", json={}, headers=AUTH).json()["session_id"]
+    url = f"/c/sessions/{sid}/timeline"
     r = c.get(url, headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "recording_missing"
     zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
-    wait(c, c.post(f"/api/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    wait(c, c.post(f"/c/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
     data = c.get(url, headers=AUTH).json()
     assert data["transcript"] is False and data["events"] == []
-    wait(c, c.post(f"/api/sessions/{sid}/transcript", headers=AUTH).json()["id"])
+    wait(c, c.post(f"/c/sessions/{sid}/transcript", headers=AUTH).json()["id"])
     data = c.get(url, headers=AUTH).json()
     assert data["events"][0]["source"] == {"transcript": "L0001"}
     assert (tmp_path / "campaign" / "sessions" / sid / "timeline.json").is_file()
@@ -321,16 +321,16 @@ def test_timeline(app: tuple[TestClient, AppContext], tmp_path: Path) -> None:
 
 def test_campaign_glossary(app: tuple[TestClient, AppContext]) -> None:
     c, _ = app
-    v = c.get("/api/campaign/config", headers=AUTH).json()
+    v = c.get("/c/config", headers=AUTH).json()
     assert v["glossary"]["terms"] == [] and v["glossary"]["prompt"] is None
     body = {"name": "x", "players": [{"nickname": "Fede", "discord": ""}],
             "glossary": ["Ketheric"], "glossary_exclude": ["Fede"]}  # fmt: skip
-    v = c.put("/api/campaign/config", json=body, headers=AUTH).json()
+    v = c.put("/c/config", json=body, headers=AUTH).json()
     assert v["settings"]["glossary"] == ["Ketheric"]
     assert (
         v["glossary"]["prompt"].endswith("with Ketheric.") and v["glossary"]["terms"][0]["excluded"]
     )
-    r = c.put("/api/campaign/config", json={**body, "glossary": ["x" * 81]}, headers=AUTH)
+    r = c.put("/c/config", json={**body, "glossary": ["x" * 81]}, headers=AUTH)
     assert r.status_code == 422 and r.json()["error"]["code"] == "glossary_term_too_long"
 
 
@@ -340,8 +340,8 @@ def test_corrections_and_audio(
     from bg3chronicles.api.routers import media
 
     c, ctx = app
-    sid = c.post("/api/sessions", json={}, headers=AUTH).json()["session_id"]
-    base = f"/api/sessions/{sid}"
+    sid = c.post("/c/sessions", json={}, headers=AUTH).json()["session_id"]
+    base = f"/c/sessions/{sid}"
     r = c.get(f"{base}/recording/1/audio", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "recording_missing"
     zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
@@ -375,7 +375,7 @@ def test_corrections_and_audio(
     m = c.get(f"{base}/transcript/merged", headers=AUTH).json()
     assert m["lines"][0]["text"] == "Ciao"
     # the timeline reads the corrected text
-    events = c.get(f"/api/sessions/{sid}/timeline", headers=AUTH).json()["events"]
+    events = c.get(f"/c/sessions/{sid}/timeline", headers=AUTH).json()["events"]
     assert any(e["kind"] == "line" and "Ciao" in str(e) for e in events)
 
     # audio: a signed address, Range requests, ADTS served as MP4
@@ -388,12 +388,18 @@ def test_corrections_and_audio(
     assert copy.is_file()
     assert c.get(url.replace("sig=", "sig=0")).status_code == 401
     assert c.get(url.replace("/tracks/2", "/tracks/3")).status_code == 401  # signed for track 2
-    late, _ = media.signed_url(ctx.token, sid, 2, now=0)
+    cid = ctx.config.campaigns[0].id
+    assert f"/media/campaigns/{cid}/sessions/{sid}/tracks/2?" in url
+    late, _ = media.signed_url(ctx.token, cid, sid, 2, now=0)
     assert c.get(late).status_code == 401
-    gone, _ = media.signed_url(ctx.token, sid, 9)
+    gone, _ = media.signed_url(ctx.token, cid, sid, 9)
     assert c.get(gone).status_code == 404
-    nobody, _ = media.signed_url(ctx.token, "nope", 1)
+    nobody, _ = media.signed_url(ctx.token, cid, "nope", 1)
     assert c.get(nobody).status_code == 404
+    elsewhere, _ = media.signed_url(ctx.token, "00000000", sid, 2)  # not in the library
+    assert c.get(elsewhere).status_code == 404
+    moved = url.replace(f"/campaigns/{cid}/", "/campaigns/00000000/")  # signed for this one
+    assert c.get(moved).status_code == 401
     # a track that cannot be rewritten is served as it is
     track = tmp_path / "campaign" / "sessions" / sid / "recording" / "tracks" / "1-nabarb.aac"
     track.write_bytes(b"not adts")
@@ -419,3 +425,47 @@ def test_playable(tmp_path: Path) -> None:
     assert copy == tmp_path / "playback" / "2-b.m4a" and copy.is_file()
     before = copy.stat().st_mtime_ns
     assert media.playable(aac) == copy and copy.stat().st_mtime_ns == before  # made once
+
+
+def test_job_stays_in_its_campaign(app: tuple[TestClient, AppContext], tmp_path: Path) -> None:
+    """M3-06 acceptance: a transcription started in campaign A goes on while B is open, and its
+    result ends up in A. The shared list of jobs names A and the session."""
+    import threading
+
+    c, ctx = app
+    assert ctx.config.current is not None
+    a_id = ctx.config.current.id
+    a = f"/api/campaigns/{a_id}"
+    gate, started = threading.Event(), threading.Event()
+
+    class Slow(FakeTranscriber):
+        def transcribe(self, audio: Path, options: Options, done: SecondsFn,
+                       cancel: CancelToken) -> Result:  # fmt: skip
+            started.set()
+            assert gate.wait(10)
+            return super().transcribe(audio, options, done, cancel)
+
+    ctx.transcriber = Slow()
+    sid = c.post(f"{a}/sessions", json={}, headers=AUTH).json()["session_id"]
+    zip_body = build_craig_zip(tmp_path / "rec.zip").read_bytes()
+    wait(c, c.post(f"{a}/sessions/{sid}/recording", content=zip_body, headers=AUTH).json()["id"])
+    job_id = c.post(f"{a}/sessions/{sid}/transcript", headers=AUTH).json()["id"]
+    assert started.wait(10)
+    try:
+        lib = c.post("/api/library", json={"root": str(tmp_path / "B")}, headers=AUTH).json()
+        b_id = lib["current"]
+        assert b_id != a_id and ctx.campaign is not None and ctx.campaign.root == tmp_path / "B"
+        b = f"/api/campaigns/{b_id}"
+        # B has a session with the same id: the job is not B's
+        assert c.post(f"{b}/sessions", json={}, headers=AUTH).json()["session_id"] == sid
+        view = next(j for j in c.get("/api/jobs", headers=AUTH).json() if j["id"] == job_id)
+        assert (view["campaign"], view["session"], view["state"]) == (a_id, sid, "running")
+        # A is still reachable by its id while B is open
+        assert c.get(f"{a}/sessions/{sid}/transcript", headers=AUTH).json()["job"] == job_id
+    finally:
+        gate.set()
+    assert wait(c, job_id)["state"] == "done"
+    assert all(t["done"] for t in c.get(f"{a}/sessions/{sid}/transcript", headers=AUTH).json()
+               ["tracks"])  # fmt: skip
+    assert not c.get(f"{b}/sessions/{sid}", headers=AUTH).json()["stages"]["transcript"]
+    assert not (tmp_path / "B" / "sessions" / sid / "recording").exists()

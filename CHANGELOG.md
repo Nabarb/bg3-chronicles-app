@@ -92,6 +92,10 @@ All notable changes to BG3 Chronicles. The format follows
   shows only its data), archive the ones you no longer play or remove them from the list: their
   folders always stay on disk. The app opens the last campaign at start, the library when there
   is none. Also `bg3c library list|open|archive|restore|remove`.
+- **Jobs of every campaign:** a transcription, an import or a journal started in one campaign
+  goes on when you open another, and its result ends up in the campaign where it started. The
+  sidebar lists every job running in the app with its campaign and session, and can cancel it.
+  On the command line `--campaign` also takes a campaign of the library by id or name.
 - **Chronicle log:** the session page imports what the Chronicle mod recorded in the game that
   evening (every load of the game is a separate log), read from the game's folder and never
   changed there. The session shows the combats, kills, downs, deaths and level-ups, each character
@@ -142,6 +146,9 @@ All notable changes to BG3 Chronicles. The format follows
 - The list of recent campaigns in `config.toml` (`recent_campaigns`, at most 8) becomes the
   campaign library (`[[campaigns]]`, schema 2); the old list is converted the first time the app
   starts. Opening a campaign folder moves from the **Campaign** page to the **Library**.
+- The local API names the campaign in the address: what belongs to a campaign moves under
+  `/api/campaigns/{id}/…` (snapshots, sessions, events, diff, export, saves, recap, config) and
+  the old addresses of the open campaign are gone. Jobs carry their campaign and session.
 - **When a session was played:** a session now knows its hours of play, from the recording or,
   without one, from the saves of that evening, and the snapshots before and after it follow from
   them: "after" is the last save made while playing (or within 15 minutes of the end), "before"

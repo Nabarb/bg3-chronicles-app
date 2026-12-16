@@ -1,6 +1,7 @@
 <script lang="ts">
   // Markdown export of one snapshot (M1-19): preview the note, see where it goes, write it.
   import { api, call, type Schemas } from '../../api/client'
+  import { cid } from '../../campaign.svelte'
   import { report } from '../../errors.svelte'
   import { i18n, t } from '../../i18n.svelte'
   import { href } from '../../router.svelte'
@@ -23,7 +24,7 @@
     loading = true
     try {
       const body = { snapshot_id: id, lang: language, include_texts: texts, include_portraits: portraits }
-      const p = await call(api.POST('/api/export/preview', { body }))
+      const p = await call(api.POST('/api/campaigns/{campaign}/export/preview', { params: { path: { campaign: cid() } }, body }))
       if (id === snapshotId && language === lang && texts === includeTexts && portraits === includePortraits) preview = p
     } catch (err) {
       report(err)
@@ -47,7 +48,7 @@
         include_portraits: includePortraits,
         overwrite,
       }
-      written = await call(api.POST('/api/export', { body }))
+      written = await call(api.POST('/api/campaigns/{campaign}/export', { params: { path: { campaign: cid() } }, body }))
       overwrite = false
       await load(snapshotId, lang, includeTexts, includePortraits)
     } catch (err) {

@@ -1,7 +1,8 @@
-// The open campaign (M3-05, ADR-017). Switching campaign happens in the library: the API swaps
-// the campaign every route reads, then `switched()` bumps `epoch`, which remounts the page on
-// screen (so it reloads its data) and clears what other modules keep about the old campaign.
-import { api, call, type Schemas } from './api/client'
+// The open campaign (M3-05, ADR-017). Switching campaign happens in the library: the API opens
+// another campaign, then `switched()` bumps `epoch`, which remounts the page on screen (so it
+// reloads its data) and clears what other modules keep about the old campaign. The routes of a
+// campaign carry its library id (`/api/campaigns/{campaign}/…`, M3-06): `cid()` gives it.
+import { api, ApiError, call, type Schemas } from './api/client'
 import { clearErrors, report } from './errors.svelte'
 
 export type CampaignInfo = Schemas['CampaignInfo']
@@ -22,6 +23,18 @@ export const openCampaign = {
   get epoch(): number {
     return epoch
   },
+}
+
+/** The library id of the open campaign, for `params.path.campaign`; `no_campaign` without one. */
+export function cid(): string {
+  const id = info?.id
+  if (!id) throw new ApiError('no_campaign')
+  return id
+}
+
+/** An address under the open campaign's routes, for a raw `fetch` or an image: `rest` starts with `/`. */
+export function campaignUrl(rest: string): string {
+  return `/api/campaigns/${encodeURIComponent(cid())}${rest}`
 }
 
 /** Register what to forget when the open campaign changes. */

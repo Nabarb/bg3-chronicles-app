@@ -311,7 +311,7 @@ def test_run(tmp_path: Path) -> None:
 
     def on_text(step: str, text: str) -> None:
         seen.append((step, text))
-        assert journal.partial(sid) is not None
+        assert journal.partial(store, sid) is not None
 
     entries = journal.run(store, sid, m, p, backend, on_text=on_text,
                           progress=lambda *a: phases.append(a))  # fmt: skip
@@ -325,7 +325,7 @@ def test_run(tmp_path: Path) -> None:
     assert "# Reply 1" in backend.prompts[1].user  # the chapter is written from the chronicle
     assert [s for s, _ in seen] == ["cronaca", "cronaca", "racconto", "racconto"]
     assert phases[0] == ("cronaca", 0, 2) and phases[-1] == ("racconto", 2, 2)
-    assert journal.partial(sid) is None
+    assert journal.partial(store, sid) is None
     assert drafts.read(store, sid, "cronaca.v001.md") == "# Reply 1\n[L0001]\n"
     assert store.get(sid)["drafts"] == [{"kind": "cronaca", "version": 1},
                                         {"kind": "racconto", "version": 1}]  # fmt: skip
@@ -376,7 +376,7 @@ def test_run_needs_a_chronicle_and_can_stop(tmp_path: Path) -> None:
     with pytest.raises(Cancelled):
         journal.run(store, sid, m, journal.plan(m, "openai", "gpt-x", "it"), FakeBackend(),
                     token=token)  # fmt: skip
-    assert journal.partial(sid) is None and drafts.index(store, sid) == []
+    assert journal.partial(store, sid) is None and drafts.index(store, sid) == []
     entry = journal.run(store, sid, m, journal.plan(m, "openai", "gpt-x", "it", ("cronaca",)),
                         FakeBackend())[0]  # fmt: skip
     assert entry["cost_usd"] is None

@@ -39,7 +39,10 @@
   async function load(): Promise<void> {
     try {
       campaign = (await call(api.GET('/api/campaign'))) ?? null
-      saves = await call(api.GET('/api/saves'))
+      // with a campaign open, its own list says which saves it already holds (M3-06)
+      saves = campaign?.id
+        ? await call(api.GET('/api/campaigns/{campaign}/saves', { params: { path: { campaign: campaign.id } } }))
+        : await call(api.GET('/api/saves'))
     } catch (err) {
       saves = saves ?? []
       report(err)

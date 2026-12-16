@@ -1,4 +1,6 @@
-"""Background jobs: list, inspect, cancel, follow with Server-Sent Events, and a demo job."""
+"""Background jobs: list, inspect, cancel, follow with Server-Sent Events, and a demo job. The
+list is one for the whole app (M3-06): each job carries the campaign it works in, and keeps
+working there when another campaign is opened."""
 
 from __future__ import annotations
 
@@ -106,6 +108,7 @@ def demo_body(req: DemoRequest) -> Any:
 @router.post("/demo", response_model=JobView, status_code=202)
 def start_demo(ctx: Ctx, req: DemoRequest | None = None) -> dict[str, Any]:
     """A fake job that only counts: shows the progress bar end to end (M1-13 acceptance)."""
-    job: Job[dict[str, Any]] = Job("demo", demo_body(req or DemoRequest()))
-    ctx.jobs.add(job, describe=lambda r: r)
+    req = req or DemoRequest()
+    job: Job[dict[str, Any]] = Job("demo", demo_body(req))
+    ctx.jobs.add(job, describe=lambda r: r, campaign=req.campaign)
     return ctx.jobs.view(job)

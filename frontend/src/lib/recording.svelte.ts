@@ -2,7 +2,7 @@
 // (without reading the audio), upload it into a session as a job, and remember a zip dropped
 // elsewhere until its session page opens. The consent reminder is shown before the first import.
 import { ApiError, authHeaders, errorFromResponse, type JobView } from './api/client'
-import { onSwitch } from './campaign.svelte'
+import { campaignUrl, onSwitch } from './campaign.svelte'
 import { report } from './errors.svelte'
 import { track } from './jobs.svelte'
 
@@ -98,7 +98,7 @@ export async function importRecording(
   let view: JobView
   try {
     const query = replace ? '?replace=true' : ''
-    const res = await fetch(`/api/sessions/${encodeURIComponent(session)}/recording${query}`, {
+    const res = await fetch(campaignUrl(`/sessions/${encodeURIComponent(session)}/recording${query}`), {
       method: 'POST',
       headers: { ...authHeaders(), 'Content-Type': 'application/zip' },
       body: file,

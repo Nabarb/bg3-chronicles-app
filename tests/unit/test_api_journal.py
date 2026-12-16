@@ -28,7 +28,7 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, Ap
 
 
 def url(sid: str, tail: str = "") -> str:
-    return f"/api/sessions/{sid}/journal{tail}"
+    return f"/c/sessions/{sid}/journal{tail}"
 
 
 def test_status_and_language(app: tuple[TestClient, AppContext, str]) -> None:
@@ -42,21 +42,21 @@ def test_status_and_language(app: tuple[TestClient, AppContext, str]) -> None:
     assert [st["step"] for st in plan["steps"]] == ["cronaca", "racconto"]
     assert plan["cost_usd"] > 0 and plan["needs_confirmation"] and s["plan_error"] is None
 
-    r = c.put("/api/campaign/journal-language", json={"language": "en"}, headers=AUTH)
+    r = c.put("/c/journal-language", json={"language": "en"}, headers=AUTH)
     assert r.json() == {"language": "en"}
     s = c.get(url(sid), headers=AUTH).json()
     assert s["language"] == "en" and s["language_set"] and s["plan"]["language"] == "en"
     # saving the campaign page without the field keeps the language
-    view = c.get("/api/campaign/config", headers=AUTH).json()
+    view = c.get("/c/config", headers=AUTH).json()
     assert view["settings"]["journal_language"] == "en"
     body = {k: v for k, v in view["settings"].items() if k != "journal_language"}
-    assert c.put("/api/campaign/config", json=body, headers=AUTH).status_code == 200
+    assert c.put("/c/config", json=body, headers=AUTH).status_code == 200
     assert c.get(url(sid), headers=AUTH).json()["language"] == "en"
     body["journal_language"] = None
-    c.put("/api/campaign/config", json=body, headers=AUTH)
+    c.put("/c/config", json=body, headers=AUTH)
     assert not c.get(url(sid), headers=AUTH).json()["language_set"]
-    c.put("/api/campaign/journal-language", json={"language": "en"}, headers=AUTH)
-    c.put("/api/campaign/journal-language", json={"language": None}, headers=AUTH)
+    c.put("/c/journal-language", json={"language": "en"}, headers=AUTH)
+    c.put("/c/journal-language", json={"language": None}, headers=AUTH)
     assert c.get(url(sid), headers=AUTH).json()["language"] == "it"
 
     assert c.get(url("nope"), headers=AUTH).status_code == 404
@@ -86,20 +86,20 @@ def test_write(app: tuple[TestClient, AppContext, str], monkeypatch: pytest.Monk
     s = c.get(url(sid), headers=AUTH).json()
     assert [d["version"] for d in s["drafts"]] == [1, 1]
     assert s["drafts"][1]["truncated"] is False
-    d = c.get(f"/api/sessions/{sid}/drafts/cronaca.v001.md", headers=AUTH).json()
+    d = c.get(f"/c/sessions/{sid}/drafts/cronaca.v001.md", headers=AUTH).json()
     assert d == {"file": "cronaca.v001.md", "text": "# Reply 1\n[L0001]\n"}
-    r = c.get(f"/api/sessions/{sid}/drafts/session.json", headers=AUTH)
+    r = c.get(f"/c/sessions/{sid}/drafts/session.json", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "draft_not_found"
     assert c.get(url(sid, "/partial"), headers=AUTH).json() is None
     assert s["drafts"][0]["sources"]["percent"] == 100.0 and s["drafts"][1]["sources"] is None
-    rep = c.get(f"/api/sessions/{sid}/drafts/cronaca.v001.md/sources", headers=AUTH).json()
+    rep = c.get(f"/c/sessions/{sid}/drafts/cronaca.v001.md/sources", headers=AUTH).json()
     assert rep["claims"] == rep["sourced"] == 1 and rep["target"] == 90.0
     assert rep["items"][0]["refs"] == ["L0001"] and rep["unknown_refs"] == []
-    r = c.get(f"/api/sessions/{sid}/drafts/racconto.v001.md/sources", headers=AUTH)
+    r = c.get(f"/c/sessions/{sid}/drafts/racconto.v001.md/sources", headers=AUTH)
     assert r.status_code == 422 and r.json()["error"]["code"] == "sources_chronicle_only"
-    r = c.get(f"/api/sessions/{sid}/drafts/cronaca.v007.md/sources", headers=AUTH)
+    r = c.get(f"/c/sessions/{sid}/drafts/cronaca.v007.md/sources", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "draft_not_found"
-    assert c.get(f"/api/sessions/{sid}", headers=AUTH).json()["stages"]["drafts"]
+    assert c.get(f"/c/sessions/{sid}", headers=AUTH).json()["stages"]["drafts"]
 
     # only the chapter now that a chronicle exists
     r = c.post(url(sid), json={"kinds": ["racconto"], "confirmed_cost": cost}, headers=AUTH)
@@ -164,7 +164,7 @@ def test_without_after_snapshot(app: tuple[TestClient, AppContext, str]) -> None
         "start": "2027-01-01T20:00:00Z",
         "end": "2027-01-01T21:00:00Z",
     }  # no snapshot inside: no "after" (M3-01)
-    assert c.patch(f"/api/sessions/{sid}", json={"interval": far},
+    assert c.patch(f"/c/sessions/{sid}", json={"interval": far},
                    headers=AUTH).status_code == 200  # fmt: skip
     s = c.get(url(sid), headers=AUTH).json()
     assert s["plan"] is None and s["plan_error"] == {"code": "journal_no_snapshot", "params": {}}
@@ -180,12 +180,12 @@ def test_broken_campaign_file(app: tuple[TestClient, AppContext, str]) -> None:
     (root / "campaign.toml").write_text("schema_version = 99\n", "utf-8")
     r = c.get(url(sid), headers=AUTH)
     assert r.status_code == 422 and r.json()["error"]["code"] == "campaign_config_unreadable"
-    r = c.put("/api/campaign/journal-language", json={"language": "en"}, headers=AUTH)
+    r = c.put("/c/journal-language", json={"language": "en"}, headers=AUTH)
     assert r.status_code == 422
     view = {"name": "x", "players": [], "characters": []}
-    assert c.put("/api/campaign/config", json=view, headers=AUTH).status_code == 200
+    assert c.put("/c/config", json=view, headers=AUTH).status_code == 200
     (root / "campaign.toml").unlink()  # no file: nothing to keep
-    assert c.put("/api/campaign/config", json=view, headers=AUTH).status_code == 200
+    assert c.put("/c/config", json=view, headers=AUTH).status_code == 200
 
 
 def test_language_not_writable(
@@ -199,7 +199,7 @@ def test_language_not_writable(
         raise PermissionError("read-only")
 
     monkeypatch.setattr(campaign_cfg, "save", refuse)
-    r = c.put("/api/campaign/journal-language", json={"language": "en"}, headers=AUTH)
+    r = c.put("/c/journal-language", json={"language": "en"}, headers=AUTH)
     assert r.status_code == 422 and r.json()["error"]["code"] == "folder_not_writable"
 
 
@@ -211,7 +211,7 @@ def test_review(app: tuple[TestClient, AppContext, str], monkeypatch: pytest.Mon
     monkeypatch.setattr(llm, "from_config", lambda cfg: FakeBackend())
     cost = c.get(url(sid), headers=AUTH).json()["plan"]["cost_usd"]
     wait(c, c.post(url(sid), json={"confirmed_cost": cost}, headers=AUTH).json()["id"])
-    d = f"/api/sessions/{sid}/drafts"
+    d = f"/c/sessions/{sid}/drafts"
 
     r = c.post(f"{d}/cronaca.v001.md/versions", json={"text": CHRONICLE}, headers=AUTH)
     assert r.status_code == 201
@@ -272,6 +272,6 @@ def test_review_one_job_at_a_time(
     c, _ctx, sid = app
     from bg3chronicles.api.routers import journal as router
 
-    monkeypatch.setattr(router, "running", lambda ctx, sid: True)
-    r = c.post(f"/api/sessions/{sid}/drafts/cronaca.v001.md/sections/0", json={}, headers=AUTH)
+    monkeypatch.setattr(router, "running", lambda ctx, scope, sid: True)
+    r = c.post(f"/c/sessions/{sid}/drafts/cronaca.v001.md/sections/0", json={}, headers=AUTH)
     assert r.status_code == 409 and r.json()["error"]["code"] == "journal_running"

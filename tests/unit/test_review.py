@@ -204,7 +204,7 @@ def test_regenerate(tmp_path: Path) -> None:
     assert "Qualcuno cade" not in text and "Rubano l'uovo [F01]" in text
     assert entry["sources"]["claims"] == 3 and entry["sources"]["sourced"] == 3
     assert phases == [("sezione", 0, 1), ("sezione", 1, 1)]
-    assert journal.partial(sid) is None
+    assert journal.partial(store, sid) is None
 
     # the chapter is rewritten with the latest chronicle; the job wraps it
     job = review.job(store, sid, "racconto.v001.md", 1, None, m,
@@ -223,5 +223,5 @@ def test_regenerate(tmp_path: Path) -> None:
 
     with pytest.raises(RuntimeError):
         review.regenerate(store, sid, "racconto.v001.md", 0, None, m, p, Failing())
-    assert journal.partial(sid) is None
+    assert journal.partial(store, sid) is None
     assert len([d for d in drafts.index(store, sid) if d["kind"] == "racconto"]) == 2

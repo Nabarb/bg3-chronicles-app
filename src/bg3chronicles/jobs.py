@@ -67,6 +67,10 @@ class Job[T]:
         self.started: float | None = None
         self.finished: float | None = None
         self.token = CancelToken()
+        # labels (M3-06): the library id of the campaign the job works in and, for jobs of one
+        # session, its id; the shared jobs panel shows them, and a job never changes campaign
+        self.campaign: str | None = None
+        self.session: str | None = None
         self._body = body
         self._lock = threading.Lock()
         self._done = threading.Event()
@@ -138,4 +142,6 @@ class Job[T]:
             "error": self.error,
             "error_code": self.error_code,
             "error_params": self.error_params,
+            "campaign": self.campaign,
+            "session": self.session,
         }

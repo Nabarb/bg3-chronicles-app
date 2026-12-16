@@ -3,6 +3,7 @@
   // read there), the ones of this evening still to import, the others, and the log in numbers.
   // Importing or removing one moves the session's interval, so the page reloads the session.
   import { api, call, type Schemas } from '../api/client'
+  import { cid } from '../campaign.svelte'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
 
@@ -16,7 +17,7 @@
 
   async function load(id: string): Promise<void> {
     try {
-      data = await call(api.GET('/api/sessions/{session_id}/chronicle', { params: { path: { session_id: id } } }))
+      data = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/chronicle', { params: { path: { campaign: cid(), session_id: id } } }))
     } catch (err) {
       report(err)
     }
@@ -60,15 +61,15 @@
     }
   }
 
-  const path = $derived({ path: { session_id: session.session_id } })
+  const path = $derived({ path: { campaign: cid(), session_id: session.session_id } })
 
   function importLogs(logs: string[] | null): Promise<void> {
-    return run(() => call(api.POST('/api/sessions/{session_id}/chronicle', { params: path, body: { logs } })))
+    return run(() => call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/chronicle', { params: path, body: { logs } })))
   }
 
   function remove(log: string): Promise<void> {
     return run(() =>
-      call(api.DELETE('/api/sessions/{session_id}/chronicle/{log}', { params: { path: { session_id: session.session_id, log } } })),
+      call(api.DELETE('/api/campaigns/{campaign}/sessions/{session_id}/chronicle/{log}', { params: { path: { campaign: cid(), session_id: session.session_id, log } } })),
     )
   }
 </script>

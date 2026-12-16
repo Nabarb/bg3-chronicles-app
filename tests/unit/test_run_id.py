@@ -23,6 +23,7 @@ from bg3chronicles.sessions import SessionStore
 from bg3chronicles.snapshots import SnapshotStore, other_run, same_run
 from bg3chronicles.snapshots.store import INDEX
 from tests.synth.save import build_save
+from tests.unit.test_api import Client
 
 RUN_A = "3CCB8335-B882-219D-9C28-D8A7C3A4D007"  # upper case: stored in lower case
 RUN_B = "aab37cbe-06bd-4028-290c-226eae655867"
@@ -247,7 +248,7 @@ def client(tmp_path: Path, saves: Path, monkeypatch: pytest.MonkeyPatch) -> Iter
     ctx = AppContext(token=TOKEN, locate_game=lambda _m: None, savegames=lambda: saves,
                      lookup_root=tmp_path / "lookup", data_root=tmp_path / "data",
                      gpus=lambda: 0)  # fmt: skip
-    with TestClient(create_app(ctx)) as c:
+    with Client(create_app(ctx)) as c:
         yield c
 
 
@@ -258,7 +259,7 @@ def wait(c: TestClient, job_id: str) -> dict[str, Any]:
 
 
 def imp(c: TestClient, name: str) -> dict[str, Any]:
-    job = c.post("/api/snapshots/import", headers=AUTH, json={"save": f"Player__{name}"}).json()
+    job = c.post("/c/snapshots/import", headers=AUTH, json={"save": f"Player__{name}"}).json()
     end = wait(c, job["id"])
     assert end["state"] == "done"
     result: dict[str, Any] = end["result"]
@@ -266,7 +267,7 @@ def imp(c: TestClient, name: str) -> dict[str, Any]:
 
 
 def flags(c: TestClient) -> dict[str, bool]:
-    return {s["name"]: s["other_run"] for s in c.get("/api/saves", headers=AUTH).json()}
+    return {s["name"]: s["other_run"] for s in c.get("/c/saves", headers=AUTH).json()}
 
 
 def test_api_warns_about_another_run(client: TestClient, tmp_path: Path) -> None:
@@ -279,20 +280,20 @@ def test_api_warns_about_another_run(client: TestClient, tmp_path: Path) -> None
     other = imp(client, "RunB")
     assert other["other_run"] == {"leader": "Tav il Grigio", "save_time": "2025-11-27T10:40:00Z"}
     assert other["status"] == "imported"  # a warning, not a refusal
-    entries = client.get("/api/snapshots", headers=AUTH).json()
+    entries = client.get("/c/snapshots", headers=AUTH).json()
     assert {e["run_id"] for e in entries} == {RUN_A.lower(), RUN_B}
 
     # the configuration proposes the first snapshot's playthrough, and can change it
-    view = client.get("/api/campaign/config", headers=AUTH).json()
+    view = client.get("/c/config", headers=AUTH).json()
     assert view["exists"] is False and view["settings"]["run_id"] == RUN_A.lower()
     settings = {**view["settings"], "run_id": RUN_B}
-    saved = client.put("/api/campaign/config", headers=AUTH, json=settings).json()
+    saved = client.put("/c/config", headers=AUTH, json=settings).json()
     assert saved["settings"]["run_id"] == RUN_B
     assert flags(client)["RunA2"] is True and flags(client)["RunB"] is False
 
     # a page that does not send run_id keeps the file's
     settings.pop("run_id")
-    kept = client.put("/api/campaign/config", headers=AUTH, json=settings).json()
+    kept = client.put("/c/config", headers=AUTH, json=settings).json()
     assert kept["settings"]["run_id"] == RUN_B
 
 

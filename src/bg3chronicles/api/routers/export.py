@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from bg3chronicles import campaign as campaign_cfg
-from bg3chronicles.api.deps import Ctx, campaign_or_409
+from bg3chronicles.api.deps import CampaignScope, Ctx, Scope
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import ExportPreview, ExportRequest, ExportResult, ExportWrite
 from bg3chronicles.export import ExportError, render_note, write_note
@@ -26,9 +26,9 @@ def _fail(err: ExportError) -> ApiError:
 
 
 def _setup(
-    ctx: Ctx, lang: str | None
+    ctx: Ctx, scope: Scope, lang: str | None
 ) -> tuple[SnapshotStore, campaign_cfg.CampaignConfig | None, Locale]:
-    store = campaign_or_409(ctx)
+    store = scope.store
     try:
         cfg = campaign_cfg.load(store.root)
     except campaign_cfg.CampaignConfigError as err:
@@ -47,9 +47,9 @@ def _target(root: str | None, relative: str) -> dict[str, Any]:
 
 
 @router.post("/preview", response_model=ExportPreview)
-def preview(req: ExportRequest, ctx: Ctx) -> dict[str, Any]:
+def preview(req: ExportRequest, ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
     """The note as it would be written, and whether its files already exist."""
-    store, cfg, locale = _setup(ctx, req.lang)
+    store, cfg, locale = _setup(ctx, scope, req.lang)
     try:
         rendered = render_note(
             store,
@@ -71,9 +71,9 @@ def preview(req: ExportRequest, ctx: Ctx) -> dict[str, Any]:
 
 
 @router.post("", response_model=ExportResult)
-def export_markdown(req: ExportWrite, ctx: Ctx) -> dict[str, str]:
+def export_markdown(req: ExportWrite, ctx: Ctx, scope: CampaignScope) -> dict[str, str]:
     """Write the note and the copy of ``state.json``; ``export_exists`` unless ``overwrite``."""
-    store, cfg, locale = _setup(ctx, req.lang)
+    store, cfg, locale = _setup(ctx, scope, req.lang)
     try:
         written = write_note(
             store,

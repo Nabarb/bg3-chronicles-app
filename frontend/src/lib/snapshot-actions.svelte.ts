@@ -3,7 +3,7 @@
 // views can reload.
 import { api, ApiError, call, type JobView } from './api/client'
 import { report } from './errors.svelte'
-import { onSwitch } from './campaign.svelte'
+import { cid, onSwitch } from './campaign.svelte'
 import { TERMINAL, jobs, track } from './jobs.svelte'
 
 const ALL = '*'
@@ -35,7 +35,7 @@ async function follow(key: string, view: JobView): Promise<JobView | null> {
 
 export async function regenerate(id: string): Promise<void> {
   try {
-    const view = await call(api.POST('/api/snapshots/{snapshot_id}/regenerate', { params: { path: { snapshot_id: id } } }))
+    const view = await call(api.POST('/api/campaigns/{campaign}/snapshots/{snapshot_id}/regenerate', { params: { path: { campaign: cid(), snapshot_id: id } } }))
     await follow(id, view)
   } catch (err) {
     report(err)
@@ -45,7 +45,7 @@ export async function regenerate(id: string): Promise<void> {
 /** Regenerate every snapshot; the result lists the ones that failed. */
 export async function regenerateAll(): Promise<{ regenerated: number; failed: { snapshot_id: string; code: string }[] } | null> {
   try {
-    const end = await follow(ALL, await call(api.POST('/api/snapshots/regenerate')))
+    const end = await follow(ALL, await call(api.POST('/api/campaigns/{campaign}/snapshots/regenerate', { params: { path: { campaign: cid() } } })))
     return (end?.result as { regenerated: number; failed: { snapshot_id: string; code: string }[] } | null) ?? null
   } catch (err) {
     report(err)
@@ -56,7 +56,7 @@ export async function regenerateAll(): Promise<{ regenerated: number; failed: { 
 /** Delete a snapshot; true when it went to the recycle bin, null on error. */
 export async function deleteSnapshot(id: string): Promise<boolean | null> {
   try {
-    const res = await call(api.DELETE('/api/snapshots/{snapshot_id}', { params: { path: { snapshot_id: id } } }))
+    const res = await call(api.DELETE('/api/campaigns/{campaign}/snapshots/{snapshot_id}', { params: { path: { campaign: cid(), snapshot_id: id } } }))
     changed += 1
     return res.trashed
   } catch (err) {

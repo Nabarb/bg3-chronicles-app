@@ -27,6 +27,7 @@ from tests.synth.save import WEBP_TAV, build_save
 
 TOKEN = "test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
+NO_CAMPAIGN = "00000000"
 WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 thumb"
 
 
@@ -61,7 +62,27 @@ def make(tmp_path: Path, **kw: Any) -> tuple[TestClient, AppContext]:
         "gpus": lambda: 0,
     }
     ctx = AppContext(**{**defaults, **kw})
-    return TestClient(create_app(ctx)), ctx
+    if ctx.campaign is not None:  # a campaign of the library, as the app would have it
+        ctx.config.remember_campaign(str(ctx.campaign.root))
+    return Client(create_app(ctx)), ctx
+
+
+def campaign_prefix(c: TestClient) -> str:
+    """``/api/campaigns/<id>`` of the open campaign (M3-06); with none open, of an id that is
+    not in the library."""
+    ctx: AppContext = c.app.state.ctx  # type: ignore[attr-defined]
+    entry = ctx.config.current
+    return f"/api/campaigns/{entry.id if entry else NO_CAMPAIGN}"
+
+
+class Client(TestClient):
+    """A test client where ``/c/…`` stands for the routes of the open campaign, ``/api/
+    campaigns/<its id>/…`` (M3-06): the tests written for one campaign keep reading well."""
+
+    def request(self, method: str, url: Any, *args: Any, **kwargs: Any) -> Any:  # type: ignore[override]
+        if isinstance(url, str) and url.startswith("/c/"):
+            url = campaign_prefix(self) + url[2:]
+        return super().request(method, url, *args, **kwargs)
 
 
 @pytest.fixture
@@ -101,7 +122,7 @@ def wait(ctx_or_client: TestClient, job_id: str) -> dict[str, Any]:
 def test_request_without_token_gets_401(tmp_path: Path, headers: dict[str, str]) -> None:
     c, _ = make(tmp_path)
     for method, url in [("GET", "/api/health"), ("GET", "/api/jobs"), ("POST", "/api/jobs/demo"),
-                        ("GET", "/api/setup/status"), ("GET", "/api/saves")]:  # fmt: skip
+                        ("GET", "/api/setup/status"), ("GET", "/c/saves")]:  # fmt: skip
         r = c.request(method, url, headers=headers)
         assert r.status_code == 401, url
         assert r.json() == {"error": {"code": "unauthorized", "params": {}}}
@@ -120,9 +141,9 @@ def test_errors_are_codes(tmp_path: Path) -> None:
     r = c.post("/api/jobs/demo", headers=AUTH, json={"steps": 0})
     assert r.status_code == 422
     assert r.json()["error"] == {"code": "invalid_request", "params": {"fields": ["body.steps"]}}
-    r = c.get("/api/diff", headers=AUTH, params={"before": "a", "after": "b"})
-    assert r.status_code == 409 and r.json()["error"]["code"] == "no_campaign"
-    assert c.post("/api/export", headers=AUTH, json={"snapshot_id": "x"}).status_code == 409
+    r = c.get("/c/diff", headers=AUTH, params={"before": "a", "after": "b"})
+    assert r.status_code == 404 and r.json()["error"]["code"] == "campaign_not_found"
+    assert c.post("/c/export", headers=AUTH, json={"snapshot_id": "x"}).status_code == 404
     assert c.get("/api/openapi.json").status_code == 404  # no schema outside dev mode
 
 
@@ -243,10 +264,10 @@ def test_no_save_folder(tmp_path: Path) -> None:
 
 def test_campaign_import_and_snapshots(client: TestClient, tmp_path: Path) -> None:
     assert client.get("/api/campaign", headers=AUTH).json() is None
-    r = client.get("/api/snapshots", headers=AUTH)
-    assert r.status_code == 409 and r.json()["error"]["code"] == "no_campaign"
-    r = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
-    assert r.status_code == 409
+    r = client.get("/c/snapshots", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "campaign_not_found"
+    r = client.post("/c/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    assert r.status_code == 404
 
     r = client.post("/api/campaign/open", headers=AUTH, json={"root": "relative"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "path_not_absolute"
@@ -264,23 +285,23 @@ def test_campaign_import_and_snapshots(client: TestClient, tmp_path: Path) -> No
     }
 
     body = {"save": "Player__Synthetic", "session_label": "Sessione 04"}
-    job = client.post("/api/snapshots/import", headers=AUTH, json=body).json()
+    job = client.post("/c/snapshots/import", headers=AUTH, json=body).json()
     end = events(client, job["id"])[-1]
     assert end["state"] == "done" and end["result"]["status"] == "imported"
     sid = end["result"]["snapshot_id"]
-    again = client.post("/api/snapshots/import", headers=AUTH, json=body).json()
+    again = client.post("/c/snapshots/import", headers=AUTH, json=body).json()
     assert wait(client, again["id"])["result"] == {
         "status": "duplicate", "snapshot_id": sid, "other_run": None,
     }  # fmt: skip
 
-    listed = client.get("/api/snapshots", headers=AUTH).json()
+    listed = client.get("/c/snapshots", headers=AUTH).json()
     assert [s["snapshot_id"] for s in listed] == [sid]
-    meta = client.get(f"/api/snapshots/{sid}", headers=AUTH).json()
+    meta = client.get(f"/c/snapshots/{sid}", headers=AUTH).json()
     # the synthetic game has English.pak; no lookup cache was built in this test
     assert meta["extraction"] == {"status": "done", "texts": True, "lookup": False}
-    assert client.get("/api/snapshots/nope", headers=AUTH).status_code == 404
+    assert client.get("/c/snapshots/nope", headers=AUTH).status_code == 404
     assert client.get("/api/campaign", headers=AUTH).json()["snapshots"] == 1
-    r = client.post("/api/snapshots/import", headers=AUTH, json={"save": "missing"})
+    r = client.post("/c/snapshots/import", headers=AUTH, json={"save": "missing"})
     assert r.status_code == 404 and r.json()["error"]["code"] == "save_not_found"
 
 
@@ -288,18 +309,18 @@ def test_import_uses_lookup_cache(client: TestClient, tmp_path: Path) -> None:
     built = client.post("/api/setup/lookup", headers=AUTH).json()
     assert wait(client, built["id"])["state"] == "done"
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
-    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    job = client.post("/c/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
     sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
-    meta = client.get(f"/api/snapshots/{sid}", headers=AUTH).json()
+    meta = client.get(f"/c/snapshots/{sid}", headers=AUTH).json()
     assert meta["extraction"]["lookup"] is True
 
 
 def test_import_without_game(tmp_path: Path, savegames: Path) -> None:
     c, _ = make(tmp_path, savegames=lambda: savegames)
     c.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
-    job = c.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    job = c.post("/c/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
     sid = wait(c, job.json()["id"])["result"]["snapshot_id"]
-    meta = c.get(f"/api/snapshots/{sid}", headers=AUTH).json()
+    meta = c.get(f"/c/snapshots/{sid}", headers=AUTH).json()
     assert meta["extraction"] == {"status": "done", "texts": False, "lookup": False}
 
 
@@ -363,13 +384,13 @@ def test_diff_between_snapshots(client: TestClient, tmp_path: Path, savegames: P
     copy.write_bytes(lsv.read_bytes() + b"\0")
     b = ctx.campaign.import_save(copy, "B").meta["snapshot_id"]
     raw = ctx.campaign.import_save(_variant(lsv, tmp_path), "C", extract=False).meta["snapshot_id"]
-    r = client.get("/api/diff", headers=AUTH, params={"before": a, "after": b})
+    r = client.get("/c/diff", headers=AUTH, params={"before": a, "after": b})
     assert r.status_code == 200
     d = r.json()
     assert d["schema_version"] == 1 and d["summary"]["flags_added"] == 0
-    r = client.get("/api/diff", headers=AUTH, params={"before": a, "after": "nope"})
+    r = client.get("/c/diff", headers=AUTH, params={"before": a, "after": "nope"})
     assert r.status_code == 404 and r.json()["error"]["params"] == {"id": "nope"}
-    r = client.get("/api/diff", headers=AUTH, params={"before": raw, "after": b})
+    r = client.get("/c/diff", headers=AUTH, params={"before": raw, "after": b})
     assert r.status_code == 409 and r.json()["error"] == {
         "code": "snapshot_not_extracted", "params": {"id": raw}}  # fmt: skip
 
@@ -470,20 +491,20 @@ def _zip_of(folder: Path, out: Path, prefix: str = "Player__Synthetic/") -> Path
 def test_saves_show_what_is_imported(client: TestClient, tmp_path: Path) -> None:
     assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] is None
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
-    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] is None
-    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    assert client.get("/c/saves", headers=AUTH).json()[0]["snapshot_id"] is None
+    job = client.post("/c/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
     sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
-    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] == sid
+    assert client.get("/c/saves", headers=AUTH).json()[0]["snapshot_id"] == sid
 
 
 def test_import_from_zip(client: TestClient, savegames: Path, tmp_path: Path) -> None:
     data = _zip_of(savegames / "Player__Synthetic", tmp_path / "save.zip").read_bytes()
     zip_headers = {**AUTH, "Content-Type": "application/zip"}
-    r = client.post("/api/snapshots/import-zip", headers=zip_headers, content=data)
-    assert r.status_code == 409 and r.json()["error"]["code"] == "no_campaign"
+    r = client.post("/c/snapshots/import-zip", headers=zip_headers, content=data)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "campaign_not_found"
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
     r = client.post(
-        "/api/snapshots/import-zip",
+        "/c/snapshots/import-zip",
         headers=zip_headers,
         params={"session_label": "Sessione 05"},
         content=data,
@@ -495,9 +516,9 @@ def test_import_from_zip(client: TestClient, savegames: Path, tmp_path: Path) ->
     assert sid.endswith("sessione-05")
     assert (tmp_path / "c" / "snapshots" / sid / "thumbnail.webp").read_bytes() == WEBP
     # the same save from the save folder is a duplicate, and the browser shows it imported
-    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    job = client.post("/c/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
     assert wait(client, job.json()["id"])["result"]["status"] == "duplicate"
-    assert client.get("/api/saves", headers=AUTH).json()[0]["snapshot_id"] == sid
+    assert client.get("/c/saves", headers=AUTH).json()[0]["snapshot_id"] == sid
     # no upload is left behind
     assert not list(Path(tempfile.gettempdir()).glob("bg3c-upload-*"))
 
@@ -513,7 +534,7 @@ def test_import_from_zip(client: TestClient, savegames: Path, tmp_path: Path) ->
 def test_import_zip_errors(client: TestClient, tmp_path: Path, make_body: Any, code: str) -> None:
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
     r = client.post(
-        "/api/snapshots/import-zip",
+        "/c/snapshots/import-zip",
         headers={**AUTH, "Content-Type": "application/zip"},
         content=make_body(tmp_path),
     )
@@ -528,7 +549,7 @@ def test_import_zip_too_large(
 
     monkeypatch.setattr(snapshots, "MAX_UPLOAD_BYTES", 10)
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
-    r = client.post("/api/snapshots/import-zip", headers=AUTH, content=b"x" * 100)
+    r = client.post("/c/snapshots/import-zip", headers=AUTH, content=b"x" * 100)
     assert r.status_code == 413 and r.json()["error"]["code"] == "zip_too_large"
     assert not list(Path(tempfile.gettempdir()).glob("bg3c-upload-*"))
 
@@ -546,65 +567,65 @@ def _zip_bytes(members: dict[str, bytes]) -> bytes:
 
 def test_snapshot_files(client: TestClient, tmp_path: Path) -> None:
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
-    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    job = client.post("/c/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
     sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
-    files = client.get(f"/api/snapshots/{sid}/files", headers=AUTH).json()
+    files = client.get(f"/c/snapshots/{sid}/files", headers=AUTH).json()
     assert files["meta"]["snapshot_id"] == sid
     assert files["state"]["schema_version"] == 1 and files["state"]["party"]
     # state_text.json needs the lookup tables, not built here
     assert files["texts"] is None and files["dialogs"]["dialogs"]
     folder = tmp_path / "c" / "snapshots" / sid
     (folder / "state_text.json").write_text('{"schema_version": 1, "quests": {}}', encoding="utf-8")
-    texts = client.get(f"/api/snapshots/{sid}/files", headers=AUTH).json()["texts"]
+    texts = client.get(f"/c/snapshots/{sid}/files", headers=AUTH).json()["texts"]
     assert texts == {"schema_version": 2, "quests": {}, "items": {}}
     (folder / "dialogs_text.json").unlink()
-    assert client.get(f"/api/snapshots/{sid}/files", headers=AUTH).json()["dialogs"] is None
-    r = client.get("/api/snapshots/../files", headers=AUTH)
+    assert client.get(f"/c/snapshots/{sid}/files", headers=AUTH).json()["dialogs"] is None
+    r = client.get("/c/snapshots/../files", headers=AUTH)
     assert r.status_code == 404
-    r = client.get("/api/snapshots/nope/files", headers=AUTH)
+    r = client.get("/c/snapshots/nope/files", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "snapshot_not_found"
 
 
 def test_snapshot_portraits(client: TestClient, tmp_path: Path) -> None:
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(tmp_path / "c")})
-    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    job = client.post("/c/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
     sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
-    index = client.get(f"/api/snapshots/{sid}/files", headers=AUTH).json()["portraits"]
+    index = client.get(f"/c/snapshots/{sid}/files", headers=AUTH).json()["portraits"]
     assert [p["name"] for p in index["portraits"]] == ["Mercenaria", "Tav il Grigio"]
     template = index["portraits"][1]["template"]
-    r = client.get(f"/api/snapshots/{sid}/portraits/{template}", headers=AUTH)
+    r = client.get(f"/c/snapshots/{sid}/portraits/{template}", headers=AUTH)
     assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
     assert r.content == WEBP_TAV
-    assert client.get(f"/api/snapshots/{sid}/portraits/{template}").status_code == 401
+    assert client.get(f"/c/snapshots/{sid}/portraits/{template}").status_code == 401
     for bad in ("33333333-0000-4000-8000-000000000009", "..%2Fstate", "STATE"):
-        r = client.get(f"/api/snapshots/{sid}/portraits/{bad}", headers=AUTH)
+        r = client.get(f"/c/snapshots/{sid}/portraits/{bad}", headers=AUTH)
         assert r.status_code == 404, bad
     assert r.json()["error"]["code"] == "portrait_not_found"
-    r = client.get(f"/api/snapshots/nope/portraits/{template}", headers=AUTH)
+    r = client.get(f"/c/snapshots/nope/portraits/{template}", headers=AUTH)
     assert r.json()["error"]["code"] == "snapshot_not_found"
     # a snapshot without portraits (made before M1-28)
     folder = tmp_path / "c" / "snapshots" / sid
     (folder / "portraits.json").unlink()
-    assert client.get(f"/api/snapshots/{sid}/files", headers=AUTH).json()["portraits"] is None
+    assert client.get(f"/c/snapshots/{sid}/files", headers=AUTH).json()["portraits"] is None
 
 
 # ----------------------------------------------------------------------------- campaign config
 
 
 def test_campaign_config(client: TestClient, tmp_path: Path) -> None:
-    assert client.get("/api/campaign/config", headers=AUTH).status_code == 409
+    assert client.get("/c/config", headers=AUTH).status_code == 404
     root = tmp_path / "Onore"
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(root)})
-    empty = client.get("/api/campaign/config", headers=AUTH, params={"lang": "it"}).json()
+    empty = client.get("/c/config", headers=AUTH, params={"lang": "it"}).json()
     assert empty["exists"] is False and empty["settings"]["name"] == "Onore"
     assert empty["candidates"] == [] and empty["snapshot_id"] is None
     assert empty["export_preview"][0].startswith("Diario campagna/Salvataggi/")
 
     body = {"save": "Player__Synthetic", "session_label": "Sessione 03"}
-    sid = wait(client, client.post("/api/snapshots/import", headers=AUTH, json=body).json()["id"])[
+    sid = wait(client, client.post("/c/snapshots/import", headers=AUTH, json=body).json()["id"])[
         "result"
     ]["snapshot_id"]
-    view = client.get("/api/campaign/config", headers=AUTH, params={"lang": "en"}).json()
+    view = client.get("/c/config", headers=AUTH, params={"lang": "en"}).json()
     assert view["snapshot_id"] == sid
     # no lookup cache here: characters without a custom name show their template GUID
     names = [c["name"] for c in view["candidates"]]
@@ -630,7 +651,7 @@ def test_campaign_config(client: TestClient, tmp_path: Path) -> None:
         ],
         "export_dir": str(tmp_path / "vault"),
     }  # fmt: skip
-    saved = client.put("/api/campaign/config", headers=AUTH, json=settings).json()
+    saved = client.put("/c/config", headers=AUTH, json=settings).json()
     assert saved["exists"] is True
     assert saved["settings"]["players"][1] == {"nickname": "Calcalaida", "discord": ""}
     first = saved["candidates"][0]
@@ -640,15 +661,15 @@ def test_campaign_config(client: TestClient, tmp_path: Path) -> None:
         True,
     )
     assert (root / "campaign.toml").is_file()
-    assert client.get("/api/campaign/config", headers=AUTH).json()["settings"] == saved["settings"]
+    assert client.get("/c/config", headers=AUTH).json()["settings"] == saved["settings"]
 
     settings["characters"][0]["player"] = "nessuno"
-    r = client.put("/api/campaign/config", headers=AUTH, json=settings)
+    r = client.put("/c/config", headers=AUTH, json=settings)
     assert r.status_code == 422
     assert r.json()["error"] == {"code": "unknown_player", "params": {"nickname": "nessuno"}}
 
     (root / "campaign.toml").write_text("schema_version = 7", encoding="utf-8")
-    r = client.get("/api/campaign/config", headers=AUTH)
+    r = client.get("/c/config", headers=AUTH)
     assert r.status_code == 422 and r.json()["error"]["code"] == "campaign_config_unreadable"
 
 
@@ -656,18 +677,18 @@ def test_campaign_config_reads_old_snapshots(client: TestClient, tmp_path: Path)
     """Snapshots made before characters.json: the roster is read from the save copy."""
     root = tmp_path / "c"
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(root)})
-    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    job = client.post("/c/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
     sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
     folder = root / "snapshots" / sid
-    expected = client.get("/api/campaign/config", headers=AUTH).json()["candidates"]
+    expected = client.get("/c/config", headers=AUTH).json()["candidates"]
     (folder / "characters.json").unlink()
-    assert client.get("/api/campaign/config", headers=AUTH).json()["candidates"] == expected
+    assert client.get("/c/config", headers=AUTH).json()["candidates"] == expected
     for lsv in (folder / "save").glob("*.lsv"):
         lsv.write_bytes(b"broken")
-    assert client.get("/api/campaign/config", headers=AUTH).json()["candidates"] == []
+    assert client.get("/c/config", headers=AUTH).json()["candidates"] == []
     for lsv in (folder / "save").glob("*.lsv"):
         lsv.unlink()
-    assert client.get("/api/campaign/config", headers=AUTH).json()["candidates"] == []
+    assert client.get("/c/config", headers=AUTH).json()["candidates"] == []
 
 
 def test_campaign_config_not_writable(
@@ -681,7 +702,7 @@ def test_campaign_config_not_writable(
         raise PermissionError("denied")
 
     monkeypatch.setattr(campaign_config.os, "replace", refuse)
-    r = client.put("/api/campaign/config", headers=AUTH, json={"name": "x"})
+    r = client.put("/c/config", headers=AUTH, json={"name": "x"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "folder_not_writable"
 
 
@@ -694,13 +715,13 @@ def test_export_preview_and_write(
     root = tmp_path / "c"
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(root)})
     job = client.post(
-        "/api/snapshots/import", headers=AUTH,
+        "/c/snapshots/import", headers=AUTH,
         json={"save": "Player__Synthetic", "session_label": "Sessione 03"},
     )  # fmt: skip
     sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
     body = {"snapshot_id": sid, "lang": "it", "include_portraits": True}
 
-    r = client.post("/api/export/preview", headers=AUTH, json=body).json()
+    r = client.post("/c/export/preview", headers=AUTH, json=body).json()
     assert r["markdown"].startswith("---\ntags: [bg3, campagna")
     assert r["export_dir"] is None and r["note"]["path"] is None
     assert r["note"]["relative"].startswith("Diario campagna/Salvataggi/")
@@ -708,7 +729,7 @@ def test_export_preview_and_write(
         "relative": f"Diario campagna/dati/{sid}/state.json", "path": None, "exists": False,
         "merge": False,
     }  # fmt: skip
-    r = client.post("/api/export", headers=AUTH, json=body)
+    r = client.post("/c/export", headers=AUTH, json=body)
     assert r.status_code == 422 and r.json()["error"]["code"] == "no_export_dir"
 
     vault = tmp_path / "vault"
@@ -716,23 +737,23 @@ def test_export_preview_and_write(
         f'schema_version = 1\nname = "c"\nexport_dir = {json.dumps(str(vault))}\n',
         encoding="utf-8",
     )
-    preview = client.post("/api/export/preview", headers=AUTH, json={"snapshot_id": sid}).json()
+    preview = client.post("/c/export/preview", headers=AUTH, json={"snapshot_id": sid}).json()
     assert preview["export_dir"] == str(vault) and preview["note"]["exists"] is False
-    written = client.post("/api/export", headers=AUTH, json=body).json()
+    written = client.post("/c/export", headers=AUTH, json=body).json()
     assert Path(written["note"]).is_file() and Path(written["data"]).is_file()
-    again = client.post("/api/export/preview", headers=AUTH, json=body).json()
+    again = client.post("/c/export/preview", headers=AUTH, json=body).json()
     assert again["note"] == {
         "relative": again["note"]["relative"], "path": written["note"], "exists": True,
         "merge": False,
     }  # fmt: skip
-    r = client.post("/api/export", headers=AUTH, json=body)
+    r = client.post("/c/export", headers=AUTH, json=body)
     assert r.status_code == 409
     assert r.json()["error"] == {"code": "export_exists", "params": {"path": written["note"]}}
-    assert client.post("/api/export", headers=AUTH, json={**body, "overwrite": True}).json() == (
+    assert client.post("/c/export", headers=AUTH, json={**body, "overwrite": True}).json() == (
         written
     )
 
-    r = client.post("/api/export/preview", headers=AUTH, json={"snapshot_id": "nope"})
+    r = client.post("/c/export/preview", headers=AUTH, json={"snapshot_id": "nope"})
     assert r.status_code == 404 and r.json()["error"]["code"] == "snapshot_not_found"
 
     from bg3chronicles.export import markdown
@@ -741,13 +762,13 @@ def test_export_preview_and_write(
         raise PermissionError("read-only")
 
     monkeypatch.setattr(markdown.os, "replace", refuse)
-    r = client.post("/api/export", headers=AUTH, json={**body, "overwrite": True})
+    r = client.post("/c/export", headers=AUTH, json={**body, "overwrite": True})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "folder_not_writable"
     assert r.json()["error"]["params"]["path"] == str(vault)
 
     (root / "campaign.toml").write_text("schema_version = 7", encoding="utf-8")
-    r = client.post("/api/export/preview", headers=AUTH, json=body)
+    r = client.post("/c/export/preview", headers=AUTH, json=body)
     assert r.status_code == 422 and r.json()["error"]["code"] == "campaign_config_unreadable"
 
 
@@ -769,29 +790,29 @@ def test_delete_and_regenerate_snapshots(
     root = tmp_path / "c"
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(root)})
     body = {"save": "Player__Synthetic", "session_label": "Sessione 03"}
-    sid = wait(client, client.post("/api/snapshots/import", headers=AUTH, json=body).json()["id"])[
+    sid = wait(client, client.post("/c/snapshots/import", headers=AUTH, json=body).json()["id"])[
         "result"
     ]["snapshot_id"]
 
-    again = client.post("/api/snapshots/import", headers=AUTH, json={**body, "regenerate": True})
+    again = client.post("/c/snapshots/import", headers=AUTH, json={**body, "regenerate": True})
     assert wait(client, again.json()["id"])["result"] == {
         "status": "regenerated", "snapshot_id": sid, "other_run": None,
     }  # fmt: skip
-    job = client.post(f"/api/snapshots/{sid}/regenerate", headers=AUTH)
+    job = client.post(f"/c/snapshots/{sid}/regenerate", headers=AUTH)
     assert job.status_code == 202 and job.json()["kind"] == "regenerate"
     assert wait(client, job.json()["id"])["result"] == {"status": "regenerated", "snapshot_id": sid}
-    every = client.post("/api/snapshots/regenerate", headers=AUTH)
+    every = client.post("/c/snapshots/regenerate", headers=AUTH)
     assert wait(client, every.json()["id"])["result"] == {"regenerated": 1, "failed": []}
 
-    saves = client.get("/api/saves", headers=AUTH).json()
+    saves = client.get("/c/saves", headers=AUTH).json()
     assert next(s for s in saves if s["folder"] == "Player__Synthetic")["snapshot_id"] == sid
-    r = client.delete(f"/api/snapshots/{sid}", headers=AUTH)
+    r = client.delete(f"/c/snapshots/{sid}", headers=AUTH)
     assert r.json() == {"snapshot_id": sid, "trashed": True} and trashed == [sid]
-    assert client.get("/api/snapshots", headers=AUTH).json() == []
-    saves = client.get("/api/saves", headers=AUTH).json()
+    assert client.get("/c/snapshots", headers=AUTH).json() == []
+    saves = client.get("/c/saves", headers=AUTH).json()
     assert next(s for s in saves if s["folder"] == "Player__Synthetic")["snapshot_id"] is None
-    assert client.delete(f"/api/snapshots/{sid}", headers=AUTH).status_code == 404
-    r = client.post(f"/api/snapshots/{sid}/regenerate", headers=AUTH)
+    assert client.delete(f"/c/snapshots/{sid}", headers=AUTH).status_code == 404
+    r = client.post(f"/c/snapshots/{sid}/regenerate", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "snapshot_not_found"
 
 
@@ -802,11 +823,11 @@ def test_regenerate_without_copy_and_unwritable_delete(
 
     root = tmp_path / "c"
     client.post("/api/campaign/open", headers=AUTH, json={"root": str(root)})
-    job = client.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
+    job = client.post("/c/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"})
     sid = wait(client, job.json()["id"])["result"]["snapshot_id"]
     for lsv in (root / "snapshots" / sid / "save").glob("*.lsv"):
         lsv.unlink()
-    r = client.post(f"/api/snapshots/{sid}/regenerate", headers=AUTH)
+    r = client.post(f"/c/snapshots/{sid}/regenerate", headers=AUTH)
     assert r.status_code == 422
     assert r.json()["error"] == {"code": "snapshot_copy_missing", "params": {"id": sid}}
 
@@ -815,5 +836,5 @@ def test_regenerate_without_copy_and_unwritable_delete(
 
     monkeypatch.setattr(store_module.send2trash, "send2trash", refuse)
     monkeypatch.setattr(store_module.shutil, "rmtree", refuse)
-    r = client.delete(f"/api/snapshots/{sid}", headers=AUTH)
+    r = client.delete(f"/c/snapshots/{sid}", headers=AUTH)
     assert r.status_code == 422 and r.json()["error"]["code"] == "folder_not_writable"

@@ -310,16 +310,16 @@ def test_empty_campaign(tmp_path: Path) -> None:
 
 def test_api(store: SessionStore, tmp_path: Path) -> None:
     c, _ = make(tmp_path, campaign=store.snapshots)
-    r = c.get("/api/events", params={"min_salience": 3, "kind": ["quest.new", "quest.done"]},
+    r = c.get("/c/events", params={"min_salience": 3, "kind": ["quest.new", "quest.done"]},
               headers=AUTH)  # fmt: skip
     body = r.json()
     assert r.status_code == 200 and len(body["events"]) == 3
     assert body["quest_titles"] == {"Q2": "La seconda missione", "Q4": "Fourth"}
-    r = c.get("/api/events", params={"session": "2026-12-03_s04", "from": "2026-12-03T21:30:00",
+    r = c.get("/c/events", params={"session": "2026-12-03_s04", "from": "2026-12-03T21:30:00",
                                      "to": "2026-12-03T21:31:00+00:00"}, headers=AUTH)  # fmt: skip
     assert [e["kind"] for e in r.json()["events"]] == ["combat", "kill", "downed", "resurrect"]
-    assert c.get("/api/events", params={"min_salience": 4}, headers=AUTH).status_code == 422
-    r = c.post("/api/events/rebuild", headers=AUTH)
+    assert c.get("/c/events", params={"min_salience": 4}, headers=AUTH).status_code == 422
+    r = c.post("/c/events/rebuild", headers=AUTH)
     assert r.status_code == 200 and len(r.json()["events"]) > 20
 
 

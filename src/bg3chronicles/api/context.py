@@ -11,7 +11,7 @@ from typing import Any
 
 from bg3chronicles import config as config_mod
 from bg3chronicles import gamepaths
-from bg3chronicles.config import Config
+from bg3chronicles.config import CampaignEntry, Config, folder_key
 from bg3chronicles.gamepaths import GameInstall
 from bg3chronicles.jobs import Job
 from bg3chronicles.lookup import default_root
@@ -30,8 +30,17 @@ class JobRegistry:
         self._lock = threading.Lock()
         self.keep = keep
 
-    def add(self, job: Job[Any], describe: Describe | None = None) -> Job[Any]:
-        """Register ``job``, start it and return it. ``describe`` turns its result into JSON."""
+    def add(
+        self,
+        job: Job[Any],
+        describe: Describe | None = None,
+        *,
+        campaign: str | None = None,
+        session: str | None = None,
+    ) -> Job[Any]:
+        """Register ``job``, start it and return it. ``describe`` turns its result into JSON;
+        ``campaign`` and ``session`` label it (M3-06)."""
+        job.campaign, job.session = campaign, session
         with self._lock:
             self._jobs[job.id] = (job, describe)
             finished = [k for k, (j, _) in self._jobs.items() if j.finished is not None]
@@ -88,6 +97,9 @@ class AppContext:
     data_root: Path | None = None
     gpus: Callable[[], int] = gpu_count
     _transcriber: Transcriber | None = None
+    # campaigns of the library opened by a route without being the open one (M3-06), by id
+    _stores: dict[str, SnapshotStore] = field(default_factory=dict)
+    _stores_lock: threading.Lock = field(default_factory=threading.Lock)
 
     @property
     def transcriber(self) -> Transcriber:
@@ -104,6 +116,19 @@ class AppContext:
         """Forget a loaded Whisper model (before removing the engine)."""
         if isinstance(self._transcriber, WhisperTranscriber):
             self._transcriber = None
+
+    def store_for(self, entry: CampaignEntry) -> SnapshotStore:
+        """The store of a library campaign: the open campaign's own store when it is that one
+        (so a route and the jobs it starts share it), else one opened once and kept. Raise
+        ``OSError`` or ``ValueError`` when the folder cannot be opened."""
+        current = self.campaign
+        if current is not None and folder_key(str(current.root)) == folder_key(entry.path):
+            return current
+        with self._stores_lock:
+            store = self._stores.get(entry.id)
+            if store is None or folder_key(str(store.root)) != folder_key(entry.path):
+                store = self._stores[entry.id] = SnapshotStore.open(Path(entry.path))
+            return store
 
     def find_game(self) -> GameInstall | None:
         """The folder chosen in the wizard if it is still a game folder, else Steam or GOG."""

@@ -2,6 +2,7 @@
   // The campaign's snapshots, newest first, each with regenerate and delete (M1-26, M1-27);
   // "Regenerate all" re-extracts every snapshot with the current parser and tables.
   import { api, ApiError, call, type Schemas } from '../lib/api/client'
+  import { cid } from '../lib/campaign.svelte'
   import JobCard from '../lib/components/JobCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import SnapshotActions from '../lib/components/snapshot/SnapshotActions.svelte'
@@ -15,7 +16,7 @@
 
   async function load(): Promise<void> {
     try {
-      list = await call(api.GET('/api/snapshots'))
+      list = await call(api.GET('/api/campaigns/{campaign}/snapshots', { params: { path: { campaign: cid() } } }))
     } catch (err) {
       if (err instanceof ApiError && err.code === 'no_campaign') noCampaign = true
       else report(err)

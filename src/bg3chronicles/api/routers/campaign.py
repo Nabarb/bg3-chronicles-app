@@ -13,7 +13,7 @@ from fastapi import APIRouter
 from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles import library, recap
 from bg3chronicles.api.context import AppContext
-from bg3chronicles.api.deps import Ctx, campaign_or_409
+from bg3chronicles.api.deps import CampaignScope, Ctx
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
     CampaignConfigView,
@@ -29,13 +29,14 @@ from bg3chronicles.export import note_paths
 from bg3chronicles.i18n import normalize, system_language
 from bg3chronicles.save import read_characters
 from bg3chronicles.schemas import CHARACTERS_SCHEMA_VERSION
-from bg3chronicles.sessions import SessionStore
 from bg3chronicles.sessions.transcript import prompt_frame
 from bg3chronicles.snapshots import SnapshotStore
 
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/campaign", tags=["campaign"])
+# under /api/campaigns/{campaign} (M3-06)
+scoped = APIRouter(tags=["campaign"])
 
 
 def _info(ctx: AppContext, store: SnapshotStore) -> dict[str, Any]:
@@ -116,27 +117,29 @@ def _view(
     }
 
 
-@router.get("/recap", response_model=Recap)
-def campaign_recap(ctx: Ctx) -> dict[str, Any]:
+@scoped.get("/recap", response_model=Recap)
+def campaign_recap(ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
     """The recap (M3-10): the newest snapshot, the last session and "previously on", from its
     cronaca when it has one, else from its key events."""
-    return recap.recap(SessionStore.open(campaign_or_409(ctx)))
+    return recap.recap(scope.sessions())
 
 
-@router.get("/config", response_model=CampaignConfigView)
-def get_config(ctx: Ctx, lang: Literal["en", "it"] | None = None) -> dict[str, Any]:
+@scoped.get("/config", response_model=CampaignConfigView)
+def get_config(
+    ctx: Ctx, scope: CampaignScope, lang: Literal["en", "it"] | None = None
+) -> dict[str, Any]:
     """``campaign.toml`` (or proposed defaults) and the characters of the latest snapshot.
     ``lang`` picks the language of the export preview (default: the interface's)."""
-    store = campaign_or_409(ctx)
+    store = scope.store
     return _view(ctx, store, _load(store), lang)
 
 
-@router.put("/config", response_model=CampaignConfigView)
+@scoped.put("/config", response_model=CampaignConfigView)
 def put_config(
-    req: CampaignSettings, ctx: Ctx, lang: Literal["en", "it"] | None = None
+    req: CampaignSettings, ctx: Ctx, scope: CampaignScope, lang: Literal["en", "it"] | None = None
 ) -> dict[str, Any]:
     """Validate and write ``campaign.toml``."""
-    store = campaign_or_409(ctx)
+    store = scope.store
     try:
         current = campaign_cfg.load(store.root)
     except campaign_cfg.CampaignConfigError:

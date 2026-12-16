@@ -47,6 +47,10 @@ class JobView(BaseModel):
     error: str | None
     error_code: str | None = Field(default=None, description="Catalog code of a known error")
     error_params: dict[str, Any] = Field(default_factory=dict)
+    campaign: str | None = Field(
+        default=None, description="Library id of the campaign the job works in (M3-06)"
+    )
+    session: str | None = Field(default=None, description="The session, for a session's job")
     result: dict[str, Any] | None = None
 
 
@@ -54,6 +58,7 @@ class DemoRequest(BaseModel):
     steps: int = Field(default=20, ge=1, le=1000)
     delay_ms: int = Field(default=100, ge=0, le=5000)
     fail_at: int | None = Field(default=None, ge=1)
+    campaign: str | None = Field(default=None, description="A label only: the demo writes nothing")
 
 
 # ----------------------------------------------------------------------------- setup

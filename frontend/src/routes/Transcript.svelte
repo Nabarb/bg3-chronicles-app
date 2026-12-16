@@ -6,6 +6,7 @@
   // what Whisper wrote is kept and every correction can be undone.
   import { tick } from 'svelte'
   import { api, ApiError, call, type Schemas } from '../lib/api/client'
+  import { cid } from '../lib/campaign.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { report } from '../lib/errors.svelte'
   import { t } from '../lib/i18n.svelte'
@@ -23,10 +24,10 @@
     session = merged = fixes = null
     missing = false
     try {
-      session = await call(api.GET('/api/sessions/{session_id}', { params: { path: { session_id: id } } }))
+      session = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}', { params: { path: { campaign: cid(), session_id: id } } }))
       ;[merged, fixes] = await Promise.all([
-        call(api.GET('/api/sessions/{session_id}/transcript/merged', { params: { path: { session_id: id } } })),
-        call(api.GET('/api/sessions/{session_id}/transcript/corrections', { params: { path: { session_id: id } } })),
+        call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/transcript/merged', { params: { path: { campaign: cid(), session_id: id } } })),
+        call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/transcript/corrections', { params: { path: { campaign: cid(), session_id: id } } })),
       ])
     } catch (err) {
       if (err instanceof ApiError && err.code === 'merged_missing') missing = true
@@ -61,7 +62,7 @@
 
   async function saved(next: Schemas['MergedTranscript']): Promise<void> {
     merged = next
-    fixes = await call(api.GET('/api/sessions/{session_id}/transcript/corrections', { params: { path: { session_id: id } } }))
+    fixes = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/transcript/corrections', { params: { path: { campaign: cid(), session_id: id } } }))
   }
 
   // ---------------------------------------------------------------- audio
@@ -75,7 +76,7 @@
   async function trackUrl(n: number): Promise<string> {
     const known = urls.get(n)
     if (known) return known
-    const res = await call(api.GET('/api/sessions/{session_id}/recording/{number}/audio', { params: { path: { session_id: id, number: n } } }))
+    const res = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/recording/{number}/audio', { params: { path: { campaign: cid(), session_id: id, number: n } } }))
     urls.set(n, res.url)
     return res.url
   }
@@ -167,7 +168,7 @@
     if (!word || !session_id) return
     const timer = setTimeout(async () => {
       try {
-        const res = await call(api.GET('/api/sessions/{session_id}/transcript/occurrences', { params: { path: { session_id }, query: { find: word } } }))
+        const res = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/transcript/occurrences', { params: { path: { campaign: cid(), session_id }, query: { find: word } } }))
         if (find.trim() === word) count = res.count
       } catch (err) {
         report(err)
@@ -181,7 +182,7 @@
     if (!count) return
     busy = true
     try {
-      await saved(await call(api.POST('/api/sessions/{session_id}/transcript/replacements', { params: { path: { session_id: id } }, body: { find: find.trim(), replace: replacement } })))
+      await saved(await call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/transcript/replacements', { params: { path: { campaign: cid(), session_id: id } }, body: { find: find.trim(), replace: replacement } })))
       find = replacement = ''
     } catch (err) {
       report(err)
@@ -193,7 +194,7 @@
   async function undo(index: number): Promise<void> {
     busy = true
     try {
-      await saved(await call(api.DELETE('/api/sessions/{session_id}/transcript/replacements/{index}', { params: { path: { session_id: id, index } } })))
+      await saved(await call(api.DELETE('/api/campaigns/{campaign}/sessions/{session_id}/transcript/replacements/{index}', { params: { path: { campaign: cid(), session_id: id, index } } })))
     } catch (err) {
       report(err)
     } finally {
@@ -215,7 +216,7 @@
   async function save(line: Line, text: string): Promise<void> {
     busy = true
     try {
-      await saved(await call(api.PUT('/api/sessions/{session_id}/transcript/lines/{line_id}', { params: { path: { session_id: id, line_id: line.id } }, body: { text } })))
+      await saved(await call(api.PUT('/api/campaigns/{campaign}/sessions/{session_id}/transcript/lines/{line_id}', { params: { path: { campaign: cid(), session_id: id, line_id: line.id } }, body: { text } })))
       editing = null
     } catch (err) {
       report(err)

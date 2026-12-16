@@ -1,7 +1,7 @@
 """The campaign library (M3-05, ADR-017): list, create or add, open, archive, remove and the
-covers. Opening a campaign replaces the open one: every other route reads ``ctx.campaign`` on
-each request, so after the switch it sees only the new campaign. Jobs already running keep the
-store they started with."""
+covers. Opening a campaign replaces the open one, which the page shows; the routes of a
+campaign name it in their path (``/api/campaigns/{id}/…``, M3-06), so a switch never redirects
+them. Jobs already running keep the store they started with."""
 
 from __future__ import annotations
 

@@ -4,6 +4,7 @@
   // section titles) or, without one, its key events; the open quests; shortcuts to the session,
   // the comparison of its saves, its export and the snapshot. No language model.
   import { api, call } from '../api/client'
+  import { campaignUrl, cid } from '../campaign.svelte'
   import type { components } from '../api/schema'
   import { authImage } from '../auth-image.svelte'
   import { pairParam } from '../compare'
@@ -26,12 +27,12 @@
   const save = $derived((files?.state ?? null) as State | null)
   const cards = $derived(save ? partyCards(save, (files?.portraits ?? null) as Portraits | null) : [])
   const quests = $derived(save ? questViews(save, (files?.texts ?? null) as Texts | null).filter((q) => !q.completed && !q.disabled && !q.id.startsWith('HIDDEN_')) : [])
-  const image = authImage(() => (snap?.has_thumbnail ? `/api/snapshots/${encodeURIComponent(snap.snapshot_id)}/thumbnail` : null))
+  const image = authImage(() => (snap?.has_thumbnail ? campaignUrl(`/snapshots/${encodeURIComponent(snap.snapshot_id)}/thumbnail`) : null))
 
   async function load(): Promise<void> {
     try {
-      recap = await call(api.GET('/api/campaign/recap'))
-      if (recap.snapshot) files = await call(api.GET('/api/snapshots/{snapshot_id}/files', { params: { path: { snapshot_id: recap.snapshot.snapshot_id } } }))
+      recap = await call(api.GET('/api/campaigns/{campaign}/recap', { params: { path: { campaign: cid() } } }))
+      if (recap.snapshot) files = await call(api.GET('/api/campaigns/{campaign}/snapshots/{snapshot_id}/files', { params: { path: { campaign: cid(), snapshot_id: recap.snapshot.snapshot_id } } }))
     } catch {
       failed = true
     }
