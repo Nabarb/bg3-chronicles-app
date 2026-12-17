@@ -9,6 +9,11 @@ Commands (repo root, after ``source scripts/dev.sh``)::
     uv run python scripts/measure_capture.py copy --out DIR    # copy + hash + LSPK check timing
     uv run python scripts/measure_capture.py watch --out DIR   # watch the folder while you save
 
+How the game writes the slot (measured 2026-12-16, ADR-018): at ``Running → Save`` it writes the
+``.WebP``; at ``Save → Running`` it renames ``HonourMode.lsv`` to ``HonourMode.lsv.old``; 4 to
+5 s later the new ``HonourMode.lsv`` appears at its full size, ``.lsv.old`` is gone, and a few
+tenths of a second later the game sets its mtime to the save time (whole seconds).
+
 ``watch`` polls the Honour Mode slot every ``--interval`` seconds and prints one JSON line per
 change: the files of the slot (size, mtime, ctime, read with ``stat`` only) and whether a brief,
 fully shared open of the ``.lsv`` fails (sharing violation = the game holds it exclusively). When
@@ -236,12 +241,19 @@ def cmd_watch(args: argparse.Namespace) -> None:
                     last_change = now
                 prev, prev_lock = cur, lock
             elif first_change is not None and now - last_change >= args.settle:
+                if lsv.name not in cur:  # the game moved the old one aside (.lsv.old): wait
+                    time.sleep(args.interval)
+                    continue
                 emit("burst", start=_stamp(first_change), end=_stamp(last_change),
                      span_s=round(last_change - first_change, 3))  # fmt: skip
                 if copies < args.max_copies and lock is None:
-                    res = copy_and_check(lsv, out / f"watch-{copies:03d}.lsv")
-                    emit("copy", at=_stamp(time.time()), n=copies, **res)
-                    copies += 1
+                    try:
+                        res = copy_and_check(lsv, out / f"watch-{copies:03d}.lsv")
+                    except OSError as ex:
+                        emit("copy_error", at=_stamp(time.time()), error=repr(ex))
+                    else:
+                        emit("copy", at=_stamp(time.time()), n=copies, **res)
+                        copies += 1
                 first_change = None
             time.sleep(args.interval)
     except KeyboardInterrupt:
