@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from bg3chronicles.fileshare import open_shared
 from bg3chronicles.formats.lsf import read_lsf
 from bg3chronicles.formats.lspk import Package
 
@@ -119,7 +120,8 @@ def read_thumbnail(save: SaveSummary | str | os.PathLike[str]) -> bytes | None:
     lsv = save.path if isinstance(save, SaveSummary) else Path(save)
     sibling = _sibling_thumbnail(lsv)
     if sibling:
-        return sibling.read_bytes()
+        with open_shared(sibling) as f:  # the game rewrites it at every save
+            return f.read()
     try:
         with Package(lsv) as pkg:
             entry = next((e for e in pkg.entries if e.name.lower().endswith(".webp")), None)
