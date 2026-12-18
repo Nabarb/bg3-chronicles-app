@@ -67,6 +67,7 @@ class Config:
     llm_model: str | None = None
     ollama_url: str | None = None
     campaigns: list[CampaignEntry] = field(default_factory=list)  # the library (M3-05)
+    dismissed_runs: list[str] = field(default_factory=list)  # playthroughs not proposed (M3-07)
 
     def entry(self, campaign_id: str) -> CampaignEntry | None:
         return next((c for c in self.campaigns if c.id == campaign_id), None)
@@ -196,6 +197,9 @@ def _load(data: dict[str, Any]) -> Config:
         llm_model=_str(data.get("llm_model")),
         ollama_url=_str(data.get("ollama_url")),
         campaigns=_entries(data),
+        dismissed_runs=[r for r in data.get("dismissed_runs") or [] if isinstance(r, str) and r]
+        if isinstance(data.get("dismissed_runs"), list)
+        else [],
     )
 
 
@@ -221,7 +225,7 @@ def dumps(config: Config) -> str:
              f"schema_version = {CONFIG_SCHEMA_VERSION}"]  # fmt: skip
     for f in fields(config):
         value = getattr(config, f.name)
-        if value is not None and f.name != "campaigns":
+        if value is not None and value != [] and f.name != "campaigns":
             lines.append(f"{f.name} = {toml_value(value)}")
     for entry in config.campaigns:  # tables come after the plain keys
         lines += ["", "[[campaigns]]"]

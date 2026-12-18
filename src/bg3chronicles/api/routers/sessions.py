@@ -8,14 +8,16 @@ proposals, merge and split (M3-04)."""
 from __future__ import annotations
 
 import datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
 from bg3chronicles import campaign as campaign_cfg
+from bg3chronicles import library, sorting
 from bg3chronicles.api.context import AppContext
-from bg3chronicles.api.deps import CampaignScope, Ctx
+from bg3chronicles.api.deps import CampaignScope, Ctx, Scope
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
     AudioUrl,
@@ -76,6 +78,16 @@ _STATUS = {
 }
 
 
+def foreign(ctx: AppContext, scope: Scope) -> set[str]:
+    """The logs in the logger's folder that belong to another campaign of the library (M3-07):
+    not proposed in this one."""
+    others = [library.snapshots_index(Path(e.path)) for e in ctx.config.campaigns
+              if e.id != scope.id]  # fmt: skip
+    if not any(others):
+        return set()
+    return sorting.foreign_logs(chron.scan(ctx.chronicle_root()), scope.store.snapshots(), others)
+
+
 def _error(err: SessionError) -> ApiError:
     return ApiError(_STATUS.get(err.code, 422), err.code, **err.params)
 
@@ -98,20 +110,20 @@ def sessions(ctx: Ctx, scope: CampaignScope) -> list[dict[str, Any]]:
 def proposals(ctx: Ctx, scope: CampaignScope) -> list[dict[str, Any]]:
     """The evenings of play without a session, from the snapshots and the Chronicle logs in the
     game's folder (ADR-014); replaces ``/proposal``."""
-    return evenings.proposals(scope.sessions(), ctx.chronicle_root())
+    return evenings.proposals(scope.sessions(), ctx.chronicle_root(), foreign(ctx, scope))
 
 
 @router.get("/proposals/dismissed", response_model=list[SessionEveningDismissed])
 def dismissed_proposals(ctx: Ctx, scope: CampaignScope) -> list[dict[str, Any]]:
     """The dismissed evenings that are still the same (M3-17)."""
-    return evenings.dismissed(scope.sessions(), ctx.chronicle_root())
+    return evenings.dismissed(scope.sessions(), ctx.chronicle_root(), foreign(ctx, scope))
 
 
 @router.post("/proposals/{key}/dismiss", response_model=SessionEveningDismissed)
 def dismiss_proposal(key: str, ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
     """Stop proposing an evening; only ``sessions/dismissed.json`` is written."""
     try:
-        return evenings.dismiss(scope.sessions(), key, ctx.chronicle_root())
+        return evenings.dismiss(scope.sessions(), key, ctx.chronicle_root(), foreign(ctx, scope))
     except SessionError as err:
         raise _error(err) from err
 
@@ -132,7 +144,8 @@ def accept_proposal(
     """Create the session of an evening, with its Chronicle logs."""
     store = scope.sessions()
     try:
-        return evenings.accept(store, key, ctx.chronicle_root(), _campaign(store), req.number)
+        return evenings.accept(store, key, ctx.chronicle_root(), _campaign(store), req.number,
+                               foreign(ctx, scope))  # fmt: skip
     except SessionError as err:
         raise _error(err) from err
 

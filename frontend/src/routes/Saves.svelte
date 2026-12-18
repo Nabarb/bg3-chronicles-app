@@ -145,7 +145,8 @@
           <div class="badges">
             {#if s.honour}<span class="pill honour">{t('saves_honour')}</span>{/if}
             {#if s.snapshot_id}<span class="pill good">{t('saves_imported')}</span>{/if}
-            {#if s.other_run}<span class="pill other" title={t('saves_other_run_hint')}>{t('saves_other_run')}</span>{/if}
+            {#if s.other_run && s.campaign_name}<span class="pill other" title={t('saves_in_campaign_hint')}>{t('saves_in_campaign', { name: s.campaign_name })}</span>
+            {:else if s.other_run}<span class="pill other" title={t('saves_other_run_hint')}>{t('saves_other_run')}</span>{/if}
           </div>
         </div>
         <div class="info">
@@ -163,6 +164,13 @@
           {#if s.snapshot_id}
             <button disabled={!campaign || running(s.folder)} onclick={() => askReimport(s)}>
               {t('saves_reimport')}
+            </button>
+          {:else if s.other_run && s.campaign}
+            <button class="primary" disabled={!!s.error || running(s.folder)} onclick={() => importSave(s.folder, false, s.campaign ?? undefined)}>
+              {t('saves_import_into', { name: s.campaign_name ?? '' })}
+            </button>
+            <button disabled={!campaign || !!s.error || running(s.folder)} onclick={() => importSave(s.folder)}>
+              {t('saves_import_here')}
             </button>
           {:else}
             <button class="primary" disabled={!campaign || !!s.error || running(s.folder)} onclick={() => importSave(s.folder)}>

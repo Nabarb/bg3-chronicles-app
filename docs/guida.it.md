@@ -56,6 +56,12 @@ nel riquadro dei lavori come **Cattura del salvataggio**. Una campagna nuova pre
 salvataggio se è quella aperta. Si spegne campagna per campagna dalla scheda nella pagina delle
 campagne. Gli snapshot catturati non si cancellano mai da soli: circa 25 MB l'uno, 4–5 a sessione.
 
+**Partite senza campagna.** La pagina delle campagne propone le partite della cartella dei
+salvataggi che nessuna campagna segue, con capo del gruppo, date e copertina: le dai una
+campagna nuova, o una che non ha ancora una partita, e il suo salvataggio più recente diventa il
+primo snapshot; oppure la scarti. Nella pagina **Salvataggi** un salvataggio della partita di
+un'altra campagna mostra quella campagna e si importa lì con un clic.
+
 ![Snapshot](img/it-snapshot.jpg)
 
 ## 4. Il primo confronto

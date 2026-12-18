@@ -11,6 +11,10 @@ no session holds counts: snapshots not inside any session (``snapshots_inside``)
 imported nor belonging to a session by time. Each such evening is a proposal, never a session
 created by itself.
 
+**Other campaigns' logs (M3-07).** The logger's folder is one for every campaign: a log that
+:func:`bg3chronicles.sorting.foreign_logs` gives to another campaign of the library is passed in
+``exclude`` and not proposed here.
+
 **Dismissed evenings (M3-17).** An evening that should not become a session (a lone save, a test
 log) can be dismissed: its key goes to ``sessions/dismissed.json`` and it is no longer proposed.
 The key holds a digest of what the evening is made of, so when a save or a log joins it the key
@@ -24,6 +28,7 @@ import hashlib
 import json
 import os
 import shutil
+from collections.abc import Collection
 from typing import Any
 
 from bg3chronicles import campaign
@@ -72,7 +77,9 @@ def _free_snapshots(store: SessionStore) -> list[dict[str, Any]]:
     return [e for e in intervals.ours(entries, run) if e["snapshot_id"] not in held]
 
 
-def _units(store: SessionStore, root: str | os.PathLike[str] | None) -> list[_Unit]:
+def _units(
+    store: SessionStore, root: str | os.PathLike[str] | None, exclude: Collection[str] = ()
+) -> list[_Unit]:
     by_load: dict[str, _Unit] = {}
     units: list[_Unit] = []
     for e in _free_snapshots(store):
@@ -91,6 +98,8 @@ def _units(store: SessionStore, root: str | os.PathLike[str] | None) -> list[_Un
         first, last = intervals.parse(row["first"]), intervals.parse(row["last"])
         if row["session"] or row["proposed"] or first is None or last is None:
             continue
+        if row["log"] in exclude:  # another campaign's (M3-07)
+            continue
         log = _Unit(first, last)
         log.logs.append(row["log"])
         log.marks = [w for m in row["saves"] if (w := intervals.parse(m))]
@@ -103,12 +112,14 @@ def _units(store: SessionStore, root: str | os.PathLike[str] | None) -> list[_Un
     return units
 
 
-def evenings(store: SessionStore, root: str | os.PathLike[str] | None) -> list[dict[str, Any]]:
+def evenings(
+    store: SessionStore, root: str | os.PathLike[str] | None, exclude: Collection[str] = ()
+) -> list[dict[str, Any]]:
     """Every evening without a session, dismissed or not, oldest first: ``key`` (the same
     while the evening is), ``start``, ``end``, ``played_on``, ``snapshots`` and ``logs`` in
     it, ``number`` (the next free one, the same for all: accepting in any order leaves no
-    gap)."""
-    units = sorted(_units(store, root), key=lambda u: u.start)
+    gap). Logs named in ``exclude`` (another campaign's, M3-07) are left out."""
+    units = sorted(_units(store, root, exclude), key=lambda u: u.start)
     joined: list[_Unit] = []
     for u in units:
         if joined and u.start - joined[-1].end < intervals.EVENING_GAP:
@@ -132,10 +143,12 @@ def evenings(store: SessionStore, root: str | os.PathLike[str] | None) -> list[d
     return out
 
 
-def proposals(store: SessionStore, root: str | os.PathLike[str] | None) -> list[dict[str, Any]]:
+def proposals(
+    store: SessionStore, root: str | os.PathLike[str] | None, exclude: Collection[str] = ()
+) -> list[dict[str, Any]]:
     """The evenings without a session that are not dismissed, as :func:`evenings`."""
     gone = _read_dismissed(store)
-    return [p for p in evenings(store, root) if p["key"] not in gone]
+    return [p for p in evenings(store, root, exclude) if p["key"] not in gone]
 
 
 # --------------------------------------------------------------------------- dismissed
@@ -160,17 +173,24 @@ def _write_dismissed(store: SessionStore, entries: dict[str, dict[str, Any]]) ->
           store.dir / DISMISSED)  # fmt: skip
 
 
-def dismissed(store: SessionStore, root: str | os.PathLike[str] | None) -> list[dict[str, Any]]:
+def dismissed(
+    store: SessionStore, root: str | os.PathLike[str] | None, exclude: Collection[str] = ()
+) -> list[dict[str, Any]]:
     """The dismissed evenings that are still the same, as :func:`evenings` with
     ``dismissed_at``. A key whose evening changed or became a session is not listed."""
     gone = _read_dismissed(store)
     return [p | {"dismissed_at": gone[p["key"]].get("dismissed_at")}
-            for p in evenings(store, root) if p["key"] in gone]  # fmt: skip
+            for p in evenings(store, root, exclude) if p["key"] in gone]  # fmt: skip
 
 
-def dismiss(store: SessionStore, key: str, root: str | os.PathLike[str] | None) -> dict[str, Any]:
+def dismiss(
+    store: SessionStore,
+    key: str,
+    root: str | os.PathLike[str] | None,
+    exclude: Collection[str] = (),
+) -> dict[str, Any]:
     """Stop proposing an evening; returns it with ``dismissed_at``."""
-    found = next((p for p in proposals(store, root) if p["key"] == key), None)
+    found = next((p for p in proposals(store, root, exclude) if p["key"] == key), None)
     if found is None:
         raise SessionError("proposal_not_found", evening=key)
     entries = _read_dismissed(store)
@@ -201,10 +221,11 @@ def accept(
     root: str | os.PathLike[str] | None,
     cfg: campaign.CampaignConfig | None = None,
     number: int | None = None,
+    exclude: Collection[str] = (),
 ) -> dict[str, Any]:
     """Create the session of a proposal, with its logs. When the derived interval would not
     hold the evening (two evenings on the same day), it is set by hand to the evening's."""
-    found = next((p for p in proposals(store, root) if p["key"] == key), None)
+    found = next((p for p in proposals(store, root, exclude) if p["key"] == key), None)
     if found is None:
         raise SessionError("proposal_not_found", evening=key)
     s = store.create(number=number or found["number"], played_on=found["played_on"],
