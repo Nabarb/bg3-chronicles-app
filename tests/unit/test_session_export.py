@@ -220,7 +220,7 @@ def app(tmp_path: Path) -> tuple[TestClient, AppContext, str, Path]:
 
 def test_api(app: tuple[TestClient, AppContext, str, Path]) -> None:
     c, _, sid, vault = app
-    u = f"/api/sessions/{sid}/export"
+    u = f"/c/sessions/{sid}/export"
     data = c.get(u, headers=AUTH).json()
     assert data["export_dir"] == str(vault) and data["language"] == "it"
     assert data["drafts"] == {"cronaca": "cronaca.v001.md", "racconto": "racconto.v001.md"}

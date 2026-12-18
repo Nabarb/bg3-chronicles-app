@@ -19,10 +19,10 @@ from pathlib import Path
 from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
-from bg3chronicles.api.deps import Ctx, campaign_or_409
+from bg3chronicles.api.deps import Ctx, campaign_scope
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.audio import mp4
-from bg3chronicles.sessions import SessionError, SessionStore
+from bg3chronicles.sessions import SessionError
 from bg3chronicles.sessions import recording as rec_mod
 
 LIFETIME_S = 12 * 3600
@@ -51,26 +51,30 @@ def playable(path: Path) -> Path:
     return copy
 
 
-def _sign(token: str, session_id: str, number: int, expires: int) -> str:
-    msg = f"track:{session_id}:{number}:{expires}".encode()
+def _sign(token: str, campaign: str, session_id: str, number: int, expires: int) -> str:
+    msg = f"track:{campaign}:{session_id}:{number}:{expires}".encode()
     return hmac.new(token.encode(), msg, hashlib.sha256).hexdigest()
 
 
 def signed_url(
-    token: str, session_id: str, number: int, now: float | None = None
+    token: str, campaign: str, session_id: str, number: int, now: float | None = None
 ) -> tuple[str, int]:
-    """The address of a track and the time (epoch seconds) it stops working."""
+    """The address of a track of a session of the library campaign ``campaign`` and the time
+    (epoch seconds) it stops working."""
     expires = int(now if now is not None else time.time()) + LIFETIME_S
-    sig = _sign(token, session_id, number, expires)
-    return f"/media/sessions/{session_id}/tracks/{number}?expires={expires}&sig={sig}", expires
+    sig = _sign(token, campaign, session_id, number, expires)
+    path = f"/media/campaigns/{campaign}/sessions/{session_id}/tracks/{number}"
+    return f"{path}?expires={expires}&sig={sig}", expires
 
 
-@router.get("/sessions/{session_id}/tracks/{number}")
-def track_audio(session_id: str, number: int, expires: int, sig: str, ctx: Ctx) -> FileResponse:
-    good = hmac.compare_digest(sig, _sign(ctx.token, session_id, number, expires))
+@router.get("/campaigns/{campaign}/sessions/{session_id}/tracks/{number}")
+def track_audio(
+    campaign: str, session_id: str, number: int, expires: int, sig: str, ctx: Ctx
+) -> FileResponse:
+    good = hmac.compare_digest(sig, _sign(ctx.token, campaign, session_id, number, expires))
     if not good or expires < time.time():
         raise ApiError(401, "unauthorized")
-    store = SessionStore.open(campaign_or_409(ctx))
+    store = campaign_scope(campaign, ctx).sessions()  # only once the address is known good
     try:
         rec = rec_mod.read(store, session_id)
     except SessionError as err:

@@ -3,6 +3,7 @@
   // the window), see its tracks and say which player speaks on each. A track matches a player by
   // the Discord name in campaign.toml; "remember" writes the names chosen here back to it.
   import { api, call, type JobView, type Schemas } from '../api/client'
+  import { cid } from '../campaign.svelte'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
   import { consent, dropped, importRecording } from '../recording.svelte'
@@ -40,9 +41,9 @@
 
   async function load(id: string, hasRecording: boolean): Promise<void> {
     try {
-      const cfg = await call(api.GET('/api/campaign/config', { params: { query: { lang: i18n.locale } } }))
+      const cfg = await call(api.GET('/api/campaigns/{campaign}/config', { params: { path: { campaign: cid() }, query: { lang: i18n.locale } } }))
       players = cfg.settings.players.map((p) => p.nickname)
-      fill(hasRecording ? await call(api.GET('/api/sessions/{session_id}/recording', { params: { path: { session_id: id } } })) : null)
+      fill(hasRecording ? await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/recording', { params: { path: { campaign: cid(), session_id: id } } })) : null)
     } catch (err) {
       report(err)
     }
@@ -99,7 +100,7 @@
     if (!made) return
     made = false
     try {
-      await call(api.DELETE('/api/sessions/{session_id}', { params: { path: { session_id: session.session_id } } }))
+      await call(api.DELETE('/api/campaigns/{campaign}/sessions/{session_id}', { params: { path: { campaign: cid(), session_id: session.session_id } } }))
       go('sessions')
     } catch (err) {
       report(err)
@@ -120,8 +121,8 @@
       const tracks = Object.fromEntries(rec.tracks.map((tr) => [String(tr.number), chosen[tr.number] || null]))
       fill(
         await call(
-          api.PATCH('/api/sessions/{session_id}/recording', {
-            params: { path: { session_id: session.session_id } },
+          api.PATCH('/api/campaigns/{campaign}/sessions/{session_id}/recording', {
+            params: { path: { campaign: cid(), session_id: session.session_id } },
             body: { tracks, remember },
           }),
         ),

@@ -106,12 +106,12 @@ def test_quest_titles_from_the_texts(store: SessionStore) -> None:
 
 def test_api(store: SessionStore, tmp_path: Path) -> None:
     c, _ = make(tmp_path / "app", campaign=store.snapshots)
-    r = c.get("/api/campaign/recap", headers=AUTH)
+    r = c.get("/c/recap", headers=AUTH)
     assert r.status_code == 200 and r.json()["snapshot"]["snapshot_id"] == "s05"
-    r = c.get("/api/snapshots/s05/thumbnail", headers=AUTH)
+    r = c.get("/c/snapshots/s05/thumbnail", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "thumbnail_not_found"
     (store.snapshots.path("s05") / "thumbnail.webp").write_bytes(b"RIFF....WEBP")
-    r = c.get("/api/snapshots/s05/thumbnail", headers=AUTH)
+    r = c.get("/c/snapshots/s05/thumbnail", headers=AUTH)
     assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
     assert r.content == b"RIFF....WEBP"
-    assert c.get("/api/campaign/recap", headers=AUTH).json()["snapshot"]["has_thumbnail"] is True
+    assert c.get("/c/recap", headers=AUTH).json()["snapshot"]["has_thumbnail"] is True

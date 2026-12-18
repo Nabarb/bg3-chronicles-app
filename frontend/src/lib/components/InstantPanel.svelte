@@ -6,6 +6,7 @@
   // journal and the transcript lines the cronaca cites. A plain region of headings, lists, links
   // and buttons after the lanes' widget (ADR-015): Tab reaches it, Escape closes it.
   import { api, call } from '../api/client'
+  import { cid } from '../campaign.svelte'
   import type { components } from '../api/schema'
   import { pairParam } from '../compare'
   import { t } from '../i18n.svelte'
@@ -40,7 +41,7 @@
     const t0 = at
     const mine = ++asked
     failed = false
-    call(api.GET('/api/events/sessions/{session_id}/instant', { params: { path: { session_id: sessionId }, query: { t: t0 } } }))
+    call(api.GET('/api/campaigns/{campaign}/events/sessions/{session_id}/instant', { params: { path: { campaign: cid(), session_id: sessionId }, query: { t: t0 } } }))
       .then((d) => {
         if (mine === asked) data = d
       })

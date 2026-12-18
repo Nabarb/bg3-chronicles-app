@@ -209,16 +209,16 @@ def test_switching_shows_only_the_open_campaign(two: tuple[TestClient, Any, Path
     c, ctx, a, b = two
     lib = c.post("/api/library", headers=AUTH, json={"root": str(a), "name": "Onore"}).json()
     a_id = lib["current"]
-    job = c.post("/api/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"}).json()
+    job = c.post("/c/snapshots/import", headers=AUTH, json={"save": "Player__Synthetic"}).json()
     assert events(c, job["id"])[-1]["state"] == "done"
     lib = c.post("/api/library", headers=AUTH, json={"root": str(b)}).json()
     b_id = lib["current"]
     assert b_id != a_id and [e["id"] for e in lib["campaigns"]] == [b_id, a_id]
-    session = c.post("/api/sessions", headers=AUTH, json={}).json()["session_id"]
+    session = c.post("/c/sessions", headers=AUTH, json={}).json()["session_id"]
 
     def views() -> tuple[int, list[str], str]:
-        snaps = c.get("/api/snapshots", headers=AUTH).json()
-        sessions = c.get("/api/sessions", headers=AUTH).json()
+        snaps = c.get("/c/snapshots", headers=AUTH).json()
+        sessions = c.get("/c/sessions", headers=AUTH).json()
         name = c.get("/api/campaign", headers=AUTH).json()["name"]
         return len(snaps), [s["session_id"] for s in sessions], name
 
@@ -246,8 +246,8 @@ def test_archive_restore_and_remove(two: tuple[TestClient, Any, Path, Path]) -> 
     # archiving the open campaign closes it
     lib = c.patch(f"/api/library/{b_id}", headers=AUTH, json={"archived": True}).json()
     assert lib["current"] is None and ctx.campaign is None and ctx.config.campaign is None
-    r = c.get("/api/snapshots", headers=AUTH)
-    assert r.status_code == 409 and r.json()["error"]["code"] == "no_campaign"
+    r = c.get("/c/snapshots", headers=AUTH)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "campaign_not_found"
     lib = c.patch(f"/api/library/{a_id}", headers=AUTH, json={"archived": False}).json()
     assert lib["current"] is None and not lib["campaigns"][1]["archived"]
     # opening an archived campaign restores it
@@ -286,7 +286,7 @@ def test_library_errors(two: tuple[TestClient, Any, Path, Path], monkeypatch: An
 def test_saving_campaign_toml_updates_the_library(two: tuple[TestClient, Any, Path, Path]) -> None:
     c, ctx, a, _ = two
     c.post("/api/library", headers=AUTH, json={"root": str(a)})
-    r = c.put("/api/campaign/config", headers=AUTH, json={"name": "Nuovo nome"})
+    r = c.put("/c/config", headers=AUTH, json={"name": "Nuovo nome"})
     assert r.status_code == 200
     assert c.get("/api/library", headers=AUTH).json()["campaigns"][0]["name"] == "Nuovo nome"
     assert config.load(ctx.config_path).campaigns[0].name == "Nuovo nome"

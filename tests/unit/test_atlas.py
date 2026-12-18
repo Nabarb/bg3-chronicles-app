@@ -93,7 +93,7 @@ def test_unreadable_state(store: SessionStore) -> None:
 
 def test_api(store: SessionStore, tmp_path: Path) -> None:
     c, _ = make(tmp_path, campaign=store.snapshots)
-    r = c.get("/api/events/timeline", headers=AUTH)
+    r = c.get("/c/events/timeline", headers=AUTH)
     body = r.json()
     assert r.status_code == 200 and [s["number"] for s in body["sessions"]] == [4, 5]
     assert len(body["snapshots"]) == 3 and all("game_s" in e for e in body["events"])
@@ -210,10 +210,10 @@ def test_lanes_without_times(tmp_path: Path) -> None:
 def test_lanes_api(logged: tuple[SessionStore, str], tmp_path: Path) -> None:
     store, sid = logged
     c, _ = make(tmp_path / "app", campaign=store.snapshots)
-    r = c.get(f"/api/events/sessions/{sid}", headers=AUTH)
+    r = c.get(f"/c/events/sessions/{sid}", headers=AUTH)
     assert r.status_code == 200 and r.json()["session_id"] == sid
     assert len(r.json()["saves"]) == 3
-    r = c.get("/api/events/sessions/nope", headers=AUTH)
+    r = c.get("/c/events/sessions/nope", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "session_not_found"
 
 
@@ -333,15 +333,15 @@ def test_instant_without_snapshots(tmp_path: Path) -> None:
 def test_instant_api(logged: tuple[SessionStore, str], tmp_path: Path) -> None:
     store, sid = logged
     c, _ = make(tmp_path / "app", campaign=store.snapshots)
-    r = c.get(f"/api/events/sessions/{sid}/instant", params={"t": 65}, headers=AUTH)
+    r = c.get(f"/c/events/sessions/{sid}/instant", params={"t": 65}, headers=AUTH)
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["snapshot"]["snapshot_id"] == "a" and d["previous"] is None
     # the log's events within five minutes, the dialog of 10-40 s among them
     assert {e["kind"] for e in d["events"]} >= {"dialog", "rest.short"}
-    r = c.get(f"/api/events/sessions/{sid}/instant", params={"t": 1000}, headers=AUTH)
+    r = c.get(f"/c/events/sessions/{sid}/instant", params={"t": 1000}, headers=AUTH)
     assert r.json()["snapshot"]["snapshot_id"] == "b"
     assert r.json()["previous"]["snapshot_id"] == "a" and r.json()["changes"] is not None
-    r = c.get("/api/events/sessions/nope/instant", params={"t": 0}, headers=AUTH)
+    r = c.get("/c/events/sessions/nope/instant", params={"t": 0}, headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "session_not_found"
-    assert c.get(f"/api/events/sessions/{sid}/instant", headers=AUTH).status_code == 422
+    assert c.get(f"/c/events/sessions/{sid}/instant", headers=AUTH).status_code == 422

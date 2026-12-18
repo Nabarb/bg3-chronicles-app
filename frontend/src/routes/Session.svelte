@@ -4,6 +4,7 @@
   // "automatic" first), the link to their comparison, the recording (M2-02), transcript, drafts,
   // the stages of the journal and delete.
   import { api, call, type Schemas } from '../lib/api/client'
+  import { cid } from '../lib/campaign.svelte'
   import ChronicleCard from '../lib/components/ChronicleCard.svelte'
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
   import JournalCard from '../lib/components/JournalCard.svelte'
@@ -53,8 +54,8 @@
     session = null
     try {
       const [s, list] = await Promise.all([
-        call(api.GET('/api/sessions/{session_id}', { params: { path: { session_id: id } } })),
-        call(api.GET('/api/snapshots')),
+        call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}', { params: { path: { campaign: cid(), session_id: id } } })),
+        call(api.GET('/api/campaigns/{campaign}/snapshots', { params: { path: { campaign: cid() } } })),
       ])
       snaps = list
       fill(s)
@@ -71,7 +72,7 @@
   async function refresh(): Promise<void> {
     if (!session) return
     try {
-      const s = await call(api.GET('/api/sessions/{session_id}', { params: { path: { session_id: session.session_id } } }))
+      const s = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}', { params: { path: { campaign: cid(), session_id: session.session_id } } }))
       // a new recording moves the interval and so the derived snapshots
       const { recording, stages, interval, derived, snapshots_inside, snapshot_before, snapshot_after } = s
       session = { ...session, recording, stages, interval, derived, snapshots_inside, snapshot_before, snapshot_after }
@@ -92,7 +93,7 @@
         snapshot_before: before || null,
         snapshot_after: after || null,
       }
-      fill(await call(api.PATCH('/api/sessions/{session_id}', { params: { path: { session_id: session.session_id } }, body })))
+      fill(await call(api.PATCH('/api/campaigns/{campaign}/sessions/{session_id}', { params: { path: { campaign: cid(), session_id: session.session_id } }, body })))
       justSaved = true
       setTimeout(() => (justSaved = false), 2500)
     } catch (err) {
@@ -105,7 +106,7 @@
   async function remove(): Promise<void> {
     if (!session) return
     try {
-      await call(api.DELETE('/api/sessions/{session_id}', { params: { path: { session_id: session.session_id } } }))
+      await call(api.DELETE('/api/campaigns/{campaign}/sessions/{session_id}', { params: { path: { campaign: cid(), session_id: session.session_id } } }))
       go('sessions')
     } catch (err) {
       report(err)

@@ -71,6 +71,7 @@
   "job_state_failed": "Non riuscito",
   "job_state_cancelled": "Annullato",
   "job_cancel": "Annulla",
+  "jobs_panel_title": "Job in corso",
   "error_dismiss": "Chiudi",
   "error_unknown": "Errore inatteso ({code}).",
   "error_unexpected": "Errore inatteso: {detail}",

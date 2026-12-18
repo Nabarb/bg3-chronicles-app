@@ -1,5 +1,6 @@
 <script module lang="ts">
   import type { Schemas } from '../api/client'
+  import { cid } from '../campaign.svelte'
 
   /** What the sources panel shows: a claim of a chronicle, or the ids clicked in a note. */
   export type Pick = { kind: Schemas['Draft']['kind']; line: number; refs: string[]; claim: Schemas['SourceClaim'] | null }
@@ -53,11 +54,11 @@
 
   async function load(f: string): Promise<void> {
     try {
-      const path = { session_id: sessionId, file: f }
+      const path = { campaign: cid(), session_id: sessionId, file: f }
       const [d, s, c] = await Promise.all([
-        call(api.GET('/api/sessions/{session_id}/drafts/{file}', { params: { path } })),
-        call(api.GET('/api/sessions/{session_id}/drafts/{file}/sections', { params: { path } })),
-        kind === 'cronaca' ? call(api.GET('/api/sessions/{session_id}/drafts/{file}/sources', { params: { path } })).catch(() => null) : null,
+        call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/drafts/{file}', { params: { path } })),
+        call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/drafts/{file}/sections', { params: { path } })),
+        kind === 'cronaca' ? call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/drafts/{file}/sources', { params: { path } })).catch(() => null) : null,
       ])
       text = d.text
       sections = s
@@ -113,7 +114,7 @@
     saving = true
     try {
       const saved = await call(
-        api.POST('/api/sessions/{session_id}/drafts/{file}/versions', { params: { path: { session_id: sessionId, file } }, body: { text: draft } }),
+        api.POST('/api/campaigns/{campaign}/sessions/{session_id}/drafts/{file}/versions', { params: { path: { campaign: cid(), session_id: sessionId, file } }, body: { text: draft } }),
       )
       editing = false
       onsaved(saved)

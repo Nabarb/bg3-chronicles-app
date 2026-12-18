@@ -3,6 +3,7 @@
   // any datum: open the snapshot, pick the tab. The tab stays when moving between snapshots.
   // Regenerate and delete from the header (M1-26, M1-27).
   import { api, call, type Schemas } from '../lib/api/client'
+  import { cid } from '../lib/campaign.svelte'
   import JobCard from '../lib/components/JobCard.svelte'
   import JsonTree from '../lib/components/JsonTree.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
@@ -32,7 +33,7 @@
   const meta = $derived(files?.meta as Record<string, unknown> | undefined)
 
   function fetchFiles(id: string): void {
-    call(api.GET('/api/snapshots/{snapshot_id}/files', { params: { path: { snapshot_id: id } } }))
+    call(api.GET('/api/campaigns/{campaign}/snapshots/{snapshot_id}/files', { params: { path: { campaign: cid(), snapshot_id: id } } }))
       .then((f) => {
         if (router.param === id) files = f
       })

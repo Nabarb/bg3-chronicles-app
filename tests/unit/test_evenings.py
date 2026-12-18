@@ -253,37 +253,37 @@ def test_api(two_evenings: SessionStore, tmp_path: Path) -> None:
     log(root, "20261203193000", "2026-12-03 19:30:00.0000000", "2026-12-03 21:00:00.0000000")
     log(root, "20261203220000", "2026-12-03 22:00:00.0000000", "2026-12-03 23:59:00.0000000")
     c, _ = make(tmp_path, campaign=two_evenings.snapshots, chronicle_root=lambda: root)
-    got = c.get("/api/sessions/proposals", headers=AUTH).json()
+    got = c.get("/c/sessions/proposals", headers=AUTH).json()
     assert [p["key"][:15] for p in got] == ["20261203T193000", "20261210T213000"]
-    r = c.post("/api/sessions/proposals/nope", json={}, headers=AUTH)
+    r = c.post("/c/sessions/proposals/nope", json={}, headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "proposal_not_found"
     # dismiss and restore (M3-17)
-    r = c.post(f"/api/sessions/proposals/{got[1]['key']}/dismiss", headers=AUTH)
+    r = c.post(f"/c/sessions/proposals/{got[1]['key']}/dismiss", headers=AUTH)
     assert r.status_code == 200 and r.json()["dismissed_at"]
-    assert len(c.get("/api/sessions/proposals", headers=AUTH).json()) == 1
-    gone = c.get("/api/sessions/proposals/dismissed", headers=AUTH).json()
+    assert len(c.get("/c/sessions/proposals", headers=AUTH).json()) == 1
+    gone = c.get("/c/sessions/proposals/dismissed", headers=AUTH).json()
     assert [p["key"] for p in gone] == [got[1]["key"]]
-    r = c.post("/api/sessions/proposals/nope/dismiss", headers=AUTH)
+    r = c.post("/c/sessions/proposals/nope/dismiss", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "proposal_not_found"
-    r = c.delete(f"/api/sessions/proposals/dismissed/{got[1]['key']}", headers=AUTH)
+    r = c.delete(f"/c/sessions/proposals/dismissed/{got[1]['key']}", headers=AUTH)
     assert r.status_code == 204
-    r = c.delete(f"/api/sessions/proposals/dismissed/{got[1]['key']}", headers=AUTH)
+    r = c.delete(f"/c/sessions/proposals/dismissed/{got[1]['key']}", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "dismissed_not_found"
-    assert c.get("/api/sessions/proposals/dismissed", headers=AUTH).json() == []
-    a = c.post(f"/api/sessions/proposals/{got[0]['key']}", json={}, headers=AUTH)
+    assert c.get("/c/sessions/proposals/dismissed", headers=AUTH).json() == []
+    a = c.post(f"/c/sessions/proposals/{got[0]['key']}", json={}, headers=AUTH)
     assert a.status_code == 201
     sid = a.json()["session_id"]
-    b = c.post(f"/api/sessions/proposals/{got[1]['key']}", json={"number": 5},
+    b = c.post(f"/c/sessions/proposals/{got[1]['key']}", json={"number": 5},
                headers=AUTH).json()["session_id"]  # fmt: skip
-    r = c.post(f"/api/sessions/{sid}/split", json={"at": "2026-12-03T21:30:00Z"}, headers=AUTH)
+    r = c.post(f"/c/sessions/{sid}/split", json={"at": "2026-12-03T21:30:00Z"}, headers=AUTH)
     assert r.status_code == 201 and r.json()["number"] == 2
     new = r.json()["session_id"]
-    r = c.post(f"/api/sessions/{sid}/split", json={"at": "2026-12-09T21:30:00Z"}, headers=AUTH)
+    r = c.post(f"/c/sessions/{sid}/split", json={"at": "2026-12-09T21:30:00Z"}, headers=AUTH)
     assert r.status_code == 422 and r.json()["error"]["code"] == "session_split_outside"
-    r = c.post(f"/api/sessions/{sid}/merge", json={"other": new}, headers=AUTH)
+    r = c.post(f"/c/sessions/{sid}/merge", json={"other": new}, headers=AUTH)
     assert r.status_code == 200 and len(two_evenings.get(sid)["logs"]) == 2
     two_evenings.set_stage(b, "transcript", {"model": "x"})
-    r = c.post(f"/api/sessions/{sid}/merge", json={"other": b}, headers=AUTH)
+    r = c.post(f"/c/sessions/{sid}/merge", json={"other": b}, headers=AUTH)
     assert r.status_code == 409 and r.json()["error"]["code"] == "session_merge_material"
 
 

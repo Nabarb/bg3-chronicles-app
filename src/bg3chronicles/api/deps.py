@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import secrets
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -11,6 +13,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from bg3chronicles import campaign
 from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.errors import ApiError
+from bg3chronicles.sessions import SessionStore
 from bg3chronicles.snapshots import SnapshotStore
 
 _bearer = HTTPBearer(auto_error=False, description="Session token generated at start-up")
@@ -33,11 +36,35 @@ def require_token(
         raise ApiError(401, "unauthorized")
 
 
-def campaign_or_409(ctx: AppContext) -> SnapshotStore:
-    """The open campaign; 409 ``no_campaign`` when none is open yet."""
-    if ctx.campaign is None:
-        raise ApiError(409, "no_campaign")
-    return ctx.campaign
+@dataclass(frozen=True)
+class Scope:
+    """The campaign a ``/api/campaigns/{campaign}/…`` route works in (M3-06): its library
+    ``id`` and its store. It need not be the open campaign."""
+
+    id: str
+    store: SnapshotStore
+
+    def sessions(self) -> SessionStore:
+        return SessionStore.open(self.store)
+
+
+def campaign_scope(campaign: str, ctx: Ctx) -> Scope:
+    """The campaign named by the path: 404 ``campaign_not_found`` when the library has no such
+    id, 409 ``campaign_missing`` when its folder is gone. FastAPI resolves it once per request,
+    so the router's dependency and the route's parameter share it."""
+    entry = ctx.config.entry(campaign)
+    if entry is None:
+        raise ApiError(404, "campaign_not_found", campaign=campaign)
+    if not Path(entry.path).is_dir():
+        raise ApiError(409, "campaign_missing", path=entry.path)
+    try:
+        store = ctx.store_for(entry)
+    except (OSError, ValueError) as err:
+        raise ApiError(409, "campaign_missing", path=entry.path, detail=repr(err)) from err
+    return Scope(entry.id, store)
+
+
+CampaignScope = Annotated[Scope, Depends(campaign_scope)]
 
 
 def campaign_run(store: SnapshotStore | None) -> str | None:

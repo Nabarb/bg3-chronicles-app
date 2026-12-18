@@ -121,7 +121,7 @@ is not imported again (`ImportResult.status == "duplicate"`).
 
 **Delete (M1-26).** `SnapshotStore.delete` moves the snapshot folder to the recycle bin
 (`send2trash`), or deletes it when that fails, then rewrites `index.json`; the save in the game
-folder is never touched, so it can be imported again. `DELETE /api/snapshots/{id}` returns
+folder is never touched, so it can be imported again. `DELETE /api/campaigns/{c}/snapshots/{id}` returns
 `{"snapshot_id", "trashed"}`.
 
 **Regenerate (M1-27).** `SnapshotStore.regenerate` hashes the snapshot's copy of the save
@@ -132,15 +132,15 @@ on success replaces the outputs (removing those the new extraction does not writ
 (`extraction_failed`) keeps the old outputs. It is the only way to refresh an Honour Mode
 snapshot, whose save the game has already overwritten. Outputs written by an older version (for
 example `state_text.json` schema 1) come out at the current schema.
-`POST /api/snapshots/{id}/regenerate` and `POST /api/snapshots/regenerate` (all; result
-`{"regenerated", "failed": [{"snapshot_id", "code"}]}`) run as jobs. `POST /api/snapshots/import`
+`POST /api/campaigns/{c}/snapshots/{id}/regenerate` and `POST /api/campaigns/{c}/snapshots/regenerate` (all; result
+`{"regenerated", "failed": [{"snapshot_id", "code"}]}`) run as jobs. `POST /api/campaigns/{c}/snapshots/import`
 with `"regenerate": true` regenerates the existing snapshot when the save's hash is already in the
 store (status `regenerated`) and imports normally otherwise.
 
-The result of an import job (`/api/snapshots/import`, `/api/snapshots/import-zip`) is
+The result of an import job (`/api/campaigns/{c}/snapshots/import`, `/api/campaigns/{c}/snapshots/import-zip`) is
 `{"status", "snapshot_id", "other_run"}`: `other_run` is `{"leader", "save_time"}` when the save
 is of another playthrough than the campaign's (below), else null. It is a warning: the save is
-imported all the same. `GET /api/saves` marks each save with `run_id` and `other_run`; the CLI's
+imported all the same. `GET /api/campaigns/{c}/saves` marks each save with `run_id` and `other_run`; the CLI's
 `saves` shows "other playthrough" in the mode column and `snapshot import` prints the warning.
 
 
@@ -260,10 +260,10 @@ keeps the snapshots it had. A snapshot left empty in schema 1 takes the derived 
 and `snapshot_before`/`snapshot_after` in effect (the override, else the derived one), ordered by
 number. Its `key` is a hash of the snapshots' ids, save times and playthroughs, the campaign's
 playthrough and the `session.json` modification times: when it no longer matches, the index is
-rebuilt. API: `GET/POST /api/sessions`, `GET /api/sessions/proposals`,
-`POST /api/sessions/proposals/{key}` (`{number}` or null), `POST /api/sessions/{id}/merge`
-(`{other}`), `POST /api/sessions/{id}/split` (`{at}`, 201 with the new session),
-`GET/PATCH/DELETE /api/sessions/{id}`; each session in a response carries the derived values,
+rebuilt. API: `GET/POST /api/campaigns/{c}/sessions`, `GET /api/campaigns/{c}/sessions/proposals`,
+`POST /api/campaigns/{c}/sessions/proposals/{key}` (`{number}` or null), `POST /api/campaigns/{c}/sessions/{id}/merge`
+(`{other}`), `POST /api/campaigns/{c}/sessions/{id}/split` (`{at}`, 201 with the new session),
+`GET/PATCH/DELETE /api/campaigns/{c}/sessions/{id}`; each session in a response carries the derived values,
 `overrides`, `stages` (`snapshots`, `recording`, `transcript`, `drafts`: done or not) and
 `missing`. `PATCH` takes `snapshot_before`/`snapshot_after` as overrides and `interval` as
 `{start, end}` or null. CLI: `bg3c session list|new|show|delete|proposals|merge|split`;
@@ -296,7 +296,7 @@ sessions/<session id>/recording/playback/1-nabarb.m4a # ADTS tracks rewritten fo
 A track gets its player from the Discord names in `campaign.toml` (compared without `@`, the
 `#0` discriminator and case), or, for a player with no Discord name, from the nickname. The
 import works in a hidden folder and swaps it in only when complete; replacing a recording
-replaces the whole folder. API: `POST /api/sessions/{id}/recording` (the zip as the body,
+replaces the whole folder. API: `POST /api/campaigns/{c}/sessions/{id}/recording` (the zip as the body,
 `?replace=true` to replace; a job whose result is `recording.json`), `GET` and `PATCH` (players
 by track number; `remember` saves each assigned track's Discord name in `campaign.toml`). CLI:
 `bg3c session recording <id> <zip> [--replace]` and `bg3c session assign <id> 2=Cala
@@ -347,9 +347,9 @@ transcription deletes `engine`, `models` and `cuda`; folders in use are listed i
 `config.toml`: `transcription_model`, `transcription_device` (`auto`, `cuda`, `cpu`),
 `audio_language`. API: `GET /api/transcription`, `PUT /api/transcription/settings`,
 `POST /api/transcription/models/{name}`, `POST /api/transcription/engine` (job `engine`: engine,
-cuBLAS on a GPU, model), `DELETE /api/transcription/engine`, `GET/POST /api/sessions/{id}/transcript`
+cuBLAS on a GPU, model), `DELETE /api/transcription/engine`, `GET/POST /api/campaigns/{c}/sessions/{id}/transcript`
 (409 `engine_missing` without the engine),
-`GET /api/sessions/{id}/transcript/{number}`; one transcription or download at a time (409
+`GET /api/campaigns/{c}/sessions/{id}/transcript/{number}`; one transcription or download at a time (409
 `transcription_running`). CLI: `bg3c session transcribe <id> [--model --device --language --redo]`,
 `bg3c engine status|install [--engine-only]|remove`.
 
@@ -384,7 +384,7 @@ text Whisper invents over silence; the track files keep everything. Reasons, in 
 (`no_speech` ≥ 0.6 and confidence < 0.4); `loop` (≥ 8 words, fewer than 30% distinct);
 `repeat` (≥ 3 words, the same text as the previous kept line of the track, less than 30 s
 later). `merged.txt` has one line per entry: `[h:mm:ss] Player: text` (the Discord name when unassigned). API:
-`GET /api/sessions/{id}/transcript/merged` (404 `merged_missing` until every track is done);
+`GET /api/campaigns/{c}/sessions/{id}/transcript/merged` (404 `merged_missing` until every track is done);
 CLI: `bg3c session transcript <id>`.
 
 #### Corrections (`bg3chronicles.sessions.corrections`, M2-06)
@@ -399,7 +399,7 @@ correction gives back the original.
 | `replacements` | in the order applied: `find`, `replace`, `created_at`. `find` matches as a whole word or phrase (no letter or digit just before or after), case ignored, any run of spaces between its words; `replace` is literal. At most 200 characters each |
 | `edits` | by line id: `from` (Whisper's text of the line), `text`, `edited_at`. Applied after the replacements, only while the line's text is still `from`: after a new transcription an edit of a line that changed is kept but not applied (`stale` in `transcript.json`). Setting a line back to Whisper's text, or to what the replacements alone give, removes its edit |
 
-API: `GET /api/sessions/{id}/transcript/corrections`;
+API: `GET /api/campaigns/{c}/sessions/{id}/transcript/corrections`;
 `GET …/transcript/occurrences?find=` (`count` and line ids, on the text as it reads now: the
 preview of a replacement); `POST …/transcript/replacements` `{find, replace}`;
 `DELETE …/transcript/replacements/{index}`; `PUT …/transcript/lines/{line_id}` `{text}`. Each
@@ -407,7 +407,7 @@ change returns the transcript merged again. Errors: 404 `merged_missing`, `line_
 `correction_not_found`; 422 `correction_empty`, `correction_too_long`. CLI:
 `bg3c session replace <id> <find> <new> [--preview]`, `bg3c session line <id> <line> <text>`.
 
-**Audio for the player.** `GET /api/sessions/{id}/recording/{n}/audio` returns `url` and
+**Audio for the player.** `GET /api/campaigns/{c}/sessions/{id}/recording/{n}/audio` returns `url` and
 `expires_at`: an address under `/media/…` signed with an HMAC of the session token, valid for one
 track and 12 hours, because an `<audio>` element cannot send the token header; the address itself
 carries no token. It answers Range requests. An ADTS `.aac` track is served as an MP4 copy made
@@ -487,9 +487,9 @@ damage dealt and taken, misses, downs, deaths, resurrections and gold, lists the
 (times, rounds, kills, downs, damage), the party's level-ups (a respec counts each level again;
 the game's level-ups of other characters are left out) and the approval changes.
 
-API: `GET /api/sessions/{id}/chronicle` (the session's logs, the summary and every sitting in the
+API: `GET /api/campaigns/{c}/sessions/{id}/chronicle` (the session's logs, the summary and every sitting in the
 logger's folder with `session` and `proposed`), `POST` with `{"logs": [...]}` or `null` for the
-evening's, `DELETE /api/sessions/{id}/chronicle/{log}` (the copy goes, the game's folder is
+evening's, `DELETE /api/campaigns/{c}/sessions/{id}/chronicle/{log}` (the copy goes, the game's folder is
 untouched). Errors `chronicle_not_found` (404), `chronicle_in_other_session` (409). CLI:
 `bg3c session chronicle ID [--log NAME]... [--folder PATH] [--list]`.
 
@@ -521,7 +521,7 @@ kept (without one, those inside the recording). Game time stops while the game i
 loading, and for parts of play, so the dialog happened at the estimated moment or earlier, and the gap grows with
 `before_save_s`: on Session 04 a fight 45 minutes before the save was placed within seconds,
 a dialog 2.5 hours before it about 45 minutes late. The order of the dialogs is always right.
-API: `GET /api/sessions/{id}/timeline` (404 `recording_missing`); CLI:
+API: `GET /api/campaigns/{c}/sessions/{id}/timeline` (404 `recording_missing`); CLI:
 `bg3c session timeline <id> [--json]`.
 
 ## Campaign events (`bg3chronicles.events`, M3-09)
@@ -592,16 +592,16 @@ playthrough (ids and save times), each session's interval and logs (`sha256`), `
 and the schema. When it differs the index is rebuilt, computing only the diffs of pairs of
 snapshots not in the cache. Quest titles are game text and never stored: the API returns them
 apart, from the newest snapshot (`quest_titles`, when the save was extracted with the lookup
-tables). API: `GET /api/events?from=&to=&session=&kind=&min_salience=` (`{events,
-quest_titles}`; a time without offset is UTC), `POST /api/events/rebuild`. CLI:
+tables). API: `GET /api/campaigns/{c}/events?from=&to=&session=&kind=&min_salience=` (`{events,
+quest_titles}`; a time without offset is UTC), `POST /api/campaigns/{c}/events/rebuild`. CLI:
 `bg3c events list [--session ID] [--kind K]... [--min-salience N] [--from T] [--to T]` (local
 times; `~` marks an estimated time, `…` a window, `(undone)` an undone event) and `bg3c events rebuild`.
 
 ### Recap (`bg3chronicles.recap`, M3-10)
 
-Nothing on disk: `GET /api/campaign/recap` returns the top of the Campaign page. `snapshot`: the
+Nothing on disk: `GET /api/campaigns/{c}/recap` returns the top of the Campaign page. `snapshot`: the
 newest snapshot of the playthrough (save time, label, the save's area `level`, `game_day`,
-`game_time_s`, `has_thumbnail`; the screenshot is `GET /api/snapshots/{id}/thumbnail`, 404
+`game_time_s`, `has_thumbnail`; the screenshot is `GET /api/campaigns/{c}/snapshots/{id}/thumbnail`, 404
 `thumbnail_not_found`); the page reads its party and open quests from the snapshot's files.
 `session`: the last session played, by start, with its snapshots before and after.
 `previously`: from the newest cronaca of that session, the `###` titles of its first `##` part
@@ -616,7 +616,7 @@ the game's texts; the game's `%%%` placeholders are left out.
 
 ### Campaign timeline (`bg3chronicles.atlas`, M3-12)
 
-Nothing on disk: `GET /api/events/timeline` reads the store and the events index and returns
+Nothing on disk: `GET /api/campaigns/{c}/events/timeline` reads the store and the events index and returns
 what the campaign line draws (ADR-015): `sessions` (number, label, `start` and `end` in UTC,
 `nominal` when only the day of play is known, then drawn as an evening from 19:00 UTC, the game
 days of its saves, its snapshots), `snapshots` of the playthrough (save time, `game_time_s` and
@@ -643,7 +643,7 @@ a live region. Salience 1 is left to the session lanes.
 
 ### Session lanes (`bg3chronicles.atlas.lanes`, M3-13)
 
-Nothing on disk either: `GET /api/events/sessions/{id}` (404 `session_not_found`) returns one
+Nothing on disk either: `GET /api/campaigns/{c}/events/sessions/{id}` (404 `session_not_found`) returns one
 session in seconds from its start (`t`): `start`, `end`, `duration_s`, `nominal`; `recording`
 (`offset_s` of the recording from the session's start, `duration_s`, `tracks` with number,
 player and username) and `speech`, the merged transcript's lines (`track`, `t`, `end`, `text`);
@@ -676,13 +676,13 @@ cursor), Esc closes it (or drops the focus).
 
 ### Instant inspector (`bg3chronicles.atlas.instant`, M3-14)
 
-Nothing on disk: `GET /api/events/sessions/{id}/instant?t=<seconds>` (404 `session_not_found`,
+Nothing on disk: `GET /api/campaigns/{c}/events/sessions/{id}/instant?t=<seconds>` (404 `session_not_found`,
 422 without `t`) describes one second of a session, `t` seconds from its start (`at` in UTC):
 
 - `snapshot`: the campaign's snapshot (of its current playthrough) saved nearest in time, before
   or after, with `t` (negative: before the session), `label`, `game_day`, `game_time_s`;
   `previous`: the snapshot saved before it, or null for the first one;
-- `changes`: the semantic diff from `previous` to `snapshot` (as `GET /api/diff`), cut short:
+- `changes`: the semantic diff from `previous` to `snapshot` (as `GET /api/campaigns/{c}/diff`), cut short:
   its `summary`, the titles of the quests new and completed (from the save's texts, else the
   ids), `level_ups` (name and new level), `joined`, `left`, the names of the `deaths` the save
   knows (the summary counts them all), the first 8 `items` gained (`items_more` the rest) and
@@ -797,7 +797,7 @@ ids the material lacks are **unknown**; `(?)` marks a claim as **uncertain**. Th
 of claims sourced.
 
 Each chronicle entry of `drafts.json` keeps `sources`: `claims`, `sourced`, `percent`,
-`uncertain`, `unknown`. `GET /api/sessions/{id}/drafts/{file}/sources` returns the full report:
+`uncertain`, `unknown`. `GET /api/campaigns/{c}/sessions/{id}/drafts/{file}/sources` returns the full report:
 those counts, `target`, `unknown_refs` and `items` (every claim with `line`, `section`, `text`,
 `refs`, `unknown`, `uncertain`, `sourced`); 422 `sources_chronicle_only` for a chapter, 404
 `sources_no_material`. CLI: `bg3c session sources <id> [file]`.
@@ -821,7 +821,7 @@ A draft is never changed in place: the review adds versions of the same note to 
   file, `based_on` and `section` (its title). The reply limit is 4000 tokens. The prompt
   package cannot rewrite a section (409 `review_section_export`). `TEMPLATE_VERSION` is 2.
 
-API: `POST /api/sessions/{id}/drafts/{file}/versions` `{text}` (201, the new entry);
+API: `POST /api/campaigns/{c}/sessions/{id}/drafts/{file}/versions` `{text}` (201, the new entry);
 `GET .../drafts/{file}/sections` (`index`, `title`, `level`, `line`, `end_line`);
 `GET .../drafts/{file}/facts` (the facts of its run's material, without `path`, `file`, `t`);
 `GET .../drafts/{file}/sections/{index}/plan?instruction=` (the estimate, as for the journal);
@@ -833,18 +833,18 @@ one per session; 404 `review_section_not_found`, 409 `journal_not_confirmed`). C
 The review page is `#/sessions/<id>/journal`; a line of the transcript opens at
 `#/sessions/<id>/transcript/<line id>`.
 
-API: `GET /api/sessions/{id}/journal` (language, drafts, material counts, plan or
+API: `GET /api/campaigns/{c}/sessions/{id}/journal` (language, drafts, material counts, plan or
 `plan_error`, latest packages), `POST` the same path (`kinds`, `confirmed_cost`; 202 with a
 `journal` job; 409 `journal_running`, `journal_no_chronicle`, `journal_not_confirmed`),
-`GET .../journal/partial` (the text streamed so far), `GET /api/sessions/{id}/drafts/{file}`,
+`GET .../journal/partial` (the text streamed so far), `GET /api/campaigns/{c}/sessions/{id}/drafts/{file}`,
 `POST .../journal/package`, `.../journal/package/open`, `.../journal/import` and
-`PUT /api/campaign/journal-language`. CLI: `bg3c session write <id> [--only cronaca|racconto]
+`PUT /api/campaigns/{c}/journal-language`. CLI: `bg3c session write <id> [--only cronaca|racconto]
 [--yes]`, `bg3c session drafts|sources|package|import`.
 
 ## Semantic diff (M1-11)
 
 `bg3chronicles.diff.semantic_diff(before, after, after_text=None)` compares any two `state.json`
-(`GET /api/diff?before=<id>&after=<id>` for two snapshots). `schema_version` is 1.
+(`GET /api/campaigns/{c}/diff?before=<id>&after=<id>` for two snapshots). `schema_version` is 1.
 `before_text` and `after_text` (their `state_text.json`) give quest step texts and item names.
 
 | Section | Content |
@@ -925,15 +925,32 @@ opens it; `POST /api/library/{id}/open`; `PATCH /api/library/{id}` `{archived}`;
 `DELETE /api/library/{id}`; `GET /api/library/{id}/cover` (`image/webp`). Errors:
 `campaign_not_found` (404), `campaign_missing` (409, folder not there), `cover_not_found` (404),
 `path_not_absolute`, `not_a_folder`, `folder_not_writable` (422). Opening a campaign replaces
-the one every other route reads (`/api/campaign`, `/api/snapshots`, `/api/sessions`...), so
-after the switch they answer for the new campaign only; jobs already running keep the campaign
-they started in. `POST /api/campaign/open` still works and goes through the library;
+the one `GET /api/campaign` returns, which the page shows; jobs already running keep the
+campaign they started in. `POST /api/campaign/open` still works and goes through the library;
 `GET /api/campaign` adds `id` and `name`.
+
+**Routes and jobs per campaign (M3-06).** What belongs to one campaign is under
+`/api/campaigns/{c}/…`, where `{c}` is its library `id`: `snapshots`, `sessions` (with the
+journal and the exports of a session), `events`, `diff`, `export`, `saves` (the list with the
+marks of that campaign), `recap`, `config` and `journal-language`. The campaign need not be the
+open one, and an archived one answers too: a request, or a job, started in one campaign never
+lands in another after a switch. `campaign_not_found` (404) for an id outside the library,
+`campaign_missing` (409) when its folder is gone. The routes of M3-05 without the prefix
+(`/api/snapshots`, `/api/sessions`, `/api/campaign/config`…) are gone: the page is the only
+client and is built with the API. What is not a campaign's stays where it was: `/api/library`,
+`/api/campaign` (the open one), `/api/setup`, `/api/saves` (the save folder, without marks) and
+`/api/saves/{name}/thumbnail`, `/api/transcription`, `/api/llm`, `/api/jobs`. A track of a
+recording plays from `/media/campaigns/{c}/sessions/{id}/tracks/{n}`, signed for that campaign.
+
+The jobs are one list for the whole app (`GET /api/jobs`): each `JobView` adds `campaign`, the
+library id of the campaign it works in (null for the engine, the models and the lookup tables),
+and `session`, for the job of a session (recording, transcript, journal). A job keeps its
+campaign when another one is opened, and the page shows every job in the sidebar.
 
 **CLI.** `bg3c campaign <folder>` adds the folder to the library and opens it;
 `bg3c library list [--all]`, `bg3c library open|archive|restore|remove <campaign>` with the
-campaign given by id, name or folder. `--campaign <folder>` of the other commands does not change
-the library.
+campaign given by id, name or folder. `--campaign` of the other commands takes a folder, or an
+id or name of the library (M3-06), and does not change the library.
 
 The API exposes it through `GET /api/setup/status`, `PUT /api/setup/config` (only the fields
 sent change, `null` resets one) and `POST /api/setup/complete`.
@@ -1011,8 +1028,8 @@ dialog log, companion approval and notes on the data.
 can belong to the same playthrough (same Honour Mode setting, no more play time). Quest step
 texts are game text: they are written only with `include_texts`.
 
-`POST /api/export/preview` `{snapshot_id, lang?, include_texts}` returns the Markdown and both
-targets (`relative`, absolute `path` or null without `export_dir`, `exists`). `POST /api/export`
+`POST /api/campaigns/{c}/export/preview` `{snapshot_id, lang?, include_texts}` returns the Markdown and both
+targets (`relative`, absolute `path` or null without `export_dir`, `exists`). `POST /api/campaigns/{c}/export`
 takes the same body plus `overwrite` and returns the written paths; the note is written through a
 temporary file. Errors: `snapshot_not_found` (404), `snapshot_not_extracted`, `no_export_dir`,
 `export_exists` with `path` (409), `folder_not_writable`, `campaign_config_unreadable`.
@@ -1059,10 +1076,10 @@ Discord posts: the chapter, or the chronicle without its citations, with no fron
 or wikilinks, cut into posts of at most 2000 characters between paragraphs, then lines,
 sentences, words.
 
-`GET /api/sessions/{id}/export?cronaca=&racconto=` returns `export_dir`, `language`, the drafts
+`GET /api/campaigns/{c}/sessions/{id}/export?cronaca=&racconto=` returns `export_dir`, `language`, the drafts
 used, every item (`item`, `available`, `missing` as an error code, `files` as targets,
 `preview`, `change` for the log; targets also carry `merge`) and `discord` (posts per kind
-with a draft). `POST /api/sessions/{id}/export`
+with a draft). `POST /api/campaigns/{c}/sessions/{id}/export`
 `{items, overwrite, cronaca?, racconto?}` writes the chosen items and returns `written`; it
 checks every target first and writes nothing if one exists without `overwrite`. Errors:
 `no_export_dir`, `export_exists` (409), `export_unavailable` with `item` and `reason`,

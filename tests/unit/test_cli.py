@@ -609,3 +609,22 @@ def test_session_journal(saves: Path, tmp_path: Path, monkeypatch: pytest.Monkey
     assert code == 1
     (store.root / "campaign.toml").write_text("schema_version = 99\n", encoding="utf-8")
     assert run("session", "write", sid, "--campaign", root)[0] == 1
+
+
+def test_campaign_option_by_id_or_name(saves: Path, tmp_path: Path) -> None:
+    """M3-06: ``--campaign`` takes a folder, or an id or a name of the library; naming one does
+    not open it."""
+    from bg3chronicles import config as config_mod
+
+    run("campaign", str(tmp_path / "Onore"))
+    run("campaign", str(tmp_path / "Normale"))
+    imported = run("snapshot", "import", str(saves / "Player__Synthetic"), "--campaign", "Onore")
+    assert imported[0] == 0, imported
+    cfg = config_mod.load(config_mod.default_path())
+    onore = cfg.entry_for(str(tmp_path / "Onore"))
+    assert onore is not None and cfg.campaign == str(tmp_path / "Normale")  # still the open one
+    listed = run("snapshot", "list", "--campaign", onore.id)[1]
+    assert listed and listed == run("snapshot", "list", "--campaign", str(tmp_path / "Onore"))[1]
+    assert run("snapshot", "list")[1] != listed  # the open campaign has no snapshot
+    code, _, err = run("snapshot", "list", "--campaign", "Nessuna")
+    assert code == 1 and err.startswith("No campaign 'Nessuna' in the library")

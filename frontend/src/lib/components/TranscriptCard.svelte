@@ -5,6 +5,7 @@
   // reads and corrects the whole conversation with the audio (M2-06). A transcription still
   // running when the page opens is followed again, so it can be stopped (M3-18).
   import { api, ApiError, call, type JobView, type Schemas } from '../api/client'
+  import { cid } from '../campaign.svelte'
   import { report } from '../errors.svelte'
   import { t } from '../i18n.svelte'
   import { jobs, track } from '../jobs.svelte'
@@ -27,7 +28,7 @@
   async function load(id: string): Promise<void> {
     try {
       ;[status, settings] = await Promise.all([
-        call(api.GET('/api/sessions/{session_id}/transcript', { params: { path: { session_id: id } } })),
+        call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/transcript', { params: { path: { campaign: cid(), session_id: id } } })),
         call(api.GET('/api/transcription')),
       ])
       if (status.job && status.job !== job) {
@@ -56,7 +57,7 @@
     let view: JobView
     try {
       view = await call(
-        api.POST('/api/sessions/{session_id}/transcript', { params: { path: { session_id: session.session_id }, query: { redo } } }),
+        api.POST('/api/campaigns/{campaign}/sessions/{session_id}/transcript', { params: { path: { campaign: cid(), session_id: session.session_id }, query: { redo } } }),
       )
     } catch (err) {
       report(err)
@@ -82,7 +83,7 @@
     }
     try {
       text = await call(
-        api.GET('/api/sessions/{session_id}/transcript/{number}', { params: { path: { session_id: session.session_id, number } } }),
+        api.GET('/api/campaigns/{campaign}/sessions/{session_id}/transcript/{number}', { params: { path: { campaign: cid(), session_id: session.session_id, number } } }),
       )
       open = number
     } catch (err) {

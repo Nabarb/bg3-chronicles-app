@@ -1,5 +1,6 @@
 """The local API (ADR-002): FastAPI on loopback, one router per area, every ``/api`` route
-behind the session token (``/media`` takes a signed address that ``/api`` hands out). The built
+behind the session token (``/media`` takes a signed address that ``/api`` hands out). What
+belongs to a campaign is under ``/api/campaigns/{campaign}`` (M3-06), by its library id. The built
 Svelte page is served from ``/`` without a token: the token reaches it in the URL fragment, which
 the browser never sends to a server."""
 
@@ -14,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from bg3chronicles import __version__
 from bg3chronicles.api import errors
 from bg3chronicles.api.context import AppContext
-from bg3chronicles.api.deps import Ctx, require_token
+from bg3chronicles.api.deps import Ctx, campaign_scope, require_token
 from bg3chronicles.api.models import ErrorBody, Health, PageReport
 from bg3chronicles.api.routers import (
     campaign,
@@ -66,17 +67,26 @@ def create_app(ctx: AppContext) -> FastAPI:
         library.router,
         campaign.router,
         saves.router,
-        snapshots.router,
-        sessions.router,
         transcription.router,
-        journal.router,
         llm.router,
-        diff.router,
-        events.router,
-        export.router,
         jobs.router,
     ):
         api.include_router(r)
+    # what belongs to one campaign of the library, named in the path (M3-06): it need not be
+    # the open one, so a request or a job started in one campaign never lands in another
+    scoped = APIRouter(prefix="/campaigns/{campaign}", dependencies=[Depends(campaign_scope)])
+    for r in (
+        campaign.scoped,
+        saves.scoped,
+        snapshots.router,
+        sessions.router,
+        journal.router,
+        diff.router,
+        events.router,
+        export.router,
+    ):
+        scoped.include_router(r)
+    api.include_router(scoped)
     app.include_router(api)
     app.include_router(media.router)  # signed addresses, no token header (M2-06)
     if ctx.web_dir is not None and (ctx.web_dir / "index.html").is_file():

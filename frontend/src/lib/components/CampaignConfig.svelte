@@ -3,6 +3,7 @@
   // latest snapshot, Obsidian export folder with a preview of the files an export writes, and
   // the transcription glossary (M2-05): names added by hand or kept out of Whisper's prompt.
   import { api, call, type Schemas } from '../api/client'
+  import { cid } from '../campaign.svelte'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
   import { native, pickFolder } from '../native.svelte'
@@ -61,7 +62,7 @@
 
   async function load(): Promise<void> {
     try {
-      fill(await call(api.GET('/api/campaign/config', { params: { query: { lang: i18n.locale } } })))
+      fill(await call(api.GET('/api/campaigns/{campaign}/config', { params: { path: { campaign: cid() }, query: { lang: i18n.locale } } })))
     } catch (err) {
       report(err)
     }
@@ -73,7 +74,7 @@
     const locale = i18n.locale
     if (locale === shownLocale || !view) return
     shownLocale = locale
-    call(api.GET('/api/campaign/config', { params: { query: { lang: locale } } }))
+    call(api.GET('/api/campaigns/{campaign}/config', { params: { path: { campaign: cid() }, query: { lang: locale } } }))
       .then((v) => {
         if (view) view.export_preview = v.export_preview
       })
@@ -84,7 +85,7 @@
     ev.preventDefault()
     busy = true
     try {
-      fill(await call(api.PUT('/api/campaign/config', { body: settings(), params: { query: { lang: i18n.locale } } })))
+      fill(await call(api.PUT('/api/campaigns/{campaign}/config', { body: settings(), params: { path: { campaign: cid() }, query: { lang: i18n.locale } } })))
       justSaved = true
       onsaved?.()
       setTimeout(() => (justSaved = false), 2500)

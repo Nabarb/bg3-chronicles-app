@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from bg3chronicles import inputs
 from bg3chronicles.api.context import AppContext
-from bg3chronicles.api.deps import Ctx, campaign_or_409, campaign_run
+from bg3chronicles.api.deps import CampaignScope, Ctx, campaign_run
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
     ImportRequest,
@@ -46,9 +46,9 @@ ZIP_BODY = {
 
 
 @router.get("", response_model=list[SnapshotEntry])
-def snapshots(ctx: Ctx) -> list[dict[str, Any]]:
+def snapshots(ctx: Ctx, scope: CampaignScope) -> list[dict[str, Any]]:
     """Snapshots of the open campaign, oldest save first."""
-    return campaign_or_409(ctx).snapshots()
+    return scope.store.snapshots()
 
 
 def require_snapshot(store: SnapshotStore, snapshot_id: str) -> None:
@@ -67,28 +67,28 @@ def read_output(store: SnapshotStore, snapshot_id: str, name: str) -> dict[str, 
 
 
 @router.post("/regenerate", response_model=JobView, status_code=202)
-def regenerate_all(ctx: Ctx) -> dict[str, Any]:
+def regenerate_all(ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
     """Regenerate every snapshot with the current parser and lookup tables; the job's result is
     ``{"regenerated": n, "failed": [{"snapshot_id", "code"}]}``."""
-    store = campaign_or_409(ctx)
+    store = scope.store
     job = store.regenerate_all_job(**extraction_inputs(ctx))
-    ctx.jobs.add(job, describe=lambda r: r)
+    ctx.jobs.add(job, describe=lambda r: r, campaign=scope.id)
     return ctx.jobs.view(job)
 
 
 @router.get("/{snapshot_id}", response_model=dict[str, Any])
-def snapshot_meta(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
-    store = campaign_or_409(ctx)
+def snapshot_meta(snapshot_id: str, ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
+    store = scope.store
     require_snapshot(store, snapshot_id)
     return store.meta(snapshot_id)
 
 
 @router.get("/{snapshot_id}/files", response_model=SnapshotFiles)
-def snapshot_files(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
+def snapshot_files(snapshot_id: str, ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
     """Everything the snapshot view shows: ``meta.json`` and the extraction outputs
     (``state.json``, ``state_text.json``, ``dialogs_text.json``, ``portraits.json``; null when
     missing)."""
-    store = campaign_or_409(ctx)
+    store = scope.store
     require_snapshot(store, snapshot_id)
     return {
         "meta": store.meta(snapshot_id),
@@ -104,9 +104,9 @@ def snapshot_files(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
     response_class=Response,
     responses={200: {"content": {"image/webp": {}}}},
 )
-def portrait(snapshot_id: str, template: str, ctx: Ctx) -> Response:
+def portrait(snapshot_id: str, template: str, ctx: Ctx, scope: CampaignScope) -> Response:
     """The portrait of one character (template GUID, as in ``portraits.json``)."""
-    store = campaign_or_409(ctx)
+    store = scope.store
     require_snapshot(store, snapshot_id)
     path = store.path(snapshot_id) / PORTRAITS_DIR / f"{template}.webp"
     if not GUID.match(template) or not path.is_file():
@@ -121,9 +121,9 @@ def portrait(snapshot_id: str, template: str, ctx: Ctx) -> Response:
     response_class=Response,
     responses={200: {"content": {"image/webp": {}}}},
 )
-def snapshot_thumbnail(snapshot_id: str, ctx: Ctx) -> Response:
+def snapshot_thumbnail(snapshot_id: str, ctx: Ctx, scope: CampaignScope) -> Response:
     """The save's screenshot, kept with the snapshot (1280 x 720)."""
-    store = campaign_or_409(ctx)
+    store = scope.store
     require_snapshot(store, snapshot_id)
     path = store.path(snapshot_id) / "thumbnail.webp"
     if not path.is_file():
@@ -134,10 +134,10 @@ def snapshot_thumbnail(snapshot_id: str, ctx: Ctx) -> Response:
 
 
 @router.delete("/{snapshot_id}", response_model=SnapshotDeleted)
-def delete_snapshot(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
+def delete_snapshot(snapshot_id: str, ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
     """Delete a snapshot (to the recycle bin when possible). The original save is untouched and
     can be imported again."""
-    store = campaign_or_409(ctx)
+    store = scope.store
     require_snapshot(store, snapshot_id)
     try:
         trashed = store.delete(snapshot_id)
@@ -149,17 +149,21 @@ def delete_snapshot(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
 
 
 @router.post("/{snapshot_id}/regenerate", response_model=JobView, status_code=202)
-def regenerate(snapshot_id: str, ctx: Ctx) -> dict[str, Any]:
+def regenerate(snapshot_id: str, ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
     """Extract the snapshot again from its copy of the save; the job's result is
     ``{"status": "regenerated", "snapshot_id": ...}``. 422 ``snapshot_copy_missing`` when the
     copy is gone."""
-    store = campaign_or_409(ctx)
+    store = scope.store
     require_snapshot(store, snapshot_id)
     lsv = store.meta(snapshot_id).get("lsv_file")
     if not lsv or not (store.path(snapshot_id) / str(lsv)).is_file():
         raise ApiError(422, "snapshot_copy_missing", id=snapshot_id)
     job = store.regenerate_job(snapshot_id, **extraction_inputs(ctx))
-    ctx.jobs.add(job, describe=lambda m: {"status": "regenerated", "snapshot_id": m["snapshot_id"]})
+    ctx.jobs.add(
+        job,
+        describe=lambda m: {"status": "regenerated", "snapshot_id": m["snapshot_id"]},
+        campaign=scope.id,
+    )
     return ctx.jobs.view(job)
 
 
@@ -187,16 +191,16 @@ def describer(store: SnapshotStore) -> Callable[[ImportResult], dict[str, Any]]:
 
 
 @router.post("/import", response_model=JobView, status_code=202)
-def import_save(req: ImportRequest, ctx: Ctx) -> dict[str, Any]:
+def import_save(req: ImportRequest, ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
     """Copy a save into the campaign and extract it; the job's result is
     ``{"status": "imported" | "duplicate" | "regenerated", "snapshot_id": ...}`` (with
     ``regenerate``, a save already in the campaign regenerates its snapshot)."""
-    store = campaign_or_409(ctx)
+    store = scope.store
     lsv = find_save(ctx, req.save)
     job = store.import_job(
         lsv, req.session_label, regenerate=req.regenerate, **extraction_inputs(ctx)
     )
-    ctx.jobs.add(job, describe=describer(store))
+    ctx.jobs.add(job, describe=describer(store), campaign=scope.id)
     return ctx.jobs.view(job)
 
 
@@ -222,12 +226,12 @@ async def receive_zip(request: Request, limit: int | None = None) -> Path:
 
 @router.post("/import-zip", response_model=JobView, status_code=202, openapi_extra=ZIP_BODY)
 async def import_zip(
-    request: Request, ctx: Ctx, session_label: str | None = None
+    request: Request, ctx: Ctx, scope: CampaignScope, session_label: str | None = None
 ) -> dict[str, Any]:
     """Import the save inside a zip (the save folder, zipped). The zip is checked at once (422
     with ``not_a_zip``, ``zip_without_save``, ``zip_many_saves``...); unpacking and import run
     in the job, whose result is the same as ``/import``'s."""
-    store = campaign_or_409(ctx)
+    store = scope.store
     path = await receive_zip(request)
     try:
         found = inspect_zip(path)
@@ -236,5 +240,5 @@ async def import_zip(
         raise ApiError(422, err.code, **err.params) from err
     inputs = await run_in_threadpool(extraction_inputs, ctx)
     job = import_zip_job(store, path, found, session_label, delete_zip=True, **inputs)
-    ctx.jobs.add(job, describe=describer(store))
+    ctx.jobs.add(job, describe=describer(store), campaign=scope.id)
     return ctx.jobs.view(job)

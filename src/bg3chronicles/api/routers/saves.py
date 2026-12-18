@@ -10,13 +10,16 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 
 from bg3chronicles.api.context import AppContext
-from bg3chronicles.api.deps import Ctx, campaign_run
+from bg3chronicles.api.deps import CampaignScope, Ctx, campaign_run
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import SaveItem
 from bg3chronicles.save import SaveSummary, list_saves, read_thumbnail
+from bg3chronicles.snapshots import SnapshotStore
 from bg3chronicles.snapshots.store import iso_utc
 
 router = APIRouter(prefix="/saves", tags=["saves"])
+# the list marks the saves already in a campaign: under /api/campaigns/{campaign} (M3-06)
+scoped = APIRouter(prefix="/saves", tags=["saves"])
 
 
 def save_folder(ctx: AppContext) -> Path:
@@ -37,12 +40,10 @@ def find_save(ctx: AppContext, name: str) -> Path:
     return lsvs[0]
 
 
-def imported(ctx: AppContext) -> dict[tuple[str | None, str | None], str]:
-    """Snapshots of the open campaign by (save name, save time): how the browser tells that a
-    save is already imported without hashing every file (the import still checks the hash)."""
-    if ctx.campaign is None:
-        return {}
-    return {(e["save_name"], e["save_time"]): e["snapshot_id"] for e in ctx.campaign.snapshots()}
+def imported(store: SnapshotStore) -> dict[tuple[str | None, str | None], str]:
+    """Snapshots of a campaign by (save name, save time): how the browser tells that a save is
+    already imported without hashing every file (the import still checks the hash)."""
+    return {(e["save_name"], e["save_time"]): e["snapshot_id"] for e in store.snapshots()}
 
 
 def _item(
@@ -70,12 +71,19 @@ def _item(
 
 
 @router.get("", response_model=list[SaveItem])
-def saves(ctx: Ctx) -> list[dict[str, Any]]:
-    """Saves newest first, read from their metadata only (fast, see M1-09). ``snapshot_id``
-    names the snapshot of the open campaign that holds the save, if any; ``other_run`` marks
-    saves of another playthrough than the campaign's (M2-16)."""
-    known = imported(ctx)
-    run = campaign_run(ctx.campaign)
+def all_saves(ctx: Ctx) -> list[dict[str, Any]]:
+    """Saves newest first, read from their metadata only (fast, see M1-09), for a page with no
+    campaign open: ``snapshot_id`` is null and ``other_run`` false."""
+    return [_item(s, {}, None) for s in list_saves(save_folder(ctx))]
+
+
+@scoped.get("", response_model=list[SaveItem])
+def saves(ctx: Ctx, scope: CampaignScope) -> list[dict[str, Any]]:
+    """The saves as ``/api/saves`` lists them, where ``snapshot_id`` names the snapshot of the
+    campaign that holds the save, if any, and ``other_run`` marks saves of another playthrough
+    than the campaign's (M2-16)."""
+    known = imported(scope.store)
+    run = campaign_run(scope.store)
     return [_item(s, known, run) for s in list_saves(save_folder(ctx))]
 
 

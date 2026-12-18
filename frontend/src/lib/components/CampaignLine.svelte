@@ -9,6 +9,7 @@
   import { scaleLinear } from 'd3-scale'
   import { onMount } from 'svelte'
   import { api, call } from '../api/client'
+  import { cid } from '../campaign.svelte'
   import { i18n, t } from '../i18n.svelte'
   import { href } from '../router.svelte'
   import { DAY, HOUR, type AxisMode } from '../timeline/axis'
@@ -59,7 +60,7 @@
 
   async function load(): Promise<void> {
     try {
-      atlas = await call(api.GET('/api/events/timeline'))
+      atlas = await call(api.GET('/api/campaigns/{campaign}/events/timeline', { params: { path: { campaign: cid() } } }))
     } catch {
       failed = true
     }

@@ -4,6 +4,7 @@
   // two state.json side by side at any section. `#/compare/<A>..<B>` links to a comparison.
   import { tick } from 'svelte'
   import { api, call, type Schemas } from '../lib/api/client'
+  import { cid } from '../lib/campaign.svelte'
   import ApprovalChart from '../lib/components/compare/ApprovalChart.svelte'
   import JsonDiff from '../lib/components/compare/JsonDiff.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
@@ -45,7 +46,7 @@
 
   async function loadSnaps(): Promise<void> {
     try {
-      snaps = await call(api.GET('/api/snapshots'))
+      snaps = await call(api.GET('/api/campaigns/{campaign}/snapshots', { params: { path: { campaign: cid() } } }))
     } catch (err) {
       snaps = []
       report(err)
@@ -61,7 +62,7 @@
     flagsShown = FLAGS_PAGE
     if (!before || !after || before === after) return
     loading = true
-    call(api.GET('/api/diff', { params: { query: { before, after } } }))
+    call(api.GET('/api/campaigns/{campaign}/diff', { params: { path: { campaign: cid() }, query: { before, after } } }))
       .then((d) => {
         if (a === before && b === after) diff = d as unknown as Diff
       })
@@ -72,7 +73,7 @@
   $effect(() => {
     const key = `${a}..${b}`
     if (!jsonOpen || !a || !b || states?.key === key) return
-    const get = (id: string) => call(api.GET('/api/snapshots/{snapshot_id}/files', { params: { path: { snapshot_id: id } } }))
+    const get = (id: string) => call(api.GET('/api/campaigns/{campaign}/snapshots/{snapshot_id}/files', { params: { path: { campaign: cid(), snapshot_id: id } } }))
     Promise.all([get(a), get(b)])
       .then(async ([fa, fb]) => {
         states = { key, a: fa.state, b: fb.state }

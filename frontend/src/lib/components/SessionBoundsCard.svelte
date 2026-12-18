@@ -4,6 +4,7 @@
   // other to the recycle bin (only one without recording, transcript or drafts); splitting at a
   // time makes a new session, the next number, with what came after.
   import { api, call, type Schemas } from '../api/client'
+  import { cid } from '../campaign.svelte'
   import { report } from '../errors.svelte'
   import { t } from '../i18n.svelte'
   import { go } from '../router.svelte'
@@ -20,7 +21,7 @@
 
   $effect(() => {
     void session.session_id
-    call(api.GET('/api/sessions'))
+    call(api.GET('/api/campaigns/{campaign}/sessions', { params: { path: { campaign: cid() } } }))
       .then((list) => (others = list.filter((s) => s.session_id !== session.session_id)))
       .catch(report)
   })
@@ -30,7 +31,7 @@
   async function merge(): Promise<void> {
     busy = true
     try {
-      await call(api.POST('/api/sessions/{session_id}/merge', { params: { path: { session_id: session.session_id } }, body: { other } }))
+      await call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/merge', { params: { path: { campaign: cid(), session_id: session.session_id } }, body: { other } }))
       other = ''
       onchange()
     } catch (err) {
@@ -45,7 +46,7 @@
     try {
       // the input gives local time without a zone: Date reads it as local, ISO sends UTC
       const body = { at: new Date(at).toISOString() }
-      const s = await call(api.POST('/api/sessions/{session_id}/split', { params: { path: { session_id: session.session_id } }, body }))
+      const s = await call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/split', { params: { path: { campaign: cid(), session_id: session.session_id } }, body }))
       go('sessions', s.session_id)
     } catch (err) {
       report(err)

@@ -259,9 +259,9 @@ def test_recording_and_log_together(store: SessionStore, logs: Path) -> None:
 
 def test_api(store: SessionStore, logs: Path, tmp_path: Path) -> None:
     c, _ = make(tmp_path, campaign=store.snapshots, chronicle_root=lambda: logs)
-    sid = c.post("/api/sessions", json={"number": 4, "played_on": "2026-12-03"},
+    sid = c.post("/c/sessions", json={"number": 4, "played_on": "2026-12-03"},
                  headers=AUTH).json()["session_id"]  # fmt: skip
-    url = f"/api/sessions/{sid}/chronicle"
+    url = f"/c/sessions/{sid}/chronicle"
     got = c.get(url, headers=AUTH).json()
     assert got["logs"] == [] and got["summary"]["events"] == 0 and got["folder"] == str(logs)
     assert [a["proposed"] for a in got["available"]] == [None, sid, None]
@@ -269,20 +269,20 @@ def test_api(store: SessionStore, logs: Path, tmp_path: Path) -> None:
     assert [entry["log"] for entry in got["logs"]] == ["20261203212848"]
     assert got["summary"]["kills"] == {"Annie": 1} and got["summary"]["from"]
     assert got["available"][1]["session"] == sid
-    assert c.get(f"/api/sessions/{sid}", headers=AUTH).json()["interval"]["sources"] == ["log"]
+    assert c.get(f"/c/sessions/{sid}", headers=AUTH).json()["interval"]["sources"] == ["log"]
     r = c.delete(f"{url}/nope", headers=AUTH)
     assert r.status_code == 404 and r.json()["error"]["code"] == "chronicle_not_found"
     assert c.delete(f"{url}/20261203212848", headers=AUTH).json()["logs"] == []
-    assert c.get("/api/sessions/nope/chronicle", headers=AUTH).status_code == 404
-    other = c.post("/api/sessions", json={"number": 5, "played_on": "2026-12-10"},
+    assert c.get("/c/sessions/nope/chronicle", headers=AUTH).status_code == 404
+    other = c.post("/c/sessions", json={"number": 5, "played_on": "2026-12-10"},
                    headers=AUTH).json()["session_id"]  # fmt: skip
     c.post(url, json={"logs": ["20261203212848"]}, headers=AUTH)
-    r = c.post(f"/api/sessions/{other}/chronicle", json={"logs": ["20261203212848"]},
+    r = c.post(f"/c/sessions/{other}/chronicle", json={"logs": ["20261203212848"]},
                headers=AUTH)  # fmt: skip
     assert r.status_code == 409 and r.json()["error"]["params"]["session"] == sid
     # a broken campaign.toml: imported all the same, without players
     (store.root / "campaign.toml").write_text("schema_version = [", "utf-8")
-    assert c.post(f"/api/sessions/{other}/chronicle", json={"logs": None},
+    assert c.post(f"/c/sessions/{other}/chronicle", json={"logs": None},
                   headers=AUTH).status_code == 200  # fmt: skip
     nowhere, _ = make(tmp_path, campaign=store.snapshots, chronicle_root=lambda: None)
     assert nowhere.get(url, headers=AUTH).json()["folder"] is None

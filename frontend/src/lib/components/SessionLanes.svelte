@@ -12,6 +12,7 @@
   import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
   import { onMount, tick as settle } from 'svelte'
   import { api, call } from '../api/client'
+  import { cid } from '../campaign.svelte'
   import { i18n, t } from '../i18n.svelte'
   import { href } from '../router.svelte'
   import { buildLanes, elapsed, EVENT_LANES, laneOf, lowerBound, ticks, type EventLane, type LaneEvent, type LaneSave, type Mark, type SessionLanes } from '../timeline/lanes'
@@ -154,7 +155,7 @@
   async function element(track: number): Promise<HTMLAudioElement> {
     let el = players.get(track)
     if (!el) {
-      const res = await call(api.GET('/api/sessions/{session_id}/recording/{number}/audio', { params: { path: { session_id: sessionId, number: track } } }))
+      const res = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/recording/{number}/audio', { params: { path: { campaign: cid(), session_id: sessionId, number: track } } }))
       el = new Audio(res.url)
       el.preload = 'auto'
       players.set(track, el)
@@ -373,7 +374,7 @@
   // load and zoom set-up ------------------------------------------------------------------------------
   async function load(): Promise<void> {
     try {
-      data = await call(api.GET('/api/events/sessions/{session_id}', { params: { path: { session_id: sessionId } } }))
+      data = await call(api.GET('/api/campaigns/{campaign}/events/sessions/{session_id}', { params: { path: { campaign: cid(), session_id: sessionId } } }))
     } catch {
       failed = true
     }

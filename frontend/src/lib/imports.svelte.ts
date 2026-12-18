@@ -3,7 +3,7 @@
 // both. `finished` grows when an import ends, so views showing saves or snapshots can reload.
 import { api, ApiError, authHeaders, call, errorFromResponse, type JobView } from './api/client'
 import { report } from './errors.svelte'
-import { onSwitch, openCampaign } from './campaign.svelte'
+import { campaignUrl, cid, onSwitch, openCampaign } from './campaign.svelte'
 import { track } from './jobs.svelte'
 
 export type ImportItem = { job: string; source: string; zip: boolean }
@@ -71,7 +71,7 @@ export async function importSave(folder: string, regenerate = false): Promise<vo
   let view: JobView
   try {
     view = await call(
-      api.POST('/api/snapshots/import', { body: { save: folder, session_label: sessionLabel(), regenerate } }),
+      api.POST('/api/campaigns/{campaign}/snapshots/import', { params: { path: { campaign: cid() } }, body: { save: folder, session_label: sessionLabel(), regenerate } }),
     )
   } catch (err) {
     report(err)
@@ -87,7 +87,7 @@ export async function importZip(file: File): Promise<void> {
   if (l) query.set('session_label', l)
   let view: JobView
   try {
-    const res = await fetch(`/api/snapshots/import-zip?${query}`, {
+    const res = await fetch(campaignUrl(`/snapshots/import-zip?${query}`), {
       method: 'POST',
       headers: { ...authHeaders(), 'Content-Type': 'application/zip' },
       body: file,

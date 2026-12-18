@@ -4,6 +4,7 @@
   // prompt package, a folder to paste into any chat and its reply imported back. The drafts are
   // read here and reviewed on their own page (M2-11).
   import { api, ApiError, call, type JobView, type Schemas } from '../api/client'
+  import { cid } from '../campaign.svelte'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
   import { jobs, track } from '../jobs.svelte'
@@ -28,7 +29,7 @@
 
   async function load(id: string): Promise<void> {
     try {
-      status = await call(api.GET('/api/sessions/{session_id}/journal', { params: { path: { session_id: id } } }))
+      status = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/journal', { params: { path: { campaign: cid(), session_id: id } } }))
     } catch (err) {
       report(err)
     }
@@ -50,7 +51,7 @@
     if (!running) return
     const timer = setInterval(async () => {
       try {
-        live = await call(api.GET('/api/sessions/{session_id}/journal/partial', { params: { path: { session_id: session.session_id } } }))
+        live = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/journal/partial', { params: { path: { campaign: cid(), session_id: session.session_id } } }))
       } catch {
         // the next tick tries again
       }
@@ -79,8 +80,8 @@
     let view: JobView
     try {
       view = await call(
-        api.POST('/api/sessions/{session_id}/journal', {
-          params: { path: { session_id: session.session_id } },
+        api.POST('/api/campaigns/{campaign}/sessions/{session_id}/journal', {
+          params: { path: { campaign: cid(), session_id: session.session_id } },
           body: { kinds, confirmed_cost: plan?.needs_confirmation ? (plan.cost_usd ?? 0) : null },
         }),
       )
@@ -105,10 +106,10 @@
       return
     }
     try {
-      const path = { session_id: session.session_id, file }
-      text = (await call(api.GET('/api/sessions/{session_id}/drafts/{file}', { params: { path } }))).text
+      const path = { campaign: cid(), session_id: session.session_id, file }
+      text = (await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/drafts/{file}', { params: { path } }))).text
       // a chronicle shows which of its claims cite their sources (M2-10)
-      checked = file.startsWith('cronaca.') ? await call(api.GET('/api/sessions/{session_id}/drafts/{file}/sources', { params: { path } })) : null
+      checked = file.startsWith('cronaca.') ? await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/drafts/{file}/sources', { params: { path } })) : null
       open = file
     } catch (err) {
       report(err)
@@ -117,7 +118,7 @@
 
   async function makePackage(kind: Kind): Promise<void> {
     try {
-      const pkg = await call(api.POST('/api/sessions/{session_id}/journal/package', { params: { path: { session_id: session.session_id } }, body: { kind } }))
+      const pkg = await call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/journal/package', { params: { path: { campaign: cid(), session_id: session.session_id } }, body: { kind } }))
       packaged = { ...packaged, [kind]: pkg.folder }
       await openPackage(kind)
       await load(session.session_id)
@@ -128,7 +129,7 @@
 
   async function openPackage(kind: Kind): Promise<void> {
     try {
-      await call(api.POST('/api/sessions/{session_id}/journal/package/open', { params: { path: { session_id: session.session_id } }, body: { kind } }))
+      await call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/journal/package/open', { params: { path: { campaign: cid(), session_id: session.session_id } }, body: { kind } }))
     } catch (err) {
       report(err)
     }
@@ -136,7 +137,7 @@
 
   async function importReply(kind: Kind): Promise<void> {
     try {
-      await call(api.POST('/api/sessions/{session_id}/journal/import', { params: { path: { session_id: session.session_id } }, body: { kind } }))
+      await call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/journal/import', { params: { path: { campaign: cid(), session_id: session.session_id } }, body: { kind } }))
       await load(session.session_id)
       onchange()
     } catch (err) {
@@ -146,7 +147,7 @@
 
   async function setLanguage(language: 'it' | 'en'): Promise<void> {
     try {
-      await call(api.PUT('/api/campaign/journal-language', { body: { language } }))
+      await call(api.PUT('/api/campaigns/{campaign}/journal-language', { params: { path: { campaign: cid() } }, body: { language } }))
       await load(session.session_id)
     } catch (err) {
       report(err)

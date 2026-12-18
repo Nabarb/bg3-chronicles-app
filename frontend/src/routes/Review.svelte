@@ -4,6 +4,7 @@
   // cites, plays a line from its recording and opens it in the transcript; one section rewritten
   // by the model after showing the cost; edits saved as new versions. Nothing is overwritten.
   import { api, ApiError, call, type JobView, type Schemas } from '../lib/api/client'
+  import { cid } from '../lib/campaign.svelte'
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
   import JobCard from '../lib/components/JobCard.svelte'
   import NotePane, { type Pick } from '../lib/components/NotePane.svelte'
@@ -27,7 +28,7 @@
   let pick = $state<Pick | null>(null)
 
   async function refresh(id: string): Promise<void> {
-    status = await call(api.GET('/api/sessions/{session_id}/journal', { params: { path: { session_id: id } } }))
+    status = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/journal', { params: { path: { campaign: cid(), session_id: id } } }))
     const next = { ...files }
     for (const kind of ['cronaca', 'racconto'] as const) {
       const mine = status.drafts.filter((d) => d.kind === kind)
@@ -41,9 +42,9 @@
     files = {}
     pick = null
     try {
-      session = await call(api.GET('/api/sessions/{session_id}', { params: { path: { session_id: id } } }))
+      session = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}', { params: { path: { campaign: cid(), session_id: id } } }))
       await refresh(id)
-      merged = await call(api.GET('/api/sessions/{session_id}/transcript/merged', { params: { path: { session_id: id } } })).catch(() => null)
+      merged = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/transcript/merged', { params: { path: { campaign: cid(), session_id: id } } })).catch(() => null)
     } catch (err) {
       report(err)
     }
@@ -66,7 +67,7 @@
   // the facts a note can cite come from the material of its version's run
   function loadFacts(kind: Kind, file: string | undefined): void {
     if (!id || !file) return
-    call(api.GET('/api/sessions/{session_id}/drafts/{file}/facts', { params: { path: { session_id: id, file } } }))
+    call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/drafts/{file}/facts', { params: { path: { campaign: cid(), session_id: id, file } } }))
       .then((f) => (facts = { ...facts, [kind]: f as Fact[] }))
       .catch(report)
   }
@@ -92,7 +93,7 @@
       if (playing !== line.track) {
         let url = urls.get(line.track)
         if (!url) {
-          url = (await call(api.GET('/api/sessions/{session_id}/recording/{number}/audio', { params: { path: { session_id: id, number: line.track } } }))).url
+          url = (await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/recording/{number}/audio', { params: { path: { campaign: cid(), session_id: id, number: line.track } } }))).url
           urls.set(line.track, url)
         }
         const el = audio
@@ -159,8 +160,8 @@
     const { file, section } = target
     try {
       plan = await call(
-        api.GET('/api/sessions/{session_id}/drafts/{file}/sections/{index}/plan', {
-          params: { path: { session_id: id, file, index: section.index }, query: { instruction: instruction.trim() || undefined } },
+        api.GET('/api/campaigns/{campaign}/sessions/{session_id}/drafts/{file}/sections/{index}/plan', {
+          params: { path: { campaign: cid(), session_id: id, file, index: section.index }, query: { instruction: instruction.trim() || undefined } },
         }),
       )
     } catch (err) {
@@ -182,8 +183,8 @@
     let view: JobView
     try {
       view = await call(
-        api.POST('/api/sessions/{session_id}/drafts/{file}/sections/{index}', {
-          params: { path: { session_id: id, file, index: section.index } },
+        api.POST('/api/campaigns/{campaign}/sessions/{session_id}/drafts/{file}/sections/{index}', {
+          params: { path: { campaign: cid(), session_id: id, file, index: section.index } },
           body: { instruction: instruction.trim() || null, confirmed_cost: plan?.needs_confirmation ? (plan.cost_usd ?? 0) : null },
         }),
       )
@@ -209,7 +210,7 @@
     if (!running) return
     const tick = setInterval(async () => {
       try {
-        live = await call(api.GET('/api/sessions/{session_id}/journal/partial', { params: { path: { session_id: id } } }))
+        live = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/journal/partial', { params: { path: { campaign: cid(), session_id: id } } }))
       } catch {
         // the next tick tries again
       }
