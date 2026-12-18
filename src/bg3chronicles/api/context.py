@@ -11,6 +11,7 @@ from typing import Any
 
 from bg3chronicles import config as config_mod
 from bg3chronicles import gamepaths
+from bg3chronicles.capture import CaptureService
 from bg3chronicles.config import CampaignEntry, Config, folder_key
 from bg3chronicles.gamepaths import GameInstall
 from bg3chronicles.jobs import Job
@@ -97,6 +98,7 @@ class AppContext:
     data_root: Path | None = None
     gpus: Callable[[], int] = gpu_count
     _transcriber: Transcriber | None = None
+    capture: CaptureService | None = None  # the Honour Mode slot's capture (M3-03), real runs
     # campaigns of the library opened by a route without being the open one (M3-06), by id
     _stores: dict[str, SnapshotStore] = field(default_factory=dict)
     _stores_lock: threading.Lock = field(default_factory=threading.Lock)

@@ -13,6 +13,7 @@
     onarchive,
     onrestore,
     onremove,
+    oncapture,
   }: {
     entry: Entry
     current?: boolean
@@ -21,6 +22,7 @@
     onarchive?: () => void
     onrestore?: () => void
     onremove: () => void
+    oncapture?: (on: boolean) => void
   } = $props()
 
   const cover = authImage(() => (entry.has_cover ? `/api/library/${encodeURIComponent(entry.id)}/cover` : null))
@@ -48,6 +50,12 @@
     {/if}
     <p class="muted small">{entry.last_opened ? t('library_last_opened', { when: when(entry.last_opened) }) : t('library_never_opened')}</p>
     <p class="muted small path" title={entry.path}>{entry.path}</p>
+    {#if oncapture}
+      <label class="capture small" title={t('library_capture_hint')}>
+        <input type="checkbox" checked={entry.capture} disabled={busy} onchange={(e) => oncapture(e.currentTarget.checked)} />
+        {t('library_capture')}
+      </label>
+    {/if}
   </div>
   <div class="actions">
     {#if !current}
@@ -60,6 +68,13 @@
 </article>
 
 <style>
+  .capture {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    cursor: pointer;
+  }
   .campaign {
     display: flex;
     flex-direction: column;

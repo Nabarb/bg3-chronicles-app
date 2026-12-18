@@ -902,6 +902,7 @@ stays a folder of its own: the library writes nothing into it.
 | `cover` | snapshot id of the cover: the latest snapshot of the campaign's playthrough that has a `thumbnail.webp` (with no playthrough, or none of it with one, the latest with one); absent if none |
 | `last_opened` | UTC with milliseconds (`2026-12-11T20:15:02.123Z`); absent if never opened from the library |
 | `archived` | `true` when archived; absent means `false` |
+| `capture` | `false` when the Honour Mode slot is not captured into it (M3-03); absent means `true` |
 
 `name`, `run_id` and `cover` are copies: the folder stays the source. They are refreshed when the
 campaign opens, when `campaign.toml` is saved and each time the library is listed, reading only
@@ -921,13 +922,31 @@ schema 2 still finds `campaign` and ignores `[[campaigns]]`.
 **API.** `GET /api/library` (`current`, the open campaign's id, and `campaigns`, each with
 `has_cover`, `missing`, `snapshots` and `last_save` read from its folder); `POST /api/library`
 `{root, name?}` creates the folder if needed, writes `name` to a new `campaign.toml`, adds it and
-opens it; `POST /api/library/{id}/open`; `PATCH /api/library/{id}` `{archived}`;
+opens it; `POST /api/library/{id}/open`; `PATCH /api/library/{id}` `{archived?, capture?}`;
 `DELETE /api/library/{id}`; `GET /api/library/{id}/cover` (`image/webp`). Errors:
 `campaign_not_found` (404), `campaign_missing` (409, folder not there), `cover_not_found` (404),
 `path_not_absolute`, `not_a_folder`, `folder_not_writable` (422). Opening a campaign replaces
 the one `GET /api/campaign` returns, which the page shows; jobs already running keep the
 campaign they started in. `POST /api/campaign/open` still works and goes through the library;
 `GET /api/campaign` adds `id` and `name`.
+
+**Capture of the Honour Mode slot (M3-03, ADR-018).** While the app is open a thread watches
+every `Savegames/Story/*__HonourMode/` slot once a second with `stat` only. The game saves by
+renaming `HonourMode.lsv` to `HonourMode.lsv.old` and writing the new file 4 to 5 s later, so a
+`.lsv.old`, or no `.lsv`, means "wait". A `.lsv` that differs from the last one handled and has
+not changed for 2 s is copied to a staging folder (`%TEMP%\bg3c-capture-*`) through a read that
+lets the game rename or delete it, hashed while copied, then checked as a whole: LSPK index and
+every entry decompressed. A copy that changed meanwhile or does not pass is thrown away and tried
+again at the next poll; after 3 failed checks of the same save it is given up. The slot as found
+at start is not captured. A verified copy goes to the campaign of the library that follows its
+playthrough (`run_id`), with `capture` on, not archived and its folder there (the open one first
+among several); with none, to the open campaign if it has no playthrough yet; otherwise nowhere
+(`unassigned`). There it is imported as a `capture` job like a save from the browser, with
+`origin: capture`; a save already in the campaign is a `duplicate`. Captured snapshots are kept
+like the others and never deleted automatically: about 25 MB each, 4–5 per session.
+`GET /api/capture`: `running`, `savegames_dir`, `slots` (watched) and `events` (the last 20:
+`at`, `slot`, `status` `imported` | `duplicate` | `importing` | `unassigned` | `failed` | `error`,
+`campaign`, `job`, `snapshot_id`, `detail`).
 
 **Routes and jobs per campaign (M3-06).** What belongs to one campaign is under
 `/api/campaigns/{c}/…`, where `{c}` is its library `id`: `snapshots`, `sessions` (with the

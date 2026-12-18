@@ -48,6 +48,7 @@ class CampaignEntry:
     cover: str | None = None
     last_opened: str | None = None  # UTC with milliseconds, e.g. 2026-12-11T20:15:02.123Z
     archived: bool = False
+    capture: bool = True  # copy the Honour Mode slot into it while the app is open (M3-03)
 
 
 @dataclass
@@ -145,6 +146,7 @@ def _entries(data: dict[str, Any]) -> list[CampaignEntry]:
             cover=_str(t.get("cover")),
             last_opened=_str(t.get("last_opened")),
             archived=t.get("archived") is True,
+            capture=t.get("capture") is not False,
         ))  # fmt: skip
     return out
 

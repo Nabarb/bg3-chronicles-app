@@ -8,6 +8,7 @@
   import SnapshotActions from '../lib/components/snapshot/SnapshotActions.svelte'
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
+  import { captures } from '../lib/jobs.svelte'
   import { href } from '../lib/router.svelte'
   import { regenerateAll, snapshotJobs } from '../lib/snapshot-actions.svelte'
 
@@ -36,9 +37,10 @@
     outcome = await regenerateAll()
   }
 
-  // first load, then again after every delete or regeneration
+  // first load, then again after every delete, regeneration or capture
   $effect(() => {
     void snapshotJobs.changed
+    void captures.done
     void load()
   })
 </script>

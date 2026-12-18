@@ -92,11 +92,15 @@ def _close_if_open(ctx: AppContext, entry: CampaignEntry) -> None:
 
 @router.patch("/{campaign_id}", response_model=LibraryView)
 def update(campaign_id: str, req: LibraryUpdate, ctx: Ctx) -> dict[str, Any]:
-    """Archive or restore. Archiving the open campaign closes it; no file changes."""
+    """Archive or restore, turn the capture of the slot on or off (M3-03). Archiving the open
+    campaign closes it; no file changes."""
     entry = _entry(ctx, campaign_id)
-    if req.archived:
-        _close_if_open(ctx, entry)
-    entry.archived = req.archived
+    if req.archived is not None:
+        if req.archived:
+            _close_if_open(ctx, entry)
+        entry.archived = req.archived
+    if req.capture is not None:
+        entry.capture = req.capture
     ctx.save_config()
     return view(ctx)
 

@@ -7,6 +7,7 @@ import { openCampaign } from './campaign.svelte'
 import { report } from './errors.svelte'
 
 let views = $state<Record<string, JobView>>({})
+let capturesDone = $state(0)
 let order = $state<string[]>([]) // ids, oldest first, as the API lists them
 const followed = new Set<string>()
 
@@ -23,7 +24,17 @@ export const jobs = {
   },
 }
 
+/** Captures of the Honour Mode slot (M3-03) finished in the open campaign: views showing its
+ * snapshots read this to reload. */
+export const captures = {
+  get done(): number {
+    return capturesDone
+  },
+}
+
 function remember(view: JobView): void {
+  const before = views[view.id]
+  if (view.kind === 'capture' && view.state === 'done' && before?.state !== 'done' && view.campaign === openCampaign.info?.id) capturesDone += 1
   views[view.id] = view
   if (!order.includes(view.id)) order = [...order, view.id]
 }

@@ -132,6 +132,7 @@ class LibraryEntry(BaseModel):
     has_cover: bool
     last_opened: str | None = Field(description="UTC with milliseconds; null: never opened")
     archived: bool
+    capture: bool = Field(description="the Honour Mode slot is captured into it (M3-03)")
     missing: bool = Field(description="the folder is not there (moved, drive unplugged)")
     snapshots: int | None = Field(description="null when the folder is missing")
     last_save: str | None = Field(description="save time of the latest snapshot")
@@ -148,7 +149,27 @@ class LibraryAdd(BaseModel):
 
 
 class LibraryUpdate(BaseModel):
-    archived: bool
+    archived: bool | None = None
+    capture: bool | None = Field(default=None, description="capture the slot into it (M3-03)")
+
+
+class CaptureEvent(BaseModel):
+    at: str = Field(description="UTC with milliseconds")
+    slot: str = Field(description="folder of the Honour Mode slot")
+    status: str = Field(description="imported, duplicate, unassigned, failed or error")
+    campaign: str | None = None
+    snapshot_id: str | None = None
+    job: str | None = None
+    detail: str | None = None
+
+
+class CaptureStatus(BaseModel):
+    """The capture of the Honour Mode slot (M3-03, ADR-018)."""
+
+    running: bool
+    savegames_dir: str | None
+    slots: list[str] = Field(description="Honour Mode slots being watched")
+    events: list[CaptureEvent] = Field(description="last outcomes, newest last")
 
 
 CharacterKind = Literal["player", "companion", "hireling"]

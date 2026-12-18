@@ -53,6 +53,8 @@
   const open = (e: Entry) => act(() => call(api.POST('/api/library/{campaign_id}/open', path(e.id))), true)
   const archive = (e: Entry, archived: boolean) =>
     act(() => call(api.PATCH('/api/library/{campaign_id}', { ...path(e.id), body: { archived } })))
+  const setCapture = (e: Entry, capture: boolean) =>
+    act(() => call(api.PATCH('/api/library/{campaign_id}', { ...path(e.id), body: { capture } })))
   const remove = (e: Entry) => act(() => call(api.DELETE('/api/library/{campaign_id}', path(e.id))))
 
   function askRemove(e: Entry): void {
@@ -89,6 +91,7 @@
           onopen={() => open(entry)}
           onarchive={() => archive(entry, true)}
           onremove={() => askRemove(entry)}
+          oncapture={(on) => setCapture(entry, on)}
         />
       {/each}
     </div>

@@ -12,7 +12,7 @@
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
   import { importSave, imports } from '../lib/imports.svelte'
-  import { jobs, TERMINAL } from '../lib/jobs.svelte'
+  import { captures, jobs, TERMINAL } from '../lib/jobs.svelte'
   import { href } from '../lib/router.svelte'
 
   type Filter = 'all' | 'honour' | 'normal'
@@ -68,6 +68,7 @@
   // first load, then again after every import (from here or from a dropped zip)
   $effect(() => {
     void imports.finished
+    void captures.done
     void load()
   })
 </script>
