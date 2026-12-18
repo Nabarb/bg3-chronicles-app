@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+from bg3chronicles.fileshare import open_shared
 from bg3chronicles.formats.compression import decompress, lz4_block_decompress
 
 _ENTRY_SIZE = 272
@@ -32,7 +33,8 @@ class Package:
 
     def __init__(self, path: str | os.PathLike[str]) -> None:
         self.path = Path(path)
-        self._f: BinaryIO = open(self.path, "rb")  # noqa: SIM115 - closed in close()
+        # shared: the game may rename the save we are reading (ADR-018)
+        self._f: BinaryIO = open_shared(self.path)
         try:
             self.entries = _read_index(self._f)
         except Exception:

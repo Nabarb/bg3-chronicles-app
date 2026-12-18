@@ -43,6 +43,7 @@ from typing import Any, Literal
 
 import send2trash
 
+from bg3chronicles.fileshare import open_shared
 from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
 from bg3chronicles.save import (
     PORTRAITS_DIR,
@@ -487,12 +488,13 @@ class SnapshotStore:
 
     @staticmethod
     def _copy_and_hash(src: Path, dst: Path, progress: ProgressFn, token: CancelToken) -> str:
-        """Copy and hash in one read, so the hash describes exactly the copied bytes."""
+        """Copy and hash in one read, so the hash describes exactly the copied bytes. The
+        source is opened shared, so the game can rename it meanwhile (ADR-018)."""
         total = src.stat().st_size
         h = hashlib.sha256()
         done = 0
         progress("copy", 0, total)
-        with open(src, "rb") as fi, open(dst, "wb") as fo:
+        with open_shared(src) as fi, open(dst, "wb") as fo:  # src may be the game's
             while chunk := fi.read(_CHUNK):
                 token.check()
                 h.update(chunk)
