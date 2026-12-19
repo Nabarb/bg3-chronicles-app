@@ -380,6 +380,8 @@ def test_session_transcribe(saves: Path, tmp_path: Path, monkeypatch: pytest.Mon
 def test_engine_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from bg3chronicles.transcribe import runtime
 
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))  # not an engine installed here
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     run("setup", "--ui-language", "en")
     code, out, _ = run("engine", "status")
     assert code == 0 and out.startswith("Transcription is on (engine from the Python")

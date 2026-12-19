@@ -28,6 +28,14 @@ qualsiasi partita.
 - **Confronto:** cosa è cambiato tra due snapshot, con un riepilogo in alto e un filtro.
 - **Esportazione per Obsidian:** una nota per snapshot, in italiano o in inglese, con front
   matter e una sezione "cosa è cambiato".
+- **Sessioni:** una serata di gioco legata agli snapshot prima e dopo, con la registrazione di
+  Craig della chiamata su Discord.
+- **Trascrizione sul tuo PC:** Whisper, su una scheda NVIDIA se ce l'hai; leggi e correggi tutta
+  la conversazione con l'audio accanto.
+- **Diario della sessione (facoltativo):** una cronaca in cui ogni punto cita la sua fonte e un
+  capitolo comico, scritti dal modello linguistico che scegli (Claude, OpenAI, Ollama sul tuo PC
+  o un pacchetto prompt per qualsiasi chat), rivisti affiancati ed esportati per Obsidian o
+  Discord.
 - **Riga di comando:** tutto il flusso senza finestra (`bg3c`), per gli script e per chi
   preferisce il terminale.
 - Interfaccia in italiano e in inglese; testi del gioco in qualsiasi lingua il gioco installi.
@@ -47,7 +55,8 @@ qualsiasi partita.
    cartella per la campagna.
 
 Accanto all'installer c'è anche uno zip portatile. Serve Windows 10 o 11 con WebView2 (già
-presente sui sistemi aggiornati).
+presente sui sistemi aggiornati). La trascrizione è facoltativa e, quando la attivi, occupa circa
+2 GB in più.
 
 La [guida rapida](docs/guida.it.md) porta passo per passo dall'installazione al primo confronto,
 con le domande frequenti.

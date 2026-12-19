@@ -3,7 +3,7 @@
 *[English](guide.en.md)* · torna al [README](../README.it.md)
 
 Dall'installazione di BG3 Chronicles al primo confronto tra due sessioni, in una decina di
-minuti. Servono Windows 10 o 11 e Baldur's Gate 3 installato (Steam o GOG).
+minuti, poi la prima sessione di gioco con la registrazione, la trascrizione e il diario. Servono Windows 10 o 11 e Baldur's Gate 3 installato (Steam o GOG).
 
 ## 1. Installazione
 
@@ -75,6 +75,33 @@ vault**. I testi del gioco (descrizioni dei passi delle missioni) restano fuori 
 nota può finire in un vault condiviso; spunta **Includi i testi del gioco** per un vault
 privato. Con **Includi i ritratti** (attivo di base) i ritratti dei personaggi del party
 vengono copiati accanto alla nota e mostrati sopra la tabella della compagnia.
+
+## 6. Facoltativo: la prima sessione di gioco
+
+Una **sessione** è una serata di gioco: lo snapshot prima, lo snapshot dopo, cosa è cambiato tra
+i due e, se hai registrato la chiamata di Discord con il bot Craig, la registrazione e la sua
+trascrizione.
+
+1. Apri **Sessioni** e premi **Nuova sessione**. L'app propone gli snapshot prima e dopo;
+   cambiali se serve.
+2. Trascina lo zip di Craig sulla finestra (o importalo dalla pagina della sessione) e indica
+   quale giocatore parla su ogni traccia.
+3. Premi **Trascrivi**. La prima volta l'app chiede di attivare la trascrizione e scarica una
+   volta sola quello che serve (vedi *Spazio su disco* sotto).
+4. **Leggi e correggi** mostra tutta la conversazione con l'audio: lì sistemi nomi e righe.
+5. Se vuoi, **Diario** scrive la cronaca e il capitolo con il modello linguistico scelto in
+   **Impostazioni → Scrittura del diario**, dopo averti mostrato cosa invia e quanto può costare.
+   **Rivedi e modifica** ti fa controllare ogni punto con la sua fonte.
+6. **Esporta** scrive la trascrizione, il diario e la riga della sessione nel Registro della
+   campagna nella cartella di esportazione.
+
+Tutto tranne il punto 5 funziona senza un modello linguistico.
+
+**Spazio su disco.** Attivare la trascrizione occupa circa 2 GB con il modello predefinito (il
+motore, circa 90 MB; il modello Whisper, 1,6 GB; con una scheda NVIDIA anche cuBLAS, 530 MB). Le
+tracce della registrazione vengono copiate nella cartella della campagna, quindi una sessione
+occupa più o meno quanto lo zip di Craig; trascrizioni e diari occupano poco. Uno snapshot occupa
+20–25 MB.
 
 ## Domande frequenti
 

@@ -3,7 +3,7 @@
 *[Italiano](guida.it.md)* · back to the [README](../README.md)
 
 From installing BG3 Chronicles to your first comparison between two sessions, in about ten
-minutes. You need Windows 10 or 11 and Baldur's Gate 3 installed (Steam or GOG).
+minutes, then your first play session with its recording, transcript and journal. You need Windows 10 or 11 and Baldur's Gate 3 installed (Steam or GOG).
 
 ## 1. Install
 
@@ -70,6 +70,31 @@ In **Campaign** set an **Export folder**, for example your vault. In a snapshot,
 (quest step descriptions) are left out by default, so the note can go in a shared vault;
 tick **Include game texts** for a private one. With **Include the portraits** (on by default)
 the party's portraits are copied next to the note and shown above the party table.
+
+## 6. Optional: your first play session
+
+A **session** is an evening of play: the snapshot before, the snapshot after, what changed between
+them and, if you recorded the Discord call with the Craig bot, the recording and its transcript.
+
+1. Open **Sessions** and press **New session**. The app proposes the snapshots before and after;
+   change them if needed.
+2. Drop Craig's zip on the window (or import it from the session page) and say which player
+   speaks on each track.
+3. Press **Transcribe**. The first time, the app asks to turn transcription on and downloads what
+   it needs once (see *Disk space* below).
+4. **Read and correct** shows the whole conversation with the audio: fix names and lines there.
+5. Optionally, **Journal** writes the chronicle and the chapter with the language model you
+   chose in **Settings → Writing the journal**, after showing what it sends and what it may cost.
+   **Review and edit** lets you check every point against its source.
+6. **Export** writes the transcript, the journal and the session's row of the campaign log into
+   your export folder.
+
+Everything except step 5 works without a language model.
+
+**Disk space.** Turning transcription on takes about 2 GB with the default model (the engine,
+about 90 MB; the Whisper model, 1.6 GB; on NVIDIA cards also cuBLAS, 530 MB). The tracks of a
+recording are copied into the campaign folder, so a session takes about as much as Craig's zip;
+transcripts and journals take little. A snapshot takes 20–25 MB.
 
 ## FAQ
 
