@@ -50,6 +50,12 @@ La pagina **Salvataggi** elenca tutti i salvataggi del gioco, dal più recente.
 Lo snapshot ha una scheda per argomento: party, missioni, approvazione, inventario, flag,
 dialoghi (con i tiri), mondo, JSON grezzo ed esportazione.
 
+**Cattura in Modalità Onore.** Se l'app resta aperta mentre giochi, ogni salvataggio della
+Modalità Onore diventa da solo uno snapshot della campagna che segue quella partita: compare
+nel riquadro dei lavori come **Cattura del salvataggio**. Una campagna nuova prende il primo
+salvataggio se è quella aperta. Si spegne campagna per campagna dalla scheda nella pagina delle
+campagne. Gli snapshot catturati non si cancellano mai da soli: circa 25 MB l'uno, 4–5 a sessione.
+
 ![Snapshot](img/it-snapshot.jpg)
 
 ## 4. Il primo confronto

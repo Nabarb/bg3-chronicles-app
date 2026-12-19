@@ -47,6 +47,12 @@ The **Saves** page lists every save of the game, newest first.
 The snapshot has one tab per topic: party, quests, approval, inventory, flags, dialogs (with
 rolls), world, raw JSON and export.
 
+**Honour Mode capture.** If the app stays open while you play, every Honour Mode save becomes a
+snapshot of the campaign that follows that playthrough on its own: it shows in the jobs panel as
+**Save capture**. A new campaign takes the first save if it is the open one. Turn it off per
+campaign with the switch on its card in the campaigns page. Captured snapshots are never deleted
+automatically: about 25 MB each, 4–5 per session.
+
 ![Snapshot](img/it-snapshot.jpg)
 
 ## 4. Your first comparison

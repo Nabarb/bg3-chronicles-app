@@ -9,6 +9,7 @@
   import { authImage } from '../auth-image.svelte'
   import { pairParam } from '../compare'
   import { has, i18n, t } from '../i18n.svelte'
+  import { captures } from '../jobs.svelte'
   import { href } from '../router.svelte'
   import { isGuid, partyCards, questViews, type Portraits, type State, type Texts } from '../snapshot'
   import { eventText } from '../timeline/model'
@@ -37,7 +38,11 @@
       failed = true
     }
   }
-  void load()
+  // first load, then again when a save of the slot was captured (M3-03)
+  $effect(() => {
+    void captures.done
+    void load()
+  })
 
   const label = (v: string | null | undefined): string => (!v || isGuid(v) ? '?' : v.replace(/_/g, ' '))
   function area(level: string | null | undefined): string | null {

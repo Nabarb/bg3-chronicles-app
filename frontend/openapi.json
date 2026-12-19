@@ -888,6 +888,120 @@
         "title": "CampaignSettings",
         "type": "object"
       },
+      "CaptureEvent": {
+        "properties": {
+          "at": {
+            "description": "UTC with milliseconds",
+            "title": "At",
+            "type": "string"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job"
+          },
+          "slot": {
+            "description": "folder of the Honour Mode slot",
+            "title": "Slot",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
+          "status": {
+            "description": "imported, duplicate, unassigned, failed or error",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "slot",
+          "status"
+        ],
+        "title": "CaptureEvent",
+        "type": "object"
+      },
+      "CaptureStatus": {
+        "description": "The capture of the Honour Mode slot (M3-03, ADR-018).",
+        "properties": {
+          "events": {
+            "description": "last outcomes, newest last",
+            "items": {
+              "$ref": "#/components/schemas/CaptureEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "savegames_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savegames Dir"
+          },
+          "slots": {
+            "description": "Honour Mode slots being watched",
+            "items": {
+              "type": "string"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "running",
+          "savegames_dir",
+          "slots",
+          "events"
+        ],
+        "title": "CaptureStatus",
+        "type": "object"
+      },
       "ChronicleApproval": {
         "properties": {
           "at": {
@@ -3579,6 +3693,11 @@
             "title": "Archived",
             "type": "boolean"
           },
+          "capture": {
+            "description": "the Honour Mode slot is captured into it (M3-03)",
+            "title": "Capture",
+            "type": "boolean"
+          },
           "has_cover": {
             "title": "Has Cover",
             "type": "boolean"
@@ -3656,6 +3775,7 @@
           "has_cover",
           "last_opened",
           "archived",
+          "capture",
           "missing",
           "snapshots",
           "last_save"
@@ -3666,13 +3786,29 @@
       "LibraryUpdate": {
         "properties": {
           "archived": {
-            "title": "Archived",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived"
+          },
+          "capture": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "capture the slot into it (M3-03)",
+            "title": "Capture"
           }
         },
-        "required": [
-          "archived"
-        ],
         "title": "LibraryUpdate",
         "type": "object"
       },
@@ -12109,6 +12245,53 @@
         ]
       }
     },
+    "/api/capture": {
+      "get": {
+        "description": "Whether the capture runs, the slots it watches and its last outcomes.",
+        "operationId": "status_api_capture_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Status",
+        "tags": [
+          "capture"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -12595,7 +12778,7 @@
         ]
       },
       "patch": {
-        "description": "Archive or restore. Archiving the open campaign closes it; no file changes.",
+        "description": "Archive or restore, turn the capture of the slot on or off (M3-03). Archiving the open\ncampaign closes it; no file changes.",
         "operationId": "update_api_library__campaign_id__patch",
         "parameters": [
           {

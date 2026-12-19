@@ -19,6 +19,7 @@ from bg3chronicles.api.deps import Ctx, campaign_scope, require_token
 from bg3chronicles.api.models import ErrorBody, Health, PageReport
 from bg3chronicles.api.routers import (
     campaign,
+    capture,
     diff,
     events,
     export,
@@ -70,6 +71,7 @@ def create_app(ctx: AppContext) -> FastAPI:
         transcription.router,
         llm.router,
         jobs.router,
+        capture.router,
     ):
         api.include_router(r)
     # what belongs to one campaign of the library, named in the path (M3-06): it need not be

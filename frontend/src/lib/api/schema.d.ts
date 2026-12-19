@@ -1230,6 +1230,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description Whether the capture runs, the slots it watches and its last outcomes.
+         */
+        get: operations["status_api_capture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1375,7 +1395,8 @@ export interface paths {
         head?: never;
         /**
          * Update
-         * @description Archive or restore. Archiving the open campaign closes it; no file changes.
+         * @description Archive or restore, turn the capture of the slot on or off (M3-03). Archiving the open
+         *     campaign closes it; no file changes.
          */
         patch: operations["update_api_library__campaign_id__patch"];
         trace?: never;
@@ -2093,6 +2114,52 @@ export interface components {
              * @description Playthrough the campaign follows (M2-16); proposed from the first snapshot
              */
             run_id?: string | null;
+        };
+        /** CaptureEvent */
+        CaptureEvent: {
+            /**
+             * At
+             * @description UTC with milliseconds
+             */
+            at: string;
+            /** Campaign */
+            campaign?: string | null;
+            /** Detail */
+            detail?: string | null;
+            /** Job */
+            job?: string | null;
+            /**
+             * Slot
+             * @description folder of the Honour Mode slot
+             */
+            slot: string;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
+            /**
+             * Status
+             * @description imported, duplicate, unassigned, failed or error
+             */
+            status: string;
+        };
+        /**
+         * CaptureStatus
+         * @description The capture of the Honour Mode slot (M3-03, ADR-018).
+         */
+        CaptureStatus: {
+            /**
+             * Events
+             * @description last outcomes, newest last
+             */
+            events: components["schemas"]["CaptureEvent"][];
+            /** Running */
+            running: boolean;
+            /** Savegames Dir */
+            savegames_dir: string | null;
+            /**
+             * Slots
+             * @description Honour Mode slots being watched
+             */
+            slots: string[];
         };
         /** ChronicleApproval */
         ChronicleApproval: {
@@ -3211,6 +3278,11 @@ export interface components {
         LibraryEntry: {
             /** Archived */
             archived: boolean;
+            /**
+             * Capture
+             * @description the Honour Mode slot is captured into it (M3-03)
+             */
+            capture: boolean;
             /** Has Cover */
             has_cover: boolean;
             /** Id */
@@ -3245,7 +3317,12 @@ export interface components {
         /** LibraryUpdate */
         LibraryUpdate: {
             /** Archived */
-            archived: boolean;
+            archived?: boolean | null;
+            /**
+             * Capture
+             * @description capture the slot into it (M3-03)
+             */
+            capture?: boolean | null;
         };
         /** LibraryView */
         LibraryView: {
@@ -7442,6 +7519,44 @@ export interface operations {
                 };
                 content: {
                     "image/webp": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    status_api_capture_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureStatus"];
                 };
             };
             /** @description Unauthorized */

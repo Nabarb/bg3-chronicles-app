@@ -25,6 +25,7 @@ import bg3chronicles
 from bg3chronicles import config, library
 from bg3chronicles.api.app import create_app
 from bg3chronicles.api.context import AppContext
+from bg3chronicles.api.routers import capture
 from bg3chronicles.lookup import cache
 from bg3chronicles.snapshots import SnapshotStore
 from bg3chronicles.transcribe import runtime
@@ -117,6 +118,7 @@ def run(dev: bool = False, selftest: str | None = None) -> int:
 
     ctx = make_context(token, config_path(), web_dir=None if dev else web_dir(), dev=dev,
                        on_page_ready=on_page_ready)  # fmt: skip
+    ctx.capture = capture.start(ctx)  # the Honour Mode slot, while the app is open (M3-03)
     cache.clean(ctx.lookup_root)
     runtime.cleanup(ctx.data_root)  # old engine versions, a removal to finish (ADR-013)
     port = DEV_PORT if dev else free_port()
