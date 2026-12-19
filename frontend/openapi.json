@@ -4373,6 +4373,152 @@
         "title": "PageReport",
         "type": "object"
       },
+      "Playthrough": {
+        "description": "A playthrough in the game's save folder that no campaign follows (M3-07).",
+        "properties": {
+          "cover": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "save folder of the newest save with a thumbnail",
+            "title": "Cover"
+          },
+          "first_save": {
+            "format": "date-time",
+            "title": "First Save",
+            "type": "string"
+          },
+          "honour": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Honour"
+          },
+          "last_save": {
+            "format": "date-time",
+            "title": "Last Save",
+            "type": "string"
+          },
+          "leader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader"
+          },
+          "name": {
+            "description": "name proposed for a new campaign",
+            "title": "Name",
+            "type": "string"
+          },
+          "newest": {
+            "description": "save folder of the newest save",
+            "title": "Newest",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "saves": {
+            "title": "Saves",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "leader",
+          "honour",
+          "first_save",
+          "last_save",
+          "saves",
+          "newest",
+          "cover",
+          "name"
+        ],
+        "title": "Playthrough",
+        "type": "object"
+      },
+      "PlaythroughAccept": {
+        "description": "Give the playthrough a campaign: ``campaign`` (a library id, a campaign with no\nplaythrough yet) or a new one in ``root`` (absolute; created if missing), opened at once.",
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "root": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root"
+          }
+        },
+        "title": "PlaythroughAccept",
+        "type": "object"
+      },
+      "PlaythroughAccepted": {
+        "properties": {
+          "campaign": {
+            "description": "library id of the campaign that follows it now",
+            "title": "Campaign",
+            "type": "string"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "import of its newest save"
+          },
+          "library": {
+            "$ref": "#/components/schemas/LibraryView"
+          }
+        },
+        "required": [
+          "campaign",
+          "library",
+          "job"
+        ],
+        "title": "PlaythroughAccepted",
+        "type": "object"
+      },
       "ProposalAccept": {
         "properties": {
           "number": {
@@ -4884,6 +5030,29 @@
       },
       "SaveItem": {
         "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Library id of the campaign following its playthrough (M3-07)",
+            "title": "Campaign"
+          },
+          "campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Name"
+          },
           "difficulty": {
             "items": {
               "type": "string"
@@ -6281,6 +6450,12 @@
           },
           "lsv_sha256": {
             "title": "Lsv Sha256",
+            "type": "string"
+          },
+          "origin": {
+            "default": "import",
+            "description": "import, zip, capture or capture_log (M3-01, M3-03)",
+            "title": "Origin",
             "type": "string"
           },
           "party_level": {
@@ -11572,7 +11747,7 @@
     },
     "/api/campaigns/{campaign}/snapshots": {
       "get": {
-        "description": "Snapshots of the open campaign, oldest save first.",
+        "description": "Snapshots of the campaign, oldest save first; ``origin`` says how each came in.",
         "operationId": "snapshots_api_campaigns__campaign__snapshots_get",
         "parameters": [
           {
@@ -13277,9 +13452,281 @@
         ]
       }
     },
+    "/api/playthroughs": {
+      "get": {
+        "description": "The playthroughs of the saves in the game's folder that no campaign follows and that\nwere not dismissed, newest last save first; empty without a save folder.",
+        "operationId": "playthroughs_api_playthroughs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Playthrough"
+                  },
+                  "title": "Response Playthroughs Api Playthroughs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Playthroughs",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/playthroughs/dismissed": {
+      "get": {
+        "description": "The dismissed playthroughs still in the save folder.",
+        "operationId": "dismissed_api_playthroughs_dismissed_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Playthrough"
+                  },
+                  "title": "Response Dismissed Api Playthroughs Dismissed Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dismissed",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/playthroughs/dismissed/{run_id}": {
+      "delete": {
+        "description": "Propose a dismissed playthrough again.",
+        "operationId": "restore_api_playthroughs_dismissed__run_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/playthroughs/{run_id}/campaign": {
+      "post": {
+        "description": "Give the playthrough a campaign and import its newest save there. A campaign named by\n``campaign`` must have no playthrough yet (409 ``campaign_other_run``); a new one in ``root``\nis created like ``POST /api/library`` and opened.",
+        "operationId": "accept_api_playthroughs__run_id__campaign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaythroughAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaythroughAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/playthroughs/{run_id}/dismiss": {
+      "post": {
+        "description": "Stop proposing the playthrough; nothing else changes.",
+        "operationId": "dismiss_api_playthroughs__run_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dismiss",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/saves": {
       "get": {
-        "description": "Saves newest first, read from their metadata only (fast, see M1-09), for a page with no\ncampaign open: ``snapshot_id`` is null and ``other_run`` false.",
+        "description": "Saves newest first, read from their metadata only (fast, see M1-09), for a page with no\ncampaign open: ``snapshot_id`` is null and ``other_run`` false; ``campaign`` names the\ncampaign of the library following the save's playthrough (M3-07).",
         "operationId": "all_saves_api_saves_get",
         "responses": {
           "200": {

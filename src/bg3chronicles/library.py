@@ -48,6 +48,11 @@ def _snapshots(root: Path) -> list[dict[str, Any]]:
     return sorted(entries, key=lambda e: (e.get("save_time") or "", e["snapshot_id"]))
 
 
+def snapshots_index(root: Path) -> list[dict[str, Any]]:
+    """The entries of a campaign's ``index.json``, oldest first, without opening its store."""
+    return _snapshots(root)
+
+
 def cover(root: Path, snapshots: list[dict[str, Any]], run: str | None) -> str | None:
     """The cover: the latest snapshot of the playthrough ``run`` with a thumbnail; with no
     ``run``, or none of it with a thumbnail, the latest snapshot with one."""

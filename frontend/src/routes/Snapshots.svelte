@@ -83,6 +83,7 @@
             <span class="muted small">{s.save_name} · {when(s.save_time)}</span>
           </span>
           {#if s.honour}<span class="pill honour">{t('saves_honour')}</span>{/if}
+          {#if s.origin === 'capture'}<span class="pill" title={t('snapshots_captured_hint')}>{t('snapshots_captured')}</span>{/if}
           {#if s.party_level}<span class="muted">{t('saves_level', { level: s.party_level })}</span>{/if}
           <span class="go" aria-hidden="true">›</span>
         </a>

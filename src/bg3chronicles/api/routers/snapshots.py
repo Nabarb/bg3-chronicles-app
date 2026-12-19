@@ -47,8 +47,8 @@ ZIP_BODY = {
 
 @router.get("", response_model=list[SnapshotEntry])
 def snapshots(ctx: Ctx, scope: CampaignScope) -> list[dict[str, Any]]:
-    """Snapshots of the open campaign, oldest save first."""
-    return scope.store.snapshots()
+    """Snapshots of the campaign, oldest save first; ``origin`` says how each came in."""
+    return [e | {"origin": e.get("origin") or "import"} for e in scope.store.snapshots()]
 
 
 def require_snapshot(store: SnapshotStore, snapshot_id: str) -> None:

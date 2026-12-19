@@ -948,6 +948,28 @@ like the others and never deleted automatically: about 25 MB each, 4–5 per ses
 `at`, `slot`, `status` `imported` | `duplicate` | `importing` | `unassigned` | `failed` | `error`,
 `campaign`, `job`, `snapshot_id`, `detail`).
 
+**Sorting by playthrough (M3-07).** Saves go by playthrough. `GET /api/saves` and
+`GET /api/campaigns/{c}/saves` give each save `campaign` and `campaign_name`: the library
+campaign following its `run_id` (a non-archived one first), else null; the Saves page offers
+"Import into …" for a save of another campaign's playthrough. `GET /api/playthroughs` lists the
+playthroughs of the saves in the game's folder that no campaign follows (archived ones included)
+and that were not dismissed, newest last save first: `run_id`, `leader`, `honour`,
+`first_save`, `last_save`, `saves`, `newest` and `cover` (save folders) and `name`, proposed for a
+new campaign (`Leader · date of the first save`). `POST /api/playthroughs/{run_id}/campaign`
+`{campaign}` gives it a campaign of the library that has no playthrough yet (409
+`campaign_other_run` otherwise), `{root, name?}` a new one, created and opened like
+`POST /api/library`; either way `run_id` is written to its `campaign.toml` and the newest save is
+imported as a job (`{campaign, library, job}`; 422 `playthrough_target` with both or neither,
+404 `playthrough_not_found`). `POST /api/playthroughs/{run_id}/dismiss` adds it to
+`dismissed_runs`, a top-level list in `config.toml`; `GET /api/playthroughs/dismissed` lists those
+still in the folder, `DELETE /api/playthroughs/dismissed/{run_id}` proposes it again. Chronicle
+logs have no playthrough: the logger's folder is one for every campaign, so the evening proposals
+of a campaign leave out a log that belongs to another campaign of the library, one whose save
+marker falls within 2 minutes of a snapshot of that campaign and of none of this one (a log with
+no marker: within 3 hours of that campaign's snapshots and not of this one's). Craig zips always
+go into the session they are imported into. The snapshot list gives each snapshot `origin`
+(`import` when the snapshot predates M3-01); captured ones are marked.
+
 **Routes and jobs per campaign (M3-06).** What belongs to one campaign is under
 `/api/campaigns/{c}/…`, where `{c}` is its library `id`: `snapshots`, `sessions` (with the
 journal and the exports of a session), `events`, `diff`, `export`, `saves` (the list with the

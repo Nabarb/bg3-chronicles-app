@@ -153,6 +153,35 @@ class LibraryUpdate(BaseModel):
     capture: bool | None = Field(default=None, description="capture the slot into it (M3-03)")
 
 
+class Playthrough(BaseModel):
+    """A playthrough in the game's save folder that no campaign follows (M3-07)."""
+
+    run_id: str
+    leader: str | None
+    honour: bool | None
+    first_save: datetime.datetime
+    last_save: datetime.datetime
+    saves: int
+    newest: str = Field(description="save folder of the newest save")
+    cover: str | None = Field(description="save folder of the newest save with a thumbnail")
+    name: str = Field(description="name proposed for a new campaign")
+
+
+class PlaythroughAccept(BaseModel):
+    """Give the playthrough a campaign: ``campaign`` (a library id, a campaign with no
+    playthrough yet) or a new one in ``root`` (absolute; created if missing), opened at once."""
+
+    campaign: str | None = None
+    root: str | None = Field(default=None, min_length=1)
+    name: str = Field(default="", max_length=200)
+
+
+class PlaythroughAccepted(BaseModel):
+    campaign: str = Field(description="library id of the campaign that follows it now")
+    library: LibraryView
+    job: JobView | None = Field(description="import of its newest save")
+
+
 class CaptureEvent(BaseModel):
     at: str = Field(description="UTC with milliseconds")
     slot: str = Field(description="folder of the Honour Mode slot")
@@ -274,6 +303,10 @@ class SaveItem(BaseModel):
     other_run: bool = Field(
         default=False, description="From another playthrough than the open campaign's"
     )
+    campaign: str | None = Field(
+        default=None, description="Library id of the campaign following its playthrough (M3-07)"
+    )
+    campaign_name: str | None = None
 
 
 # ----------------------------------------------------------------------------- snapshots
@@ -289,6 +322,9 @@ class SnapshotEntry(BaseModel):
     honour: bool | None
     party_level: int | None
     run_id: str | None = Field(default=None, description="Playthrough of the save, M2-16")
+    origin: str = Field(
+        default="import", description="import, zip, capture or capture_log (M3-01, M3-03)"
+    )
 
 
 class SnapshotFiles(BaseModel):

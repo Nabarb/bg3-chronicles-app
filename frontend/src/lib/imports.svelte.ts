@@ -66,12 +66,13 @@ async function follow(view: JobView, source: string, zip: boolean): Promise<void
 }
 
 /** Import a save; with `regenerate`, a save already in the campaign regenerates its snapshot
- * (M1-27). */
-export async function importSave(folder: string, regenerate = false): Promise<void> {
+ * (M1-27). `campaign` imports into another campaign of the library than the open one: the one
+ * following the save's playthrough (M3-07). */
+export async function importSave(folder: string, regenerate = false, campaign?: string): Promise<void> {
   let view: JobView
   try {
     view = await call(
-      api.POST('/api/campaigns/{campaign}/snapshots/import', { params: { path: { campaign: cid() } }, body: { save: folder, session_label: sessionLabel(), regenerate } }),
+      api.POST('/api/campaigns/{campaign}/snapshots/import', { params: { path: { campaign: campaign ?? cid() } }, body: { save: folder, session_label: sessionLabel(), regenerate } }),
     )
   } catch (err) {
     report(err)

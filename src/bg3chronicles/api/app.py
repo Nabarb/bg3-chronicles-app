@@ -28,6 +28,7 @@ from bg3chronicles.api.routers import (
     library,
     llm,
     media,
+    playthroughs,
     saves,
     sessions,
     setup,
@@ -72,6 +73,7 @@ def create_app(ctx: AppContext) -> FastAPI:
         llm.router,
         jobs.router,
         capture.router,
+        playthroughs.router,
     ):
         api.include_router(r)
     # what belongs to one campaign of the library, named in the path (M3-06): it need not be

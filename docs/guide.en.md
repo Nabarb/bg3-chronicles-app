@@ -53,6 +53,12 @@ snapshot of the campaign that follows that playthrough on its own: it shows in t
 campaign with the switch on its card in the campaigns page. Captured snapshots are never deleted
 automatically: about 25 MB each, 4–5 per session.
 
+**Playthroughs without a campaign.** The campaigns page proposes the playthroughs in the save
+folder that no campaign follows, with party leader, dates and cover: give one a new campaign, or
+one that has no playthrough yet, and its newest save becomes the first snapshot; or dismiss it.
+On the **Saves** page a save of another campaign's playthrough shows that campaign and imports
+there with one click.
+
 ![Snapshot](img/it-snapshot.jpg)
 
 ## 4. Your first comparison

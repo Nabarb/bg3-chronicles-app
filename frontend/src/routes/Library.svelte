@@ -6,6 +6,7 @@
   import CampaignCard from '../lib/components/CampaignCard.svelte'
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import PlaythroughProposals from '../lib/components/PlaythroughProposals.svelte'
   import { switched } from '../lib/campaign.svelte'
   import { report } from '../lib/errors.svelte'
   import { t } from '../lib/i18n.svelte'
@@ -75,6 +76,13 @@
     if (chosen) folder = chosen
   }
 
+  /** A playthrough got a campaign (M3-07): a new one opens at once. */
+  async function accepted(next: Schemas['LibraryView']): Promise<void> {
+    const before = library?.current ?? null
+    library = next
+    if (next.current !== before) await switched()
+  }
+
   load()
 </script>
 
@@ -98,6 +106,8 @@
   {:else}
     <p class="muted">{t('library_empty')}</p>
   {/if}
+
+  <PlaythroughProposals campaigns={library.campaigns} {busy} onaccepted={accepted} />
 
   <section class="card">
     <h3>{t('library_add_title')}</h3>

@@ -1048,7 +1048,7 @@ export interface paths {
         };
         /**
          * Snapshots
-         * @description Snapshots of the open campaign, oldest save first.
+         * @description Snapshots of the campaign, oldest save first; ``origin`` says how each came in.
          */
         get: operations["snapshots_api_campaigns__campaign__snapshots_get"];
         put?: never;
@@ -1534,6 +1534,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/playthroughs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Playthroughs
+         * @description The playthroughs of the saves in the game's folder that no campaign follows and that
+         *     were not dismissed, newest last save first; empty without a save folder.
+         */
+        get: operations["playthroughs_api_playthroughs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playthroughs/dismissed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dismissed
+         * @description The dismissed playthroughs still in the save folder.
+         */
+        get: operations["dismissed_api_playthroughs_dismissed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playthroughs/dismissed/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Restore
+         * @description Propose a dismissed playthrough again.
+         */
+        delete: operations["restore_api_playthroughs_dismissed__run_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playthroughs/{run_id}/campaign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description Give the playthrough a campaign and import its newest save there. A campaign named by
+         *     ``campaign`` must have no playthrough yet (409 ``campaign_other_run``); a new one in ``root``
+         *     is created like ``POST /api/library`` and opened.
+         */
+        post: operations["accept_api_playthroughs__run_id__campaign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playthroughs/{run_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss
+         * @description Stop proposing the playthrough; nothing else changes.
+         */
+        post: operations["dismiss_api_playthroughs__run_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/saves": {
         parameters: {
             query?: never;
@@ -1544,7 +1647,8 @@ export interface paths {
         /**
          * All Saves
          * @description Saves newest first, read from their metadata only (fast, see M1-09), for a page with no
-         *     campaign open: ``snapshot_id`` is null and ``other_run`` false.
+         *     campaign open: ``snapshot_id`` is null and ``other_run`` false; ``campaign`` names the
+         *     campaign of the library following the save's playthrough (M3-07).
          */
         get: operations["all_saves_api_saves_get"];
         put?: never;
@@ -3546,6 +3650,72 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * Playthrough
+         * @description A playthrough in the game's save folder that no campaign follows (M3-07).
+         */
+        Playthrough: {
+            /**
+             * Cover
+             * @description save folder of the newest save with a thumbnail
+             */
+            cover: string | null;
+            /**
+             * First Save
+             * Format: date-time
+             */
+            first_save: string;
+            /** Honour */
+            honour: boolean | null;
+            /**
+             * Last Save
+             * Format: date-time
+             */
+            last_save: string;
+            /** Leader */
+            leader: string | null;
+            /**
+             * Name
+             * @description name proposed for a new campaign
+             */
+            name: string;
+            /**
+             * Newest
+             * @description save folder of the newest save
+             */
+            newest: string;
+            /** Run Id */
+            run_id: string;
+            /** Saves */
+            saves: number;
+        };
+        /**
+         * PlaythroughAccept
+         * @description Give the playthrough a campaign: ``campaign`` (a library id, a campaign with no
+         *     playthrough yet) or a new one in ``root`` (absolute; created if missing), opened at once.
+         */
+        PlaythroughAccept: {
+            /** Campaign */
+            campaign?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Root */
+            root?: string | null;
+        };
+        /** PlaythroughAccepted */
+        PlaythroughAccepted: {
+            /**
+             * Campaign
+             * @description library id of the campaign that follows it now
+             */
+            campaign: string;
+            /** @description import of its newest save */
+            job: components["schemas"]["JobView"] | null;
+            library: components["schemas"]["LibraryView"];
+        };
         /** ProposalAccept */
         ProposalAccept: {
             /**
@@ -3723,6 +3893,13 @@ export interface components {
         };
         /** SaveItem */
         SaveItem: {
+            /**
+             * Campaign
+             * @description Library id of the campaign following its playthrough (M3-07)
+             */
+            campaign?: string | null;
+            /** Campaign Name */
+            campaign_name?: string | null;
             /** Difficulty */
             difficulty: string[];
             /** Error */
@@ -4252,6 +4429,12 @@ export interface components {
             honour: boolean | null;
             /** Lsv Sha256 */
             lsv_sha256: string;
+            /**
+             * Origin
+             * @description import, zip, capture or capture_log (M3-01, M3-03)
+             * @default import
+             */
+            origin: string;
             /** Party Level */
             party_level: number | null;
             /**
@@ -8275,6 +8458,202 @@ export interface operations {
                 "application/json": components["schemas"]["PageReport"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    playthroughs_api_playthroughs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Playthrough"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismissed_api_playthroughs_dismissed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Playthrough"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    restore_api_playthroughs_dismissed__run_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    accept_api_playthroughs__run_id__campaign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaythroughAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaythroughAccepted"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_api_playthroughs__run_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {
