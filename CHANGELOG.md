@@ -6,6 +6,13 @@ All notable changes to BG3 Chronicles. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+Second preview, milestone "Session Journal": from the Discord recording of an evening of play to a
+transcript you can read, correct and export, tied to the saves before and after. Writing the
+journal with a language model is optional; everything else works without one. Tested on game
+version 4.1.1.
+
 ### Added
 
 - **Sessions:** a play session ties together the snapshots before and after an evening of play,
@@ -87,6 +94,18 @@ All notable changes to BG3 Chronicles. The format follows
 - Errors of a background job (such as a recording that is already in another session) are now
   shown with their own message.
 
+### Changed
+
+- The installer stays about as small as 0.1.0: the speech recognition engine is downloaded only
+  when you turn transcription on.
+
+### Network
+
+- The app now goes online, but only on your explicit action: turning transcription on (engine,
+  model and, for NVIDIA cards, cuBLAS, each at a fixed version and checksum) and asking a remote
+  language model to write the journal (after showing what is sent and the most it may cost).
+  Nothing else leaves your PC; still no account and no telemetry.
+
 ## [0.1.0] - 2026-12-05
 
 First public preview, milestone "Save Insight": read your Baldur's Gate 3 saves, keep a
@@ -126,4 +145,6 @@ snapshot of each session and see what changed. Tested on game version 4.1.1.
 - Saves and the game installation are only read; everything is extracted from a copy.
 - No network access: the window talks only to a local server on `127.0.0.1` with a token.
 
+[Unreleased]: https://github.com/Nabarb/bg3-chronicles-app/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Nabarb/bg3-chronicles-app/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Nabarb/bg3-chronicles-app/releases/tag/v0.1.0

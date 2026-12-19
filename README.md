@@ -27,6 +27,13 @@ playthrough.
 - **Compare:** what changed between two snapshots, with a summary on top and a filter.
 - **Obsidian export:** one note per snapshot, in English or Italian, with front matter and a
   "what changed" section.
+- **Sessions:** an evening of play tied to the snapshots before and after it, with the Craig
+  recording of the Discord call.
+- **Transcription on your PC:** Whisper, on an NVIDIA card when you have one; read and correct the
+  whole conversation with the audio alongside.
+- **Session journal (optional):** a chronicle whose every point cites its source and a comic
+  chapter, written by the language model you choose (Claude, OpenAI, Ollama on your PC, or a
+  prompt package for any chat), reviewed side by side and exported to Obsidian or Discord.
 - **CLI:** the whole flow without the window (`bg3c`), for scripts and for people who prefer a
   terminal.
 - Interface in English and Italian; game texts in any language the game ships.
@@ -45,7 +52,8 @@ playthrough.
    (a few minutes, once per game version) and asks for a campaign folder.
 
 A portable zip is published next to the installer. Windows 10 or 11 with WebView2 (already
-present on current systems) is needed.
+present on current systems) is needed. Transcription is optional and takes about 2 GB more when
+you turn it on.
 
 The [quick guide](docs/guide.en.md) goes from installing to the first comparison step by step,
 with an FAQ.
