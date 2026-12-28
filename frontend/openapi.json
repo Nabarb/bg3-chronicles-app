@@ -3892,6 +3892,168 @@
         "title": "LineUpdate",
         "type": "object"
       },
+      "LiveCounts": {
+        "properties": {
+          "combats": {
+            "title": "Combats",
+            "type": "integer"
+          },
+          "deaths": {
+            "title": "Deaths",
+            "type": "integer"
+          },
+          "downed": {
+            "title": "Downed",
+            "type": "integer"
+          },
+          "kills": {
+            "title": "Kills",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "combats",
+          "kills",
+          "downed",
+          "deaths"
+        ],
+        "title": "LiveCounts",
+        "type": "object"
+      },
+      "LiveView": {
+        "description": "The sitting the game is writing now (M4-02).",
+        "properties": {
+          "combat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignEvent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The combat under way"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/LiveCounts",
+            "description": "Of the sitting: the party's"
+          },
+          "ended": {
+            "description": "The game was closed, or a save loaded (logger 0.3.0)",
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "events": {
+            "description": "The latest ones, newest first",
+            "items": {
+              "$ref": "#/components/schemas/CampaignEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last event written",
+            "title": "Last"
+          },
+          "last_save": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Save"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "log": {
+            "title": "Log",
+            "type": "string"
+          },
+          "quest_titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Quest Titles",
+            "type": "object"
+          },
+          "saves": {
+            "title": "Saves",
+            "type": "integer"
+          },
+          "saving": {
+            "description": "The game is writing a save",
+            "title": "Saving",
+            "type": "boolean"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The session that has it among its logs",
+            "title": "Session Id"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC with milliseconds",
+            "title": "Started"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The logger's",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "log",
+          "version",
+          "started",
+          "last",
+          "ended",
+          "saving",
+          "saves",
+          "last_save",
+          "lines",
+          "session_id",
+          "combat",
+          "counts",
+          "events",
+          "quest_titles"
+        ],
+        "title": "LiveView",
+        "type": "object"
+      },
       "LlmCheck": {
         "properties": {
           "detail": {
@@ -8358,6 +8520,72 @@
         "summary": "Set Language",
         "tags": [
           "journal"
+        ]
+      }
+    },
+    "/api/campaigns/{campaign}/live": {
+      "get": {
+        "description": "What the game is writing now, for this campaign: null when nothing was written in the last\nten minutes, or when the sitting belongs to another campaign of the library.",
+        "operationId": "live_api_campaigns__campaign__live_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign",
+            "required": true,
+            "schema": {
+              "title": "Campaign",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LiveView"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Live Api Campaigns  Campaign  Live Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Live",
+        "tags": [
+          "live"
         ]
       }
     },

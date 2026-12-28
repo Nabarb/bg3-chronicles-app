@@ -493,6 +493,27 @@ evening's, `DELETE /api/campaigns/{c}/sessions/{id}/chronicle/{log}` (the copy g
 untouched). Errors `chronicle_not_found` (404), `chronicle_in_other_session` (409). CLI:
 `bg3c session chronicle ID [--log NAME]... [--folder PATH] [--list]`.
 
+#### The log while playing (`bg3chronicles.live`, M4-02)
+
+While the window is open a thread looks at the logger's folder every 2 seconds. Every flush of the
+logger is a new part that is never written again, so only the parts not read yet are opened, with a
+shared handle (as the capture does); the newest part waits until it ends with a newline.
+
+- **The sitting** is the newest folder, if its last part is less than 10 minutes old; older ones are
+  not opened. It is over with a `shutdown` line (logger 0.3.0) or after 10 minutes of silence (in a
+  quiet stretch 0.3.0 writes every 5 minutes; 0.2.0 was silent for up to 7).
+- **Its session**, when the sitting is already among a session's `logs`, is brought up to date (copy,
+  `logs` entry, normalized events) at most once a minute and when the sitting ends; the event index
+  follows, since its key holds the logs' hashes. A sitting in no session stays a proposal: nothing is
+  created while playing.
+
+API: `GET /api/campaigns/{c}/live`: null when nothing is being played or when the sitting is another
+campaign's (as for the proposals, M3-07); else `log`, `version`, `started`, `last`, `ended`, `saving`,
+`saves`, `last_save`, `lines`, `session_id`, `combat` (the one under way), `counts` of the party
+(`combats`, `kills`, `downed`, `deaths`) and the 12 latest `events` with their `quest_titles`: the
+kinds of the event index plus `dialog` and `rest.short`. Nothing is written for it. An approval
+change counts from the pair's previous total in the sitting; the first total is left out.
+
 ### Timeline (`bg3chronicles.sessions.timeline`, M2-07)
 
 `sessions/<session id>/timeline.json` (`TIMELINE_SCHEMA_VERSION` 1) puts the merged transcript,

@@ -152,7 +152,8 @@ page (it is marked *chosen by hand*); **Automatic** goes back to the rules.
 If the host plays with the Chronicle mod (Script Extender), the game writes down combats, hits,
 kills, level-ups and saves while you play. On the session page, **Chronicle log** imports the
 logs of that evening from the game's folder (it only reads them); the session then shows the
-evening in numbers, and the logs' times tell when it started and ended.
+evening in numbers, and the logs' times tell when it started and ended. While you play, the
+Campaign page shows an **In game** card that follows the log on the PC of whoever hosts.
 
 **Do I have to create every session by hand?**
 No. The Sessions page lists the **evenings without a session**: saves and Chronicle logs less

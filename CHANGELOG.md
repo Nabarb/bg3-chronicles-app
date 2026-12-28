@@ -137,6 +137,9 @@ All notable changes to BG3 Chronicles. The format follows
   the events within five minutes, a minute of transcript before and after with its audio, and
   the claims of the cronaca that cite those lines; with links to the snapshot, the comparison,
   the journal and the transcript.
+- **In game:** with the BG3Chronicle logger installed, the campaign page follows the game while you
+  play: the combat under way, kills, downs and deaths, the latest events and the last save. A
+  session that already has the evening's log follows it too, without importing it again.
 
 ### Changed
 

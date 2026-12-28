@@ -1093,6 +1093,32 @@ class CampaignEvents(BaseModel):
     quest_titles: dict[str, str] = Field(description="Titles of the events' quests, when known")
 
 
+class LiveCounts(BaseModel):
+    combats: int
+    kills: int
+    downed: int
+    deaths: int
+
+
+class LiveView(BaseModel):
+    """The sitting the game is writing now (M4-02)."""
+
+    log: str
+    version: str | None = Field(description="The logger's")
+    started: str | None = Field(description="UTC with milliseconds")
+    last: str | None = Field(description="Last event written")
+    ended: bool = Field(description="The game was closed, or a save loaded (logger 0.3.0)")
+    saving: bool = Field(description="The game is writing a save")
+    saves: int
+    last_save: str | None
+    lines: int
+    session_id: str | None = Field(description="The session that has it among its logs")
+    combat: CampaignEvent | None = Field(description="The combat under way")
+    counts: LiveCounts = Field(description="Of the sitting: the party's")
+    events: list[CampaignEvent] = Field(description="The latest ones, newest first")
+    quest_titles: dict[str, str]
+
+
 class AtlasEvent(CampaignEvent):
     game_s: float | None = Field(description="Game seconds, estimated from the saves")
 

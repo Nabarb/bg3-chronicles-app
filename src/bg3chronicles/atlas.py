@@ -185,7 +185,7 @@ def _dialog_name(value: Any) -> str:
     return head if head and len(tail) == 36 and tail.count("-") == 4 else text
 
 
-def _minor(evs: list[dict[str, Any]], session_id: str, known: Any) -> list[dict[str, Any]]:
+def minor(evs: list[dict[str, Any]], session_id: str, known: Any) -> list[dict[str, Any]]:
     """Salience 1 events of a session's normalized log (see the module's docstring)."""
     out: list[dict[str, Any]] = []
     undone = ev_mod.undone_from(evs)
@@ -196,7 +196,7 @@ def _minor(evs: list[dict[str, Any]], session_id: str, known: Any) -> list[dict[
             actors: list[dict[str, Any]]) -> dict[str, Any]:  # fmt: skip
         ev = ev_mod._event(kind, e["at"], {"log": e["log"], "n": e["n"], "session": session_id},
                            "log:" + ev_mod._hash(e["log"], e["n"]), data,
-                           [ev_mod._resolve(a, known) for a in actors], 1)  # fmt: skip
+                           [ev_mod.resolve(a, known) for a in actors], 1)  # fmt: skip
         ev["session_id"] = session_id
         since = undone.get(e["log"])
         if since is not None and e["at"] > since:
@@ -218,7 +218,7 @@ def _minor(evs: list[dict[str, Any]], session_id: str, known: Any) -> list[dict[
             now = intervals.parse(e["at"])
             prev = intervals.parse(last_rest["at"]) if last_rest else None
             if last_rest and prev and now and now - prev <= REST_BURST:
-                who = ev_mod._resolve(who, known) if who else None
+                who = ev_mod.resolve(who, known) if who else None
                 if who and who not in last_rest["actors"]:
                     last_rest["actors"].append(who)
                 continue
@@ -319,13 +319,13 @@ def lanes(store: SessionStore, session_id: str) -> dict[str, Any]:
     log = chron.events(store, session_id)
     saves = _saves(store, log, start, end)
     found = ev_mod.query(ev_mod.index(store), session=session_id, min_salience=2)
-    minor = (
-        _minor(log, session_id, chron.people(ev_mod._cfg(store)))
+    small = (
+        minor(log, session_id, chron.people(ev_mod._cfg(store)))
         if log
         else _save_dialogs(store, session_id)
     )
     events = []
-    for ev in sorted(found + minor, key=lambda e: (e["at"], e["id"])):
+    for ev in sorted(found + small, key=lambda e: (e["at"], e["id"])):
         stop = ev["data"].get("end") if ev["kind"] in ("combat", "dialog") else None
         events.append(
             ev | {"t": sec(ev["at"]), "t_from": sec(ev.get("at_from")), "t_end": sec(stop)}

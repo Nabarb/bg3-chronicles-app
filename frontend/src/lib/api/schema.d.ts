@@ -250,6 +250,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/{campaign}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live
+         * @description What the game is writing now, for this campaign: null when nothing was written in the last
+         *     ten minutes, or when the sitting belongs to another campaign of the library.
+         */
+        get: operations["live_api_campaigns__campaign__live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/campaigns/{campaign}/recap": {
         parameters: {
             query?: never;
@@ -3465,6 +3486,74 @@ export interface components {
              */
             text: string;
         };
+        /** LiveCounts */
+        LiveCounts: {
+            /** Combats */
+            combats: number;
+            /** Deaths */
+            deaths: number;
+            /** Downed */
+            downed: number;
+            /** Kills */
+            kills: number;
+        };
+        /**
+         * LiveView
+         * @description The sitting the game is writing now (M4-02).
+         */
+        LiveView: {
+            /** @description The combat under way */
+            combat: components["schemas"]["CampaignEvent"] | null;
+            /** @description Of the sitting: the party's */
+            counts: components["schemas"]["LiveCounts"];
+            /**
+             * Ended
+             * @description The game was closed, or a save loaded (logger 0.3.0)
+             */
+            ended: boolean;
+            /**
+             * Events
+             * @description The latest ones, newest first
+             */
+            events: components["schemas"]["CampaignEvent"][];
+            /**
+             * Last
+             * @description Last event written
+             */
+            last: string | null;
+            /** Last Save */
+            last_save: string | null;
+            /** Lines */
+            lines: number;
+            /** Log */
+            log: string;
+            /** Quest Titles */
+            quest_titles: {
+                [key: string]: string;
+            };
+            /** Saves */
+            saves: number;
+            /**
+             * Saving
+             * @description The game is writing a save
+             */
+            saving: boolean;
+            /**
+             * Session Id
+             * @description The session that has it among its logs
+             */
+            session_id: string | null;
+            /**
+             * Started
+             * @description UTC with milliseconds
+             */
+            started: string | null;
+            /**
+             * Version
+             * @description The logger's
+             */
+            version: string | null;
+        };
         /** LlmCheck */
         LlmCheck: {
             /** Detail */
@@ -5319,6 +5408,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JournalLanguageUpdate"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    live_api_campaigns__campaign__live_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveView"] | null;
                 };
             };
             /** @description Unauthorized */

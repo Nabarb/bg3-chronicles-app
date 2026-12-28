@@ -34,11 +34,12 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
 from bg3chronicles.campaign import CampaignConfig
+from bg3chronicles.fileshare import open_shared
 from bg3chronicles.schemas import CHRONICLE_SCHEMA_VERSION
 from bg3chronicles.sessions import intervals
 from bg3chronicles.sessions.store import SessionError, SessionStore
@@ -86,18 +87,26 @@ def read_lines(folder: Path) -> list[tuple[dict[str, Any], str]]:
     (the same ``n`` twice), sorted by ``n``."""
     seen: dict[int, tuple[dict[str, Any], str]] = {}
     for part in sorted(p for p in folder.iterdir() if PART.match(p.name)):
-        for raw in part.read_text(encoding="utf-8", errors="replace").splitlines():
-            raw = raw.strip()
-            if not raw:
-                continue
-            try:
-                rec = json.loads(raw)
-            except json.JSONDecodeError:
-                continue
-            n = rec.get("n") if isinstance(rec, dict) else None
-            if isinstance(n, int) and n not in seen:
-                seen[n] = (rec, raw)
+        with open_shared(part) as f:  # the game may be writing in this folder
+            text = f.read().decode("utf-8", errors="replace")
+        for n, row in parse_lines(text):
+            seen.setdefault(n, row)
     return [seen[n] for n in sorted(seen)]
+
+
+def parse_lines(text: str) -> Iterator[tuple[int, tuple[dict[str, Any], str]]]:
+    """The whole lines of a part: ``n``, then the record and its text."""
+    for raw in text.splitlines():
+        raw = raw.strip()
+        if not raw:
+            continue
+        try:
+            rec = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        n = rec.get("n") if isinstance(rec, dict) else None
+        if isinstance(n, int):
+            yield n, (rec, raw)
 
 
 @dataclasses.dataclass
@@ -118,7 +127,11 @@ class Sitting:
 
 
 def sitting(folder: Path) -> Sitting:
-    rows = read_lines(folder)
+    return describe(folder, read_lines(folder))
+
+
+def describe(folder: Path, rows: list[tuple[dict[str, Any], str]]) -> Sitting:
+    """A sitting from its lines, already read."""
     times = [w for rec, _ in rows if (w := at(rec)) is not None]
     version = next((r.get("version") for r, _ in rows if r.get("k") == "session_start"), None)
     marks = [rec for rec, _ in rows if rec.get("k") == "game_state" and rec.get("to") == "Save"]
@@ -220,17 +233,42 @@ def import_logs(
     logs = {log["log"]: log for log in current.get("logs") or []}
     for name in wanted:
         sit = found[name]
-        text = "".join(raw + "\n" for _, raw in read_lines(sit.folder))
-        target = copy_path(store, session_id, name)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_suffix(".tmp")
-        tmp.write_text(text, encoding="utf-8")
-        os.replace(tmp, target)
-        logs[name] = sit.entry(hashlib.sha256(text.encode("utf-8")).hexdigest())
+        logs[name] = sit.entry(_copy(store, session_id, name, read_lines(sit.folder)))
     if wanted:
         store.set_stage(session_id, "logs", [logs[k] for k in sorted(logs)])
         rebuild(store, session_id, cfg)
     return wanted
+
+
+def _copy(store: SessionStore, session_id: str, name: str,
+          rows: list[tuple[dict[str, Any], str]]) -> str:  # fmt: skip
+    """Write a sitting's lines into the session; the hash of the copy."""
+    text = "".join(raw + "\n" for _, raw in rows)
+    target = copy_path(store, session_id, name)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, target)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def refresh(
+    store: SessionStore,
+    session_id: str,
+    folder: Path,
+    rows: list[tuple[dict[str, Any], str]],
+    cfg: CampaignConfig | None = None,
+) -> bool:
+    """Bring a sitting that is already a log of the session up to date with the lines the game
+    has written since (M4-02). False when it is not one, or has nothing new."""
+    logs = list(store.get(session_id).get("logs") or [])
+    i = next((i for i, lg in enumerate(logs) if lg["log"] == folder.name), None)
+    if i is None or len(rows) <= logs[i]["lines"]:
+        return False
+    logs[i] = describe(folder, rows).entry(_copy(store, session_id, folder.name, rows))
+    store.set_stage(session_id, "logs", logs)
+    rebuild(store, session_id, cfg)
+    return True
 
 
 def remove(store: SessionStore, session_id: str, name: str,

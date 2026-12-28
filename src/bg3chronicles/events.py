@@ -282,7 +282,7 @@ def undone_from(evs: list[dict[str, Any]]) -> dict[str, str]:
     return out
 
 
-def _from_log(evs: list[dict[str, Any]], session_id: str) -> list[dict[str, Any]]:
+def from_log(evs: list[dict[str, Any]], session_id: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     combats: dict[str, dict[str, Any]] = {}
     current: dict[str, Any] | None = None
@@ -556,11 +556,11 @@ def build(store: SessionStore) -> list[dict[str, Any]]:
     logs = [
         ev
         for s in store.sessions()
-        for ev in _from_log(chronicle.events(store, s["session_id"]), s["session_id"])
+        for ev in from_log(chronicle.events(store, s["session_id"]), s["session_id"])
     ]
     known = chronicle.people(_cfg(store))
     for ev in diffs + logs:
-        ev["actors"] = [_resolve(a, known) for a in ev["actors"]]
+        ev["actors"] = [resolve(a, known) for a in ev["actors"]]
     _approval_changes(logs, anchors)
     events = [ev for ev in fuse(diffs, logs) if ev["salience"] >= 2]
     spans = []
@@ -577,7 +577,7 @@ def build(store: SessionStore) -> list[dict[str, Any]]:
     return events
 
 
-def _resolve(who: dict[str, Any], known: Any) -> dict[str, Any]:
+def resolve(who: dict[str, Any], known: Any) -> dict[str, Any]:
     """``template``, ``character`` and ``player`` from ``campaign.toml`` as it is now: by the
     log's game id or the diff's template, else by name."""
     out = {k: v for k, v in who.items() if k != "_id"}

@@ -233,7 +233,7 @@ def test_logger_0_3(store: SessionStore, tmp_path: Path) -> None:
     assert C.import_logs(store, sid, root) == ["20261217210000"]
     evs = C.events(store, sid)
     assert [e["kind"] for e in evs][-1] == "shutdown" and evs[3]["data"]["engine"] == 370.0
-    assert events._from_log(evs, sid) == []  # nothing for the timeline
+    assert events.from_log(evs, sid) == []  # nothing for the timeline
 
 
 def test_logger_copies() -> None:
