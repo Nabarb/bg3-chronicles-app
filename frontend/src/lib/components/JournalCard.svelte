@@ -2,9 +2,11 @@
   // The journal of a session (M2-09): the chronicle and the chapter written by the language
   // model of the settings, after showing what will be sent and the most it can cost; with the
   // prompt package, a folder to paste into any chat and its reply imported back. The drafts are
-  // read here and reviewed on their own page (M2-11).
+  // read here and reviewed on their own page (M2-11). With the AI features off (M4-10) only the
+  // drafts already written are shown, and nothing when there are none.
   import { api, ApiError, call, type JobView, type Schemas } from '../api/client'
   import { cid } from '../campaign.svelte'
+  import { ai } from '../config.svelte'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
   import { jobs, track } from '../jobs.svelte'
@@ -155,7 +157,7 @@
   }
 </script>
 
-{#if status}
+{#if status && (ai.on || status.drafts.length)}
   <section class="card">
     <div class="head">
       <h2>{t('journal_title')}</h2>
@@ -280,7 +282,7 @@
         <button class="link" disabled={running} onclick={() => begin('racconto')}>{t('journal_only_chapter')}</button>
       {/if}
     {/if}
-    <p class="muted small">{t(exporting || plan?.provider === 'ollama' ? 'journal_local' : 'journal_online')}</p>
+    {#if ai.on}<p class="muted small">{t(exporting || plan?.provider === 'ollama' ? 'journal_local' : 'journal_online')}</p>{/if}
   </section>
 
   <ConfirmDialog bind:open={ask} title={t('journal_confirm_title')} confirmLabel={t('journal_confirm_ok')} onconfirm={start}>

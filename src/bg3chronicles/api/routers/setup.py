@@ -15,6 +15,7 @@ from bg3chronicles.api.models import ConfigUpdate, JobView, LookupRequest, Setup
 from bg3chronicles.gamepaths import is_game_dir
 from bg3chronicles.i18n import system_language
 from bg3chronicles.lookup import build_job, cache_status, languages
+from bg3chronicles.write import ai
 
 router = APIRouter(prefix="/setup", tags=["setup"])
 
@@ -36,6 +37,7 @@ def status(ctx: Ctx) -> dict[str, Any]:
         "game_path": cfg.game_path,
         "game_language": ctx.language,
         "campaign": cfg.campaign,
+        "ai_enabled": ai.enabled(cfg),
     }
     if game is not None:
         out["game"] = {
@@ -55,9 +57,14 @@ def status(ctx: Ctx) -> dict[str, Any]:
 
 @router.put("/config", response_model=SetupStatus)
 def update_config(req: ConfigUpdate, ctx: Ctx) -> dict[str, Any]:
-    """Change the global configuration and save it; only the fields sent are touched."""
+    """Change the global configuration and save it; only the fields sent are touched. The AI
+    features cannot be turned off while a journal is being written (409 ``ai_busy``)."""
     cfg = ctx.config
     sent = req.model_fields_set
+    if req.ai_enabled is False and any(
+        j.kind == "journal" and j.finished is None for j in ctx.jobs.all()
+    ):
+        raise ApiError(409, "ai_busy")
     if "game_path" in sent:
         if req.game_path and not is_game_dir(Path(req.game_path)):
             raise ApiError(422, "not_a_game_folder", path=req.game_path)
@@ -69,6 +76,8 @@ def update_config(req: ConfigUpdate, ctx: Ctx) -> dict[str, Any]:
         cfg.game_language = req.game_language or None
     if "ui_language" in sent:
         cfg.ui_language = req.ui_language
+    if "ai_enabled" in sent:
+        cfg.ai_enabled = req.ai_enabled
     ctx.save_config()
     return status(ctx)
 

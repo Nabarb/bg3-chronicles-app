@@ -20,6 +20,7 @@ def app(
     store = FakeStore()
     monkeypatch.setattr(keys, "_store", store)
     c, ctx = make(tmp_path, config_path=tmp_path / "cfg" / "config.toml")
+    ctx.config.ai_enabled = True
     return c, ctx, store
 
 

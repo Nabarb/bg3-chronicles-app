@@ -16,6 +16,13 @@ export const setup = {
   },
 }
 
+/** The features that use a language model are on (M4-10); off until the configuration is read. */
+export const ai = {
+  get on(): boolean {
+    return current?.ai_enabled ?? false
+  },
+}
+
 function apply(status: SetupStatus): SetupStatus {
   current = status
   const lang = status.ui_language ?? status.system_language

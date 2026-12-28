@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from bg3chronicles.config import Config
 from bg3chronicles.jobs import CancelToken
-from bg3chronicles.write import keys
+from bg3chronicles.write import ai, keys
 from bg3chronicles.write.pricing import OLLAMA_URL, PROVIDERS, Provider, default_model
 
 if TYPE_CHECKING:
@@ -85,7 +85,7 @@ class LLMError(Exception):
     """Codes: ``llm_key_missing``, ``llm_auth``, ``llm_model_not_found``, ``llm_rate_limit``,
     ``llm_overloaded``, ``llm_bad_request``, ``llm_server``, ``llm_connection``,
     ``llm_refused``, ``llm_failed``, ``llm_no_backend``, ``llm_model_missing``,
-    ``llm_ollama_unreachable``, and the codes of :class:`.keys.SecretError`."""
+    ``llm_ollama_unreachable``, ``ai_disabled``, and the codes of :class:`.keys.SecretError`."""
 
     def __init__(self, code: str, **params: Any) -> None:
         super().__init__(code)
@@ -406,7 +406,10 @@ def backend(provider: Provider, model: str | None, *, key: str | None = None,
 
 
 def from_config(cfg: Config) -> LLMBackend:
-    """The backend the settings choose, with its key from the Credential Manager."""
+    """The backend the settings choose, with its key from the Credential Manager;
+    ``ai_disabled`` with the AI features off (M4-10): the last barrier before any request."""
+    if not ai.enabled(cfg):
+        raise LLMError("ai_disabled")
     provider, model, url = chosen(cfg)
     try:
         key = keys.get(provider) if provider in keys.NEEDS_KEY else None

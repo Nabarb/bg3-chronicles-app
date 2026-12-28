@@ -111,7 +111,10 @@ diario: allora, quando chiedi un diario, il materiale della sessione va a loro. 
 solo con un server interno all'app, su `127.0.0.1`, protetto da un token.
 
 **Quale modello linguistico deve scrivere il diario?**
-**Impostazioni → Scrittura del diario** offre quattro scelte. **Claude** (Anthropic) e **OpenAI**
+Le funzioni che usano un modello linguistico sono spente finché non le accendi in **Impostazioni
+→ Funzioni IA**; se ne usavi già uno restano accese. Da spente, l'app non chiama nessun modello e
+nasconde ciò che lo userebbe, mentre impostazioni, chiavi e diari restano; la trascrizione
+funziona in ogni caso. Una volta accese, la stessa pagina offre quattro scelte. **Claude** (Anthropic) e **OpenAI**
 scrivono il testo migliore e costano poco a sessione: le impostazioni mostrano il prezzo per
 milione di token, e prima di inviare l'app ti dice quanto può costare. Serve una chiave API: dalla
 Claude Console (platform.claude.com) o da platform.openai.com; incollala nelle impostazioni, resta

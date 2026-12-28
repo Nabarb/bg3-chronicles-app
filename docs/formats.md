@@ -734,7 +734,14 @@ attachment as its own file and an empty `risposta.md`, where the user pastes the
 API: `GET /api/llm` (settings, providers with models, prices and whether a key is stored),
 `PUT /api/llm/settings` (only the fields sent change; another provider resets the model),
 `PUT|DELETE /api/llm/keys/{provider}`, `POST /api/llm/check` (409 for a missing key or model,
-502 for the provider's errors). CLI: `bg3c llm status|use|key|check`.
+502 for the provider's errors). CLI: `bg3c llm status|on|off|use|key|check`.
+
+**Switch** (`bg3chronicles.write.ai`, M4-10): `ai_enabled` in `config.toml`, read as `ai_enabled`
+in `GET /api/setup/status` and changed with `PUT /api/setup/config` (409 `ai_busy` while a journal
+is being written). Off, the routes that call a model or prepare material for one answer 409
+`ai_disabled` (the `AI` dependency in `api/deps.py`: new ones must use it), `llm.from_config`
+refuses as a last barrier, the CLI does the same and the pages hide what would use them. Settings,
+keys and drafts stay; reading, editing and exporting drafts keep working.
 
 ## Session journal (`bg3chronicles.write.journal`, M2-09)
 
@@ -882,6 +889,7 @@ wizard starts; unknown keys are ignored.
 | `transcription_model` | `large-v3-turbo` (absent: default), `large-v3` or `small` (M2-03) |
 | `transcription_device` | `cuda` or `cpu`; absent: `auto` (the NVIDIA GPU if ctranslate2 sees one) |
 | `audio_language` | ISO 639-1 code of the recordings; absent: detected per track |
+| `ai_enabled` | the switch of the AI features (M4-10); absent: off, unless a provider, a model or an Anthropic key was already there |
 | `llm_provider` | who writes the journal: `anthropic` (absent: default), `openai`, `ollama` or `export` (M2-08) |
 | `llm_model` | model id as the provider spells it; absent: the provider's default (none for Ollama) |
 | `ollama_url` | address of the Ollama server; absent: `http://localhost:11434` |

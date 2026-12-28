@@ -4,7 +4,12 @@ import { i18n, t } from './i18n.svelte'
 
 export type SessionEntry = Schemas['SessionEntry']
 export type SessionStage = keyof SessionEntry['stages']
-export const stages: SessionStage[] = ['snapshots', 'recording', 'transcript', 'drafts']
+const stages: SessionStage[] = ['snapshots', 'recording', 'transcript', 'drafts']
+
+/** The stages to show: with the AI features off the journal only where one exists (M4-10). */
+export function shownStages(s: Pick<SessionEntry, 'stages'>, ai: boolean): SessionStage[] {
+  return stages.filter((stage) => stage !== 'drafts' || ai || s.stages.drafts)
+}
 
 export function sessionTitle(s: { number: number; label: string | null }): string {
   return s.label ? t('session_title_label', { number: s.number, label: s.label }) : t('session_title', { number: s.number })

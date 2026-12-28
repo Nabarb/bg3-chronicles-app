@@ -291,9 +291,11 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     command(eactions, "remove", "cli_engine_remove")
 
     llm_cmd = command(sub, "llm", "cli_llm")
-    lactions = llm_cmd.add_subparsers(dest="action", metavar="{status,use,key,check}")
+    lactions = llm_cmd.add_subparsers(dest="action", metavar="{status,on,off,use,key,check}")
     lactions.required = True
     command(lactions, "status", "cli_llm_status")
+    command(lactions, "on", "cli_llm_on")
+    command(lactions, "off", "cli_llm_off")
     luse = command(lactions, "use", "cli_llm_use")
     luse.add_argument("provider", choices=["anthropic", "openai", "ollama", "export"])
     luse.add_argument("--model", help=t("cli_llm_model", loc))
@@ -925,6 +927,13 @@ def _sources(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
         env.say("cli_sources_unknown", ids=", ".join(report.unknown))
 
 
+def _require_ai(env: Env) -> None:
+    from bg3chronicles.write import ai
+
+    if not ai.enabled(env.config):
+        raise CliError("ai_disabled")
+
+
 def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
     """``session write|drafts|sources|package|import`` (M2-09, M2-10); the SDKs load only
     here."""
@@ -961,6 +970,8 @@ def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
         raise CliError(err.code, **err.params) from err
     language = journal.language_for(cfg, env.locale)
     try:
+        if args.action != "rewrite" or args.section is not None:  # listing sections is free
+            _require_ai(env)
         if args.action == "import":
             entry = journal.import_reply(store, args.id, args.kind, language)
             env.say("cli_draft_saved", file=entry["file"])
@@ -1193,9 +1204,14 @@ def cmd_engine(env: Env, args: argparse.Namespace) -> None:
 
 def cmd_llm(env: Env, args: argparse.Namespace) -> None:
     """The language model that writes the journal (M2-08); keys in the Credential Manager."""
-    from bg3chronicles.write import keys, llm  # the SDKs are slow to import
+    from bg3chronicles.write import ai, keys, llm  # the SDKs are slow to import
 
     cfg = env.config
+    if args.action in ("on", "off"):
+        cfg.ai_enabled = args.action == "on"
+        config_mod.save(cfg, env.config_path)
+    elif args.action == "key" and args.remove and ai.settle(cfg):
+        config_mod.save(cfg, env.config_path)
     try:
         if args.action == "use":
             if args.model is not None:
@@ -1227,6 +1243,9 @@ def cmd_llm(env: Env, args: argparse.Namespace) -> None:
             return
     except (llm.LLMError, keys.SecretError) as err:
         raise CliError(err.code, **err.params) from err
+    if not ai.enabled(cfg):
+        env.say("cli_llm_is_off")
+        return
     provider, model, url = llm.chosen(cfg)
     if provider == "export":
         env.say("cli_llm_export")

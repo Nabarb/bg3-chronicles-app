@@ -421,15 +421,16 @@ def test_chosen_and_backend(store: FakeStore) -> None:
     assert isinstance(llm.backend("ollama", "m"), llm.OllamaBackend)
     assert isinstance(llm.backend("openai", "m", key="sk"), llm.OpenAIBackend)
 
+    on = Config(ai_enabled=True)
     with pytest.raises(LLMError, match="llm_key_missing"):
-        llm.from_config(Config())
+        llm.from_config(on)
     keys.put("anthropic", "sk-ant")
     got = llm.from_config(Config())
     assert isinstance(got, llm.AnthropicBackend) and got.model == "claude-opus-5-5"
     assert isinstance(llm.from_config(cfg), llm.OllamaBackend)
     store.broken = True
     with pytest.raises(LLMError, match="credential_store_failed"):
-        llm.from_config(Config())
+        llm.from_config(on)
 
 
 # --------------------------------------------------------------------------- keys

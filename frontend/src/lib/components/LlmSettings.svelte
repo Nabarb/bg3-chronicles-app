@@ -1,8 +1,9 @@
 <script lang="ts">
-  // Who writes the journal (M2-08): Claude, OpenAI, a local Ollama or a prompt package; the model,
-  // the API key (kept in the Windows Credential Manager, never shown again) and a free connection
-  // test.
+  // The AI features (M4-10): one switch and, only while it is on, who writes the journal (M2-08):
+  // Claude, OpenAI, a local Ollama or a prompt package; the model, the API key (kept in the
+  // Windows Credential Manager, never shown again) and a free connection test.
   import { api, call, type Schemas } from '../api/client'
+  import { ai, updateConfig } from '../config.svelte'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
 
@@ -19,6 +20,15 @@
     try {
       status = await call(api.GET('/api/llm'))
     } catch (err) {
+      report(err)
+    }
+  }
+
+  async function turn(box: HTMLInputElement): Promise<void> {
+    try {
+      await updateConfig({ ai_enabled: box.checked })
+    } catch (err) {
+      box.checked = ai.on
       report(err)
     }
   }
@@ -72,11 +82,17 @@
   const custom = $derived(other || (!!status?.settings.model && !listed))
   const installed = $derived((checked?.detail?.installed as string[] | undefined) ?? [])
 
-  load()
+  $effect(() => {
+    if (ai.on) void load()
+  })
 </script>
 
 <section class="card">
-  <h2>{t('settings_llm')}</h2>
+  <h2>{t('settings_ai')}</h2>
+  <label class="switch"><input type="checkbox" checked={ai.on} onchange={(e) => turn(e.currentTarget)} /> {t('ai_switch')}</label>
+  <p class="muted small">{t(ai.on ? 'ai_on_about' : 'ai_off_about')}</p>
+  {#if ai.on}
+  <h3>{t('settings_llm')}</h3>
   {#if status && provider}
     <p class="muted">{t('llm_intro')}</p>
     <div class="row">
@@ -173,12 +189,21 @@
   {:else}
     <p class="muted">{t('common_loading')}</p>
   {/if}
+  {/if}
 </section>
 
 <style>
   h2 {
     font-size: 18px;
     margin-bottom: 8px;
+  }
+  h3 {
+    margin: 16px 0 4px;
+  }
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
   }
   .label {
     width: 200px;
@@ -197,7 +222,7 @@
     color: var(--good);
     margin: 4px 0 0 216px;
   }
-  input:not([type='password']) {
+  input:not([type='password']):not([type='checkbox']) {
     min-width: 260px;
   }
   input[type='password'] {

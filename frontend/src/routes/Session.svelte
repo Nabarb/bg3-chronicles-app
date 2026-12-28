@@ -16,7 +16,8 @@
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
   import { go, href, router } from '../lib/router.svelte'
-  import { playedFromTo, playedOn, sessionTitle, stages } from '../lib/session'
+  import { ai } from '../lib/config.svelte'
+  import { playedFromTo, playedOn, sessionTitle, shownStages } from '../lib/session'
 
   type Session = Schemas['Session']
   type Snap = Schemas['SnapshotEntry']
@@ -189,7 +190,7 @@
   <section class="card">
     <h2>{t('session_stages')}</h2>
     <ol class="stages">
-      {#each stages as stage (stage)}
+      {#each shownStages(session, ai.on) as stage (stage)}
         <li class="row">
           <span class="pill" class:good={session.stages[stage]}>
             {t(session.stages[stage] ? 'session_stage_done' : 'session_stage_todo')}

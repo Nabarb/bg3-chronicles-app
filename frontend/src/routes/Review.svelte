@@ -7,6 +7,7 @@
   import { cid } from '../lib/campaign.svelte'
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
   import JobCard from '../lib/components/JobCard.svelte'
+  import { ai } from '../lib/config.svelte'
   import NotePane, { type Pick } from '../lib/components/NotePane.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { report } from '../lib/errors.svelte'
@@ -60,7 +61,7 @@
     racconto: status?.drafts.filter((d) => d.kind === 'racconto') ?? [],
   })
   const exporting = $derived(status?.plan?.provider === 'export')
-  const canRewrite = $derived(!!status?.plan && !exporting)
+  const canRewrite = $derived(ai.on && !!status?.plan && !exporting)
   const lines = $derived(new Map((merged?.lines ?? []).map((l) => [refKey(l.id), l])))
   const factMap = $derived(new Map((facts[pick?.kind ?? 'cronaca'] ?? []).map((f) => [refKey(f.id), f])))
 
@@ -229,7 +230,7 @@
   </PageHeader>
 
   {#if status && !status.drafts.length}
-    <p class="muted">{t('review_none')}</p>
+    <p class="muted">{t(ai.on ? 'review_none' : 'review_none_ai_off')}</p>
   {:else if status}
     {#if exporting}<p class="muted small">{t('review_rewrite_export')}</p>{/if}
     {#if job && jobs.get(job) && (running || jobs.get(job)?.state !== 'done')}

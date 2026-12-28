@@ -62,6 +62,8 @@ class Config:
     transcription_model: str | None = None
     transcription_device: str | None = None  # "auto", "cuda" or "cpu"
     audio_language: str | None = None  # ISO 639-1 code, e.g. "it"
+    # the AI features (M4-10); None: never chosen, see write.ai.enabled
+    ai_enabled: bool | None = None
     # writing (M2-08): None means the defaults (anthropic, its default model, local Ollama)
     llm_provider: str | None = None  # "anthropic", "openai", "ollama" or "export"
     llm_model: str | None = None
@@ -193,6 +195,7 @@ def _load(data: dict[str, Any]) -> Config:
         audio_language=data["audio_language"]
         if isinstance(data.get("audio_language"), str) and LANGUAGE.match(data["audio_language"])
         else None,
+        ai_enabled=data["ai_enabled"] if isinstance(data.get("ai_enabled"), bool) else None,
         llm_provider=data["llm_provider"] if data.get("llm_provider") in LLM_PROVIDERS else None,
         llm_model=_str(data.get("llm_model")),
         ollama_url=_str(data.get("ollama_url")),

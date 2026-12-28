@@ -24,6 +24,7 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, Ap
     store, sid = session(tmp_path)
     campaign(store.root)
     c, ctx = make(tmp_path, campaign=store.snapshots, config_path=tmp_path / "cfg" / "c.toml")
+    ctx.config.ai_enabled = True
     return c, ctx, sid
 
 

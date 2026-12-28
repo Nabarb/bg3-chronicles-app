@@ -15,6 +15,7 @@ from bg3chronicles.api.context import AppContext
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.sessions import SessionStore
 from bg3chronicles.snapshots import SnapshotStore
+from bg3chronicles.write import ai
 
 _bearer = HTTPBearer(auto_error=False, description="Session token generated at start-up")
 
@@ -34,6 +35,16 @@ def require_token(
     """Every ``/api`` route needs ``Authorization: Bearer <token>``; anything else is 401."""
     if cred is None or not secrets.compare_digest(cred.credentials.encode(), ctx.token.encode()):
         raise ApiError(401, "unauthorized")
+
+
+def require_ai(ctx: Ctx) -> None:
+    """For the routes that call a language model or prepare material for one: 409
+    ``ai_disabled`` with the AI features off (M4-10)."""
+    if not ai.enabled(ctx.config):
+        raise ApiError(409, "ai_disabled")
+
+
+AI = [Depends(require_ai)]
 
 
 @dataclass(frozen=True)

@@ -659,7 +659,8 @@ export interface paths {
         /**
          * Status
          * @description The drafts and what writing both notes now would send and cost (an estimate: the
-         *     tokens are counted from the characters).
+         *     tokens are counted from the characters). With the AI features off (M4-10), the drafts
+         *     only.
          */
         get: operations["status_api_campaigns__campaign__sessions__session_id__journal_get"];
         put?: never;
@@ -1706,7 +1707,8 @@ export interface paths {
         get?: never;
         /**
          * Update Config
-         * @description Change the global configuration and save it; only the fields sent are touched.
+         * @description Change the global configuration and save it; only the fields sent are touched. The AI
+         *     features cannot be turned off while a journal is being written (409 ``ai_busy``).
          */
         put: operations["update_config_api_setup_config_put"];
         post?: never;
@@ -2455,6 +2457,8 @@ export interface components {
          * @description Only the fields sent change; ``null`` resets one to its default.
          */
         ConfigUpdate: {
+            /** Ai Enabled */
+            ai_enabled?: boolean | null;
             /** Game Language */
             game_language?: string | null;
             /** Game Path */
@@ -3211,7 +3215,7 @@ export interface components {
             packages: {
                 [key: string]: string | null;
             };
-            /** @description Writing both notes now; null on error */
+            /** @description Writing both notes now; null on error and with the AI features off */
             plan: components["schemas"]["JournalPlan"] | null;
             /** Plan Error */
             plan_error?: {
@@ -4380,6 +4384,11 @@ export interface components {
         };
         /** SetupStatus */
         SetupStatus: {
+            /**
+             * Ai Enabled
+             * @description The features that use a language model are on
+             */
+            ai_enabled: boolean;
             /** Campaign */
             campaign: string | null;
             /**

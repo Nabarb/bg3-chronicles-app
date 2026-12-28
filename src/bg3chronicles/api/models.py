@@ -88,6 +88,7 @@ class SetupStatus(BaseModel):
     game_path: str | None = Field(description="Game folder chosen by hand, if any")
     game_language: str
     campaign: str | None
+    ai_enabled: bool = Field(description="The features that use a language model are on")
 
 
 class ConfigUpdate(BaseModel):
@@ -96,6 +97,7 @@ class ConfigUpdate(BaseModel):
     ui_language: Literal["en", "it"] | None = None
     game_path: str | None = None
     game_language: str | None = None
+    ai_enabled: bool | None = None
 
 
 class LookupRequest(BaseModel):
@@ -997,7 +999,9 @@ class JournalStatus(BaseModel):
     has_transcript: bool
     facts: int
     previous: bool = Field(description="The chronicle of the session before is included")
-    plan: JournalPlan | None = Field(description="Writing both notes now; null on error")
+    plan: JournalPlan | None = Field(
+        description="Writing both notes now; null on error and with the AI features off"
+    )
     plan_error: dict[str, Any] | None = None
     packages: dict[str, str | None] = Field(description="Latest prompt package folder per kind")
 

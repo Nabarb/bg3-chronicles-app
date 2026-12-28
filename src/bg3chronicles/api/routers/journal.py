@@ -13,7 +13,7 @@ from fastapi import APIRouter
 from starlette.concurrency import run_in_threadpool
 
 from bg3chronicles import campaign as campaign_cfg
-from bg3chronicles.api.deps import CampaignScope, Ctx, Scope
+from bg3chronicles.api.deps import AI, CampaignScope, Ctx, Scope
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
     Draft,
@@ -40,7 +40,7 @@ from bg3chronicles.export import ExportError
 from bg3chronicles.export import session as session_export
 from bg3chronicles.i18n import normalize
 from bg3chronicles.sessions import SessionError, SessionStore
-from bg3chronicles.write import drafts, journal, llm, material, review
+from bg3chronicles.write import ai, drafts, journal, llm, material, review
 
 router = APIRouter(tags=["journal"])
 
@@ -112,6 +112,8 @@ def _status(ctx: Ctx, scope: Scope, session_id: str) -> dict[str, Any]:
             for k in drafts.KINDS
         },
     }
+    if not ai.enabled(ctx.config):  # only the drafts already written (M4-10)
+        return out
     try:
         m = material.build(store, session_id, cfg)
     except journal.JournalError as err:
@@ -126,11 +128,14 @@ def _status(ctx: Ctx, scope: Scope, session_id: str) -> dict[str, Any]:
 @router.get("/sessions/{session_id}/journal", response_model=JournalStatus)
 async def status(session_id: str, ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
     """The drafts and what writing both notes now would send and cost (an estimate: the
-    tokens are counted from the characters)."""
+    tokens are counted from the characters). With the AI features off (M4-10), the drafts
+    only."""
     return await run_in_threadpool(_status, ctx, scope, session_id)
 
 
-@router.post("/sessions/{session_id}/journal", response_model=JobView, status_code=202)
+@router.post(
+    "/sessions/{session_id}/journal", response_model=JobView, status_code=202, dependencies=AI
+)
 async def write(
     session_id: str, req: JournalRequest, ctx: Ctx, scope: CampaignScope
 ) -> dict[str, Any]:
@@ -196,7 +201,9 @@ def draft_sources(session_id: str, file: str, ctx: Ctx, scope: CampaignScope) ->
         raise ApiError(404, "draft_not_found", file=file) from err
 
 
-@router.post("/sessions/{session_id}/journal/package", response_model=JournalPackage)
+@router.post(
+    "/sessions/{session_id}/journal/package", response_model=JournalPackage, dependencies=AI
+)
 async def write_package(
     session_id: str, req: JournalKind, ctx: Ctx, scope: CampaignScope
 ) -> dict[str, Any]:
@@ -216,7 +223,7 @@ async def write_package(
     return await run_in_threadpool(run)
 
 
-@router.post("/sessions/{session_id}/journal/package/open", status_code=204)
+@router.post("/sessions/{session_id}/journal/package/open", status_code=204, dependencies=AI)
 def open_package(session_id: str, req: JournalKind, ctx: Ctx, scope: CampaignScope) -> None:
     """Show the latest package of ``kind`` in Explorer."""
     store, _ = _session(scope, session_id)
@@ -227,7 +234,9 @@ def open_package(session_id: str, req: JournalKind, ctx: Ctx, scope: CampaignSco
         os.startfile(folder)
 
 
-@router.post("/sessions/{session_id}/journal/import", response_model=dict[str, Any])
+@router.post(
+    "/sessions/{session_id}/journal/import", response_model=dict[str, Any], dependencies=AI
+)
 def import_reply(
     session_id: str, req: JournalKind, ctx: Ctx, scope: CampaignScope
 ) -> dict[str, Any]:
@@ -320,7 +329,9 @@ def _section_plan(
 
 
 @router.get(
-    "/sessions/{session_id}/drafts/{file}/sections/{index}/plan", response_model=JournalPlan
+    "/sessions/{session_id}/drafts/{file}/sections/{index}/plan",
+    response_model=JournalPlan,
+    dependencies=AI,
 )
 async def section_plan(
     session_id: str,
@@ -341,6 +352,7 @@ async def section_plan(
     "/sessions/{session_id}/drafts/{file}/sections/{index}",
     response_model=JobView,
     status_code=202,
+    dependencies=AI,
 )
 async def rewrite_section(
     session_id: str, file: str, index: int, req: SectionRequest, ctx: Ctx, scope: CampaignScope

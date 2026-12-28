@@ -10,7 +10,8 @@
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
   import { go, href } from '../lib/router.svelte'
-  import { playedOn, sessionTitle, stages, type SessionEntry } from '../lib/session'
+  import { ai } from '../lib/config.svelte'
+  import { playedOn, sessionTitle, shownStages, type SessionEntry } from '../lib/session'
 
   let list = $state<SessionEntry[] | null>(null)
   let evenings = $state<Schemas['SessionEvening'][]>([])
@@ -106,7 +107,7 @@
           <span class="muted small">{playedOn(s.played_on)}</span>
         </span>
         <span class="stages" aria-label={t('session_stages')}>
-          {#each stages as stage (stage)}
+          {#each shownStages(s, ai.on) as stage (stage)}
             <span class="pill" class:good={s.stages[stage]} title={t(s.stages[stage] ? 'session_stage_done' : 'session_stage_todo')}>
               {t(`session_stage_${stage}`)}
             </span>

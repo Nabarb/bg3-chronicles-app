@@ -485,7 +485,11 @@ def test_llm(saves: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     store = FakeStore()
     monkeypatch.setattr(keys, "_store", store)
-    code, out, _ = run("llm", "status")
+    run("setup", "--ui-language", "en")
+    assert "are off" in run("llm", "status")[1]  # a fresh install (M4-10)
+    code, _, err = run("llm", "check")
+    assert code == 1 and "bg3c llm on" in err
+    code, out, _ = run("llm", "on")
     assert code == 0 and "claude-opus-5-5" in out
     code, _, err = run("llm", "check")
     assert code != 0 and err
@@ -537,6 +541,10 @@ def test_session_journal(saves: Path, tmp_path: Path, monkeypatch: pytest.Monkey
     campaign(store.root)
     root = str(store.root)
     run("setup", "--ui-language", "en")
+    for args in (("write", sid), ("package", sid, "cronaca"), ("import", sid, "cronaca")):
+        code, _, err = run("session", *args, "--campaign", root)
+        assert code == 1 and "bg3c llm on" in err, args
+    assert run("llm", "on")[0] == 0
     code, out, _ = run("session", "drafts", sid, "--campaign", root)
     assert code == 0 and out.strip() == "No drafts yet."
     code, _, err = run("session", "sources", sid, "--campaign", root)
@@ -584,6 +592,13 @@ def test_session_journal(saves: Path, tmp_path: Path, monkeypatch: pytest.Monkey
     code, _, err = run("session", "rewrite", sid, "cronaca.v009.md", "--campaign", root)
     assert code == 1 and "cronaca.v009.md" in err
     monkeypatch.setattr(llm, "from_config", lambda cfg: SectionBackend())
+    assert "are off" in run("llm", "off")[1]  # reading and editing stay, rewriting does not
+    code, _, err = run("session", "rewrite", sid, "cronaca.v002.md", "1", "--yes",
+                       "--campaign", root)  # fmt: skip
+    assert code == 1 and "bg3c llm on" in err
+    for args in (("rewrite", sid, "cronaca.v002.md"), ("drafts", sid), ("sources", sid)):
+        assert run("session", *args, "--campaign", root)[0] == 0, args
+    run("llm", "on")
     code, out, _ = run("session", "rewrite", sid, "cronaca.v002.md", "1", "--note", "breve",
                        "--yes", "--campaign", root)  # fmt: skip
     assert code == 0 and "cronaca.v003.md" in out

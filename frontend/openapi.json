@@ -1483,6 +1483,17 @@
       "ConfigUpdate": {
         "description": "Only the fields sent change; ``null`` resets one to its default.",
         "properties": {
+          "ai_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Enabled"
+          },
           "game_language": {
             "anyOf": [
               {
@@ -3309,7 +3320,7 @@
                 "type": "null"
               }
             ],
-            "description": "Writing both notes now; null on error"
+            "description": "Writing both notes now; null on error and with the AI features off"
           },
           "plan_error": {
             "anyOf": [
@@ -6291,6 +6302,11 @@
       },
       "SetupStatus": {
         "properties": {
+          "ai_enabled": {
+            "description": "The features that use a language model are on",
+            "title": "Ai Enabled",
+            "type": "boolean"
+          },
           "campaign": {
             "anyOf": [
               {
@@ -6400,7 +6416,8 @@
           "system_language",
           "game_path",
           "game_language",
-          "campaign"
+          "campaign",
+          "ai_enabled"
         ],
         "title": "SetupStatus",
         "type": "object"
@@ -10112,7 +10129,7 @@
     },
     "/api/campaigns/{campaign}/sessions/{session_id}/journal": {
       "get": {
-        "description": "The drafts and what writing both notes now would send and cost (an estimate: the\ntokens are counted from the characters).",
+        "description": "The drafts and what writing both notes now would send and cost (an estimate: the\ntokens are counted from the characters). With the AI features off (M4-10), the drafts\nonly.",
         "operationId": "status_api_campaigns__campaign__sessions__session_id__journal_get",
         "parameters": [
           {
@@ -13877,7 +13894,7 @@
     },
     "/api/setup/config": {
       "put": {
-        "description": "Change the global configuration and save it; only the fields sent are touched.",
+        "description": "Change the global configuration and save it; only the fields sent are touched. The AI\nfeatures cannot be turned off while a journal is being written (409 ``ai_busy``).",
         "operationId": "update_config_api_setup_config_put",
         "requestBody": {
           "content": {

@@ -8,10 +8,10 @@ from typing import Any
 from fastapi import APIRouter
 from starlette.concurrency import run_in_threadpool
 
-from bg3chronicles.api.deps import Ctx
+from bg3chronicles.api.deps import AI, Ctx
 from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import LlmCheck, LlmKey, LlmSettingsUpdate, LlmStatus
-from bg3chronicles.write import keys, llm, pricing
+from bg3chronicles.write import ai, keys, llm, pricing
 
 router = APIRouter(prefix="/llm", tags=["llm"])
 
@@ -58,6 +58,7 @@ async def status(ctx: Ctx) -> dict[str, Any]:
 async def update_settings(req: LlmSettingsUpdate, ctx: Ctx) -> dict[str, Any]:
     cfg = ctx.config
     sent = req.model_fields_set
+    await run_in_threadpool(ai.settle, cfg)  # going back to the defaults keeps the features on
     if "provider" in sent:
         if req.provider != cfg.llm_provider and "model" not in sent:
             cfg.llm_model = None  # another provider's model makes no sense
@@ -89,6 +90,8 @@ async def put_key(provider: str, req: LlmKey, ctx: Ctx) -> dict[str, Any]:
 
 @router.delete("/keys/{provider}", response_model=LlmStatus)
 async def delete_key(provider: str, ctx: Ctx) -> dict[str, Any]:
+    if await run_in_threadpool(ai.settle, ctx.config):  # the key may be all that says "on"
+        ctx.save_config()
     try:
         await run_in_threadpool(keys.delete, provider)
     except keys.SecretError as err:
@@ -105,7 +108,7 @@ def error(err: llm.LLMError) -> ApiError:
     return ApiError(status_code, err.code, **err.params)
 
 
-@router.post("/check", response_model=LlmCheck)
+@router.post("/check", response_model=LlmCheck, dependencies=AI)
 async def check(ctx: Ctx) -> dict[str, Any]:
     """Try the key, the address and the model without paying for a reply: Anthropic counts the
     tokens of a word, OpenAI reads the model, Ollama lists its models."""

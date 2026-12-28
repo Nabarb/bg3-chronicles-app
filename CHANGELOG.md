@@ -140,6 +140,9 @@ All notable changes to BG3 Chronicles. The format follows
 
 ### Changed
 
+- **AI switch:** the features that use a language model are behind one switch in Settings → AI
+  features (`bg3c llm on|off`), off on a new install and on for whoever already used one. Off,
+  nothing calls a model or offers to; settings, keys and journals stay.
 - Quest titles on the timeline come from the saves' texts: before, real saves showed the quests'
   ids.
 

@@ -106,7 +106,10 @@ journal, the session's material goes to them. The window talks only to a server 
 on `127.0.0.1`, protected by a token.
 
 **Which language model should write the journal?**
-**Settings → Writing the journal** offers four choices. **Claude** (Anthropic) and **OpenAI**
+The features that use a language model are off until you turn them on in **Settings → AI
+features**; if you already used one they stay on. Turned off, the app calls no model and hides
+what would use it, while your settings, keys and journals stay; transcription works either way.
+Once on, the same page offers four choices. **Claude** (Anthropic) and **OpenAI**
 write the best text and cost a little per session: the settings show the price per million
 tokens, and before sending the app tells you how much it may cost. They need an API key: from
 the Claude Console (platform.claude.com) or platform.openai.com; paste it in the settings, it is
