@@ -55,6 +55,7 @@ class Tail:
     rows: dict[int, Row] = dataclasses.field(default_factory=dict)
     part: str = ""  # the last part read
     written: float = 0.0
+    save_at: float | None = None  # the last "Running -> Save" marker (Unix seconds)
 
     @property
     def name(self) -> str:
@@ -83,7 +84,12 @@ class Tail:
             if i == len(parts) - 1 and not text.endswith("\n"):
                 break
             for n, row in chron.parse_lines(text):
-                self.rows.setdefault(n, row)
+                if n in self.rows:
+                    continue
+                self.rows[n] = row
+                if row[0].get("k") == "game_state" and row[0].get("to") == "Save":
+                    when = chron.at(row[0])
+                    self.save_at = when.timestamp() if when else self.save_at
             self.part, self.written = name, mtime
         return len(self.rows) - before
 
@@ -163,6 +169,12 @@ class LiveLog:
             if tail is None or not tail.rows or not self._recent(tail.written):
                 return None
             return dataclasses.replace(tail, rows=dict(tail.rows))
+
+    def save_marker(self) -> float | None:
+        """When the game last began a save, as the log says (Unix seconds): the capture asks
+        (M4-03, ADR-018)."""
+        tail = self._tail
+        return tail.save_at if tail is not None else None
 
     def tick(self) -> None:
         """One poll (the thread calls it; tests call it by hand)."""

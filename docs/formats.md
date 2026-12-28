@@ -971,7 +971,10 @@ at start is not captured. A verified copy goes to the campaign of the library th
 playthrough (`run_id`), with `capture` on, not archived and its folder there (the open one first
 among several); with none, to the open campaign if it has no playthrough yet; otherwise nowhere
 (`unassigned`). There it is imported as a `capture` job like a save from the browser, with
-`origin: capture`; a save already in the campaign is a `duplicate`. Captured snapshots are kept
+`origin: capture`; a save already in the campaign is a `duplicate`. With the logger (M4-03) the
+`Running -> Save` marker says that a save is coming: for 30 s the slots are looked at every 250 ms
+and the snapshot gets `origin: capture_log`. The marker never decides, since the file is complete
+only 6 to 9 s after it: the rules above hold as they are, and are all there is without a log. Captured snapshots are kept
 like the others and never deleted automatically: about 25 MB each, 4–5 per session.
 `GET /api/capture`: `running`, `savegames_dir`, `slots` (watched) and `events` (the last 20:
 `at`, `slot`, `status` `imported` | `duplicate` | `importing` | `unassigned` | `failed` | `error`,

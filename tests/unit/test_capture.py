@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import os
 import time
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +16,8 @@ import pytest
 from bg3chronicles import campaign, capture, config
 from bg3chronicles.api.routers import capture as capture_api
 from bg3chronicles.capture import (
+    EXPECT_S,
+    FAST_S,
     LSV,
     OLD,
     WEBP,
@@ -25,6 +29,7 @@ from bg3chronicles.capture import (
     stage,
 )
 from bg3chronicles.config import CampaignEntry, Config
+from bg3chronicles.live import LiveLog
 from bg3chronicles.snapshots import SnapshotStore
 from tests.synth.save import build_save
 from tests.unit.test_api import AUTH, make, wait
@@ -290,6 +295,98 @@ def test_the_thread_runs_and_stops(tmp_path: Path) -> None:
     assert svc.running
     svc.stop()
     assert not svc.running
+
+
+# ----------------------------------------------------------------------------- the log's marker
+
+
+def test_the_marker_announces_and_never_decides(tmp_path: Path) -> None:
+    root = tmp_path / "Story"
+    slot = new_slot(root)
+    clock, wall = Clock(), Clock()
+    marks: list[float | None] = [None]
+    got: list[bool] = []
+
+    def deliver(staged: Staged) -> dict[str, Any]:
+        got.append(staged.marked)
+        staged.discard()
+        return {"status": "importing"}
+
+    svc = CaptureService(lambda: root, deliver, staging=tmp_path, clock=clock,
+                         marker=lambda: marks[-1], wall=wall)  # fmt: skip
+    svc.tick()
+    assert not svc.expecting
+    marks.append(wall.t)  # Running -> Save: the old file is still in place
+    assert svc.expecting
+    for _ in range(12):
+        svc.tick()
+        clock.t += 0.25
+        wall.t += 0.25
+    assert not got
+    game_save(slot, 1)
+    svc.tick()
+    clock.t += 1.9
+    svc.tick()
+    assert not got  # still the two seconds of quiet
+    clock.t += 0.2
+    svc.tick()
+    assert got == [True] and not svc.expecting  # served: back to the slow pace
+    game_save(slot, 2)  # a save the log did not announce
+    for _ in range(4):
+        svc.tick()
+        clock.t += 1
+    assert got == [True, False]
+    marks.append(wall.t)
+    wall.t += EXPECT_S
+    assert not svc.expecting  # announced long ago: a save of another kind of game
+
+
+def test_the_pace_follows_the_marker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[float] = []
+    marks: list[float] = [1000.0]
+    svc = CaptureService(lambda: None, lambda s: {}, marker=lambda: marks[-1],
+                         wall=lambda: 1005.0 if len(waits) < 1 else 2000.0)  # fmt: skip
+
+    def wait(seconds: float) -> bool:
+        waits.append(seconds)
+        if len(waits) == 2:
+            svc._stop.set()
+        return True
+
+    monkeypatch.setattr(svc._stop, "wait", wait)
+    svc._run()
+    assert waits == [FAST_S, svc.interval]
+
+
+def test_the_log_gives_the_marker(tmp_path: Path) -> None:
+    folder = tmp_path / "chronicle" / "20261216214741"
+    folder.mkdir(parents=True)
+    line = '{"k": "game_state", "to": "%s", "n": %d, "clock": "2026-12-16 22:35:%02d.4200000"}\n'
+    (folder / "part-0000.jsonl").write_text(line % ("Running", 0, 1), "utf-8")
+    _, ctx = make(tmp_path, chronicle_root=lambda: tmp_path / "chronicle")
+    svc = capture_api.start(ctx)
+    assert svc.marker() is None  # no reader
+    ctx.live = LiveLog(ctx.chronicle_root)
+    assert svc.marker() is None  # no sitting
+    ctx.live.tick()
+    assert svc.marker() is None  # no save yet
+    (folder / "part-0001.jsonl").write_text(line % ("Save", 1, 31), "utf-8")
+    ctx.live.tick()
+    svc.stop()
+    when = datetime(2026, 12, 16, 22, 35, 31, 420000, tzinfo=UTC)
+    assert svc.marker() == when.timestamp()
+
+
+def test_an_announced_save_says_so(tmp_path: Path) -> None:
+    root = tmp_path / "Story"
+    slot = new_slot(root)
+    store = SnapshotStore.open(tmp_path / "A")
+    c, ctx = make(tmp_path, campaign=store, savegames=lambda: root)
+    with c:
+        staged = replace(stage(slot / LSV, tmp_path), marked=True)
+        done = capture_api.deliver(ctx, staged)
+        assert wait(c, done["job"])["result"]["status"] == "imported"
+        assert store.snapshots()[0]["origin"] == "capture_log"
 
 
 # ----------------------------------------------------------------------------- routing

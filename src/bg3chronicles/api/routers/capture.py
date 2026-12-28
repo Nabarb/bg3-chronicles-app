@@ -1,7 +1,7 @@
 """Capture of the Honour Mode slot (M3-03, ADR-018): the service started with the window, and its
 status. Every verified copy becomes a ``capture`` job in the campaign that follows its playthrough,
 so the shared jobs panel shows it with the campaign's name; the copy is imported like a save from
-the browser, with ``origin: capture``."""
+the browser, with ``origin: capture``, or ``capture_log`` when the log announced it (M4-03)."""
 
 from __future__ import annotations
 
@@ -38,7 +38,8 @@ def deliver(ctx: AppContext, staged: Staged) -> dict[str, Any]:
     def body(report: Any, token: Any) -> Any:
         try:
             return store.import_save(staged.lsv, progress=report, cancel=token,
-                                     origin="capture", **inputs)  # fmt: skip
+                                     origin="capture_log" if staged.marked else "capture",
+                                     **inputs)  # fmt: skip
         finally:
             staged.discard()
 
@@ -49,7 +50,11 @@ def deliver(ctx: AppContext, staged: Staged) -> dict[str, Any]:
 
 def start(ctx: AppContext) -> CaptureService:
     """The capture of a real run, started; it lives as long as the app."""
-    return CaptureService(ctx.savegames, lambda staged: deliver(ctx, staged)).start()
+
+    def marker() -> float | None:
+        return ctx.live.save_marker() if ctx.live else None  # the log, when there is one (M4-02)
+
+    return CaptureService(ctx.savegames, lambda staged: deliver(ctx, staged), marker=marker).start()
 
 
 def _event(ctx: AppContext, event: dict[str, Any]) -> dict[str, Any]:

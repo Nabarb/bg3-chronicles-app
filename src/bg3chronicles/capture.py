@@ -18,6 +18,11 @@ Rules (ADR-018):
    discarded and tried again at the next poll; after ``attempts`` failures on the same save it is
    given up (``failed``). A save that does not pass never reaches a campaign.
 
+With the logger (M4-03), its ``Running → Save`` marker says that a save is coming: for
+``EXPECT_S`` the slots are looked at every ``FAST_S``, and the copy is known as announced
+(``marked``). The marker never decides: the file is complete only 6 to 9 s after it, and rules
+1 to 4 hold as they are.
+
 The slot as found when the watcher starts is not captured: a snapshot deleted on purpose does not
 come back at every start. The game's files are only read.
 """
@@ -32,7 +37,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -51,6 +56,8 @@ STAGING_PREFIX = "bg3c-capture-"
 INTERVAL_S = 1.0
 SETTLE_S = 2.0
 ATTEMPTS = 3
+EXPECT_S = 30.0  # after a save marker: the file is there after 6 to 9 s, plus settle and copy
+FAST_S = 0.25
 _CHUNK = 1 << 20
 
 Stamp = tuple[int, int]  # size, mtime_ns of the .lsv
@@ -143,6 +150,7 @@ class Staged:
     lsv: Path
     sha256: str
     size: int
+    marked: bool = False  # the Chronicle log announced this save (M4-03)
 
     def discard(self) -> None:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -243,6 +251,8 @@ class CaptureService:
         settle: float = SETTLE_S,
         staging: Path | None = None,
         clock: Callable[[], float] = time.monotonic,
+        marker: Callable[[], float | None] = lambda: None,
+        wall: Callable[[], float] = time.time,
     ) -> None:
         self.savegames = savegames
         self.deliver = deliver
@@ -250,6 +260,9 @@ class CaptureService:
         self.settle = settle
         self.staging = staging
         self.clock = clock
+        self.marker = marker  # when the game last began a save, from the log (Unix seconds)
+        self.wall = wall
+        self._served: float | None = None  # the marker whose save was already copied
         self.events: deque[dict[str, Any]] = deque(maxlen=20)
         self._watchers: dict[Path, SlotWatcher] = {}
         self._stop = threading.Event()
@@ -278,13 +291,22 @@ class CaptureService:
         if self._thread is not None:
             self._thread.join(timeout)
 
+    @property
+    def expecting(self) -> bool:
+        """The log announced a save, less than ``EXPECT_S`` ago, that was not copied yet."""
+        at = self.marker()
+        return at is not None and at != self._served and 0 <= self.wall() - at < EXPECT_S
+
     def _run(self) -> None:
         while not self._stop.is_set():
+            wait = self.interval
             try:
                 self.tick()
+                if self.expecting:
+                    wait = min(FAST_S, wait)
             except Exception:  # never let one bad poll end the capture
                 log.exception("capture poll failed")
-            self._stop.wait(self.interval)
+            self._stop.wait(wait)
 
     def _event(self, slot: Path, status: str, **fields: Any) -> dict[str, Any]:
         event = {"at": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
@@ -316,6 +338,9 @@ class CaptureService:
                     self._event(w.slot, "failed", detail=err.detail)
                 continue
             w.done("captured")
+            if self.expecting:
+                staged = replace(staged, marked=True)
+                self._served = self.marker()
             try:
                 result = self.deliver(staged)
             except Exception as err:

@@ -140,6 +140,7 @@ All notable changes to BG3 Chronicles. The format follows
 - **In game:** with the BG3Chronicle logger installed, the campaign page follows the game while you
   play: the combat under way, kills, downs and deaths, the latest events and the last save. A
   session that already has the evening's log follows it too, without importing it again.
+  When the log says that the game is saving, the capture of the Honour Mode slot watches closely.
 
 ### Changed
 
