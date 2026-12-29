@@ -5,7 +5,8 @@
 -- Can be loaded two ways:
 --   1. as a normal SE mod (BootstrapServer.lua requires this file)
 --   2. injected from the SE console with no mod in the load order (see console_bootstrap.lua)
--- Osiris signatures checked against the campaign's StorySave (game 4.1.1).
+-- Osiris signatures: `bg3c logger check-signatures <save>` checks them against the story in a save
+-- (all found in game 4.1.1.6995620 to 4.1.1.7854485). Run it after every game patch.
 
 local C = rawget(_G, "BG3Chronicle") or {}
 _G.BG3Chronicle = C
@@ -14,7 +15,7 @@ if C.loaded then
     return C
 end
 C.loaded = true
-C.version = "0.3.0"
+C.version = "0.4.0"
 C.buffer = {}
 C.part = 0
 C.lines = 0
@@ -167,7 +168,6 @@ end)
 on("KilledBy", 4, function(def, owner, att, action)
     C.log("kill", { target = who(def), by = who(owner), via = (guid(att) ~= guid(owner)) and who(att) or nil, action = action })
 end)
-on("Downed", 1, function(ch) C.log("downed", { who = who(ch) }) end)
 on("Dying", 1, function(ch) if isParty(ch) then C.log("dying", { who = who(ch) }) end end)
 on("Died", 1, function(ch) C.log("died", { who = who(ch) }) end)
 on("Resurrected", 1, function(ch) C.log("resurrected", { who = who(ch), hp = hp(ch) }) end)
@@ -198,8 +198,8 @@ on("StatusApplied", 4, function(obj, status, causee, action)
 end)
 
 -- ---------- rolls, dialog, approval ----------
-on("RollResult", 4, function(evt, roller, subject, result)
-    C.log("roll", { event = evt, who = who(roller), subject = guid(subject), result = result })
+on("RollResult", 6, function(evt, roller, subject, result, _, criticality)
+    C.log("roll", { event = evt, who = who(roller), subject = guid(subject), result = result, criticality = criticality })
 end)
 on("DialogStarted", 2, function(dialog, inst) C.log("dialog_start", { dialog = dialog, instance = inst }) end)
 on("DialogEnded", 2, function(dialog, inst) C.log("dialog_end", { dialog = dialog, instance = inst }) end)
@@ -277,7 +277,9 @@ pcall(function()
     end)
 end)
 
-C.log("session_start", { version = C.version, session = C.session })
+C.log("session_start", { version = C.version, session = C.session,
+                         game = try(function() return Ext.Utils.GameVersion() end),
+                         se = try(function() return Ext.Utils.Version() end) })
 C.flush()
 Ext.Utils.Print("[Chronicle] v" .. C.version .. " logging to Script Extender/chronicle/" .. C.session)
 return C

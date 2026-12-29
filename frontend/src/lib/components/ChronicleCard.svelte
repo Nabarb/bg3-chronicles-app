@@ -36,7 +36,8 @@
   }
 
   function line(l: Log): string {
-    return t('chronicle_log_line', { from: time(l.first), to: time(l.last), lines: l.lines, version: l.version ?? '?' })
+    const text = t('chronicle_log_line', { from: time(l.first), to: time(l.last), lines: l.lines, version: l.version ?? '?' })
+    return l.game ? `${text} · ${t('chronicle_log_game', { version: l.game })}` : text
   }
 
   function total(counts: Record<string, number>): number {
@@ -74,6 +75,14 @@
   }
 </script>
 
+{#snippet versionNote(l: Log)}
+  {#if l.version_status === 'newer'}
+    <span class="warn small" data-testid="chronicle-version">{t('chronicle_version_newer')}</span>
+  {:else if l.version_status === 'unknown'}
+    <span class="warn small" data-testid="chronicle-version">{t('chronicle_version_unknown')}</span>
+  {/if}
+{/snippet}
+
 {#if data}
   <section class="card">
     <h2>{t('chronicle_title')}</h2>
@@ -84,6 +93,7 @@
         {#each data.logs as l (l.log)}
           <li>
             <span class="num">{line(l)}</span>
+            {@render versionNote(l)}
             <button class="link" disabled={busy} onclick={() => remove(l.log)}>{t('chronicle_remove')}</button>
           </li>
         {/each}
@@ -109,6 +119,7 @@
           {#each others as a (a.log)}
             <li>
               <span class="num">{line(a)}</span>
+              {@render versionNote(a)}
               {#if a.session}
                 <span class="muted">{t('chronicle_elsewhere', { session: a.session })}</span>
               {:else}
@@ -151,5 +162,8 @@
   }
   .small {
     font-size: 12px;
+  }
+  .warn {
+    color: var(--warn, var(--bad));
   }
 </style>

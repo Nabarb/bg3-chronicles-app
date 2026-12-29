@@ -36,7 +36,7 @@ import os
 import re
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from bg3chronicles.campaign import CampaignConfig
 from bg3chronicles.fileshare import open_shared
@@ -49,7 +49,10 @@ EVENTS = "events"
 FILE = "chronicle.jsonl"
 SITTING = re.compile(r"^\d{14}$")
 PART = re.compile(r"^part-\d{4,}\.jsonl$")
-KNOWN_VERSIONS = ("0.2.0", "0.3.0")  # 0.3.0 (M3-16): game_clock, shutdown, engine
+# oldest first. 0.3.0 (M3-16): game_clock, shutdown, engine; 0.4.0 (M4-07): the game's version
+KNOWN_VERSIONS = ("0.1.0", "0.2.0", "0.3.0", "0.4.0")
+VersionStatus = Literal["known", "newer", "unknown"]
+_RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 NEAR = intervals.EVENING_GAP  # a sitting this close to a session's interval belongs to it
 ACTORS = ("who", "by", "target", "via", "companion", "toward", "victim")
 _RAW = ("k", "t", "clock", "ms", "n")
@@ -65,6 +68,16 @@ def default_root(env: Mapping[str, str] = os.environ) -> Path | None:
     if not base:
         return None
     return Path(base) / "Larian Studios" / "Baldur's Gate 3" / "Script Extender" / DIR
+
+
+def version_status(version: str | None) -> VersionStatus:
+    """Whether this app knows the logger that wrote a log: ``newer`` than the last one it knows
+    (update the app), or ``unknown`` (no version, or none ever released)."""
+    if version in KNOWN_VERSIONS:
+        return "known"
+    m = _RELEASE.match(version or "")
+    last = tuple(int(n) for n in KNOWN_VERSIONS[-1].split("."))
+    return "newer" if m and tuple(int(n) for n in m.groups()) > last else "unknown"
 
 
 def at(record: Mapping[str, Any]) -> datetime.datetime | None:
@@ -120,10 +133,12 @@ class Sitting:
     last: str | None
     version: str | None
     saves: list[str]  # the "Running -> Save" markers, UTC with milliseconds
+    game: str | None = None  # the game's version, from logger 0.4.0
 
     def entry(self, sha256: str | None = None) -> dict[str, Any]:
         return {"log": self.name, "lines": self.lines, "first": self.first, "last": self.last,
-                "version": self.version, "saves": self.saves, "sha256": sha256}  # fmt: skip
+                "version": self.version, "game": self.game, "saves": self.saves,
+                "sha256": sha256}  # fmt: skip
 
 
 def sitting(folder: Path) -> Sitting:
@@ -133,7 +148,8 @@ def sitting(folder: Path) -> Sitting:
 def describe(folder: Path, rows: list[tuple[dict[str, Any], str]]) -> Sitting:
     """A sitting from its lines, already read."""
     times = [w for rec, _ in rows if (w := at(rec)) is not None]
-    version = next((r.get("version") for r, _ in rows if r.get("k") == "session_start"), None)
+    start = next((r for r, _ in rows if r.get("k") == "session_start"), {})
+    version, game = start.get("version"), start.get("game")
     marks = [rec for rec, _ in rows if rec.get("k") == "game_state" and rec.get("to") == "Save"]
     saves = [intervals.iso_ms(w) for rec in marks if (w := at(rec)) is not None]
     return Sitting(
@@ -144,6 +160,7 @@ def describe(folder: Path, rows: list[tuple[dict[str, Any], str]]) -> Sitting:
         last=intervals.iso_ms(max(times)) if times else None,
         version=version if isinstance(version, str) else None,
         saves=saves,
+        game=game if isinstance(game, str) else None,
     )
 
 

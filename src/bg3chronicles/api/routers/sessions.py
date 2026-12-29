@@ -393,10 +393,14 @@ def audio_url(session_id: str, number: int, ctx: Ctx, scope: CampaignScope) -> d
 
 def _chronicle(ctx: AppContext, store: SessionStore, session_id: str) -> dict[str, Any]:
     folder = ctx.chronicle_root()
+
+    def known(logs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [{**lg, "version_status": chron.version_status(lg.get("version"))} for lg in logs]
+
     return {
         "folder": str(folder) if folder else None,
-        "logs": store.get(session_id).get("logs") or [],
-        "available": chron.available(store, folder),
+        "logs": known(store.get(session_id).get("logs") or []),
+        "available": known(chron.available(store, folder)),
         "summary": chron.summary(chron.events(store, session_id)),
     }
 

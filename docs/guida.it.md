@@ -166,6 +166,11 @@ giocate, la pagina Campagna mostra una scheda **In gioco** che segue il log, sul
 logger non registra, l'app lo dice in cima a ogni pagina, con la riga da incollare; l'avviso si
 spegne in **Impostazioni**.
 
+**Il gioco è stato aggiornato: il logger funziona ancora?**
+Aggiorna lo Script Extender, carica la campagna e salva una volta, poi lancia
+`bg3c logger check-signatures` con il nome della cartella di quel salvataggio (`bg3c saves` li
+elenca). Dice quali eventi il gioco non ha più, o ha cambiato, e che cosa perde il log senza.
+
 **Devo creare ogni sessione a mano?**
 No. La pagina Sessioni elenca le **serate senza sessione**: salvataggi e log di Chronicle a meno
 di tre ore l'uno dall'altro fanno una serata. **Crea la sessione** la trasforma in una sessione

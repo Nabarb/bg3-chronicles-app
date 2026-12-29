@@ -13,6 +13,7 @@ import pytest
 from bg3chronicles import config, gameprocess, health
 from bg3chronicles.config import Config
 from bg3chronicles.live import LiveLog, Tail
+from bg3chronicles.sessions.chronicle import KNOWN_VERSIONS
 from tests.unit.test_api import AUTH, make
 from tests.unit.test_capture import new_slot
 from tests.unit.test_live import NAME, Clock, Game
@@ -28,7 +29,9 @@ def root(tmp_path: Path) -> Path:
     return folder
 
 
-def sitting(root: Path, version: str = "0.3.0", ended: bool = False) -> tuple[Clock, Tail]:
+def sitting(
+    root: Path, version: str = KNOWN_VERSIONS[-1], ended: bool = False
+) -> tuple[Clock, Tail]:
     clock = Clock()
     game = Game(root, clock)
     lines = [START | {"version": version}]
@@ -77,7 +80,7 @@ def test_last_night_s_log_does_not_count(root: Path) -> None:
 def test_recording(root: Path) -> None:
     _, tail = sitting(root)
     h = health.check(root, tail.written - 600, tail, now=tail.written + 300)
-    assert h == health.Health(True, None, None, "0.3.0", NAME)
+    assert h == health.Health(True, None, None, KNOWN_VERSIONS[-1], NAME)
 
 
 def test_recording_without_the_script_is_fine(root: Path) -> None:
@@ -111,7 +114,7 @@ def test_a_save_the_log_did_not_see(root: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("version", "problem"), [("0.2.0", "outdated"), ("0.1.0", "unknown"), ("9.0.0", "unknown")]
+    ("version", "problem"), [("0.3.0", "outdated"), ("0.0.1", "unknown"), ("9.0.0", "unknown")]
 )
 def test_versions(root: Path, version: str, problem: str) -> None:
     _, tail = sitting(root, version)

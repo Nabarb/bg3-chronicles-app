@@ -1145,6 +1145,18 @@
             "description": "First event, UTC with milliseconds",
             "title": "First"
           },
+          "game": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Game version, from logger 0.4.0",
+            "title": "Game"
+          },
           "last": {
             "anyOf": [
               {
@@ -1197,6 +1209,16 @@
             ],
             "description": "Logger version",
             "title": "Version"
+          },
+          "version_status": {
+            "description": "Whether this app knows that logger; newer: than the last it knows (M4-07)",
+            "enum": [
+              "known",
+              "newer",
+              "unknown"
+            ],
+            "title": "Version Status",
+            "type": "string"
           }
         },
         "required": [
@@ -1205,6 +1227,7 @@
           "first",
           "last",
           "version",
+          "version_status",
           "saves"
         ],
         "title": "ChronicleLog",
@@ -1223,6 +1246,18 @@
             ],
             "description": "First event, UTC with milliseconds",
             "title": "First"
+          },
+          "game": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Game version, from logger 0.4.0",
+            "title": "Game"
           },
           "last": {
             "anyOf": [
@@ -1300,6 +1335,16 @@
             ],
             "description": "Logger version",
             "title": "Version"
+          },
+          "version_status": {
+            "description": "Whether this app knows that logger; newer: than the last it knows (M4-07)",
+            "enum": [
+              "known",
+              "newer",
+              "unknown"
+            ],
+            "title": "Version Status",
+            "type": "string"
           }
         },
         "required": [
@@ -1308,6 +1353,7 @@
           "first",
           "last",
           "version",
+          "version_status",
           "saves",
           "session",
           "proposed"
