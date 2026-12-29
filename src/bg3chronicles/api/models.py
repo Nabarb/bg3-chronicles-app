@@ -849,9 +849,12 @@ class ChronicleHit(BaseModel):
 
 class ChronicleMvp(BaseModel):
     who: str
-    share: float = Field(description="Average share of the party's kills and damage, 0 to 1")
+    share: float = Field(
+        description="Average share of the party's kills, damage and healing, 0 to 1"
+    )
     kills: int
     dealt: int
+    healed: int
 
 
 class ChronicleMost(BaseModel):
@@ -875,6 +878,7 @@ class ChronicleCombat(BaseModel):
     downed: list[str]
     died: list[str]
     dealt: dict[str, int]
+    healed: dict[str, int]
     strongest: ChronicleHit | None
 
 
@@ -898,6 +902,7 @@ class ChronicleSummary(BaseModel):
     to: str | None
     kills: dict[str, int]
     dealt: dict[str, int]
+    healed: dict[str, int] = Field(description="Hit points given back with spells")
     taken: dict[str, int]
     friendly: dict[str, int] = Field(description="Damage to the party's own")
     misses: dict[str, int]

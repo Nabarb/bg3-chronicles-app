@@ -8,7 +8,7 @@
   let { summary: s }: { summary: Schemas['ChronicleSummary'] } = $props()
 
   type Counts = Record<string, number>
-  const COLUMNS = ['kills', 'dealt', 'taken', 'misses', 'downed', 'died', 'friendly'] as const
+  const COLUMNS = ['kills', 'dealt', 'healed', 'taken', 'misses', 'downed', 'died', 'friendly'] as const
 
   const people = $derived(
     [...new Set(COLUMNS.flatMap((c) => Object.keys(s[c])))].sort(

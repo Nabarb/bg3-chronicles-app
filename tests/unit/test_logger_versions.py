@@ -80,6 +80,7 @@ def sitting_of(version: str) -> list[dict[str, Any]]:
         lines.append(("game_clock", {**CLOCK, "state": "Running"}))
         lines.append(("shutdown", {**CLOCK, "state": "Running"}))
     if number >= (0, 4):
+        lines.append(("hp", {"who": HERO, "hp": [12, 12], "percent": 100.0}))
         start.update(game="v4.1.1.1", se=30)
         next(d for k, d in lines if k == "roll")["criticality"] = 0
     return [rec(i, f"2026-12-03 21:30:{i:02d}.0000000", k, **d)
@@ -99,6 +100,7 @@ def consumed() -> set[str]:
         combats.summary,
         combats.Fights,
         combats.is_down,
+        combats._Healing,
         events.from_log,
         atlas.minor,
         atlas,
@@ -149,6 +151,7 @@ def test_every_kind_of_every_version(store: SessionStore, tmp_path: Path, versio
     assert {e["kind"] for e in atlas.minor(evs, sid, C.people(None))} >= {"dialog", "item"}
     s = C.summary(evs)
     assert s["kills"] == {"Annie": 1} and s["dealt"] == {"Annie": 7} and s["gold"] == {"Annie": 5}
+    assert s["healed"] == {}
 
 
 def test_version_status() -> None:

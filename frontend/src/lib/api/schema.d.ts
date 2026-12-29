@@ -2427,6 +2427,10 @@ export interface components {
             foes: {
                 [key: string]: number;
             };
+            /** Healed */
+            healed: {
+                [key: string]: number;
+            };
             /** Killers */
             killers: {
                 [key: string]: number;
@@ -2553,11 +2557,13 @@ export interface components {
         ChronicleMvp: {
             /** Dealt */
             dealt: number;
+            /** Healed */
+            healed: number;
             /** Kills */
             kills: number;
             /**
              * Share
-             * @description Average share of the party's kills and damage, 0 to 1
+             * @description Average share of the party's kills, damage and healing, 0 to 1
              */
             share: number;
             /** Who */
@@ -2653,6 +2659,13 @@ export interface components {
             from: string | null;
             /** Gold */
             gold: {
+                [key: string]: number;
+            };
+            /**
+             * Healed
+             * @description Hit points given back with spells
+             */
+            healed: {
                 [key: string]: number;
             };
             /** Kills */

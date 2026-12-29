@@ -284,6 +284,7 @@ def log_facts(numbers: dict[str, Any], start: str | None) -> list[dict[str, Any]
             "downs": _times(dict(Counter(f["downed"]))),
             "deaths": _times(dict(Counter(f["died"]))),
             "damage": f["dealt"],
+            "healing": f["healed"],
             "strongest_hit": _hit(f["strongest"]),
             "unfinished": f["end"] is None,
             "reloaded": f["undone"],
@@ -295,12 +296,13 @@ def log_facts(numbers: dict[str, Any], start: str | None) -> list[dict[str, Any]
     mvp = numbers["mvp"]
     stats = {
         "kind": "session_stats",
-        "mvp": {"who": mvp["who"], "kills": mvp["kills"], "damage": mvp["dealt"]} if mvp else None,
+        "mvp": {"who": mvp["who"], "kills": mvp["kills"], "damage": mvp["dealt"],
+                **({"healing": mvp["healed"]} if mvp["healed"] else {})} if mvp else None,
         "most_downs": numbers["most_downed"],
         "strongest_hit": _hit(numbers["strongest"]),
         **{key: numbers[source] for key, source in (
-            ("kills", "kills"), ("damage", "dealt"), ("downs", "downed"), ("deaths", "died"),
-            ("friendly_fire", "friendly"))},
+            ("kills", "kills"), ("damage", "dealt"), ("healing", "healed"),
+            ("downs", "downed"), ("deaths", "died"), ("friendly_fire", "friendly"))},
     }  # fmt: skip
     if len(stats := {k: v for k, v in stats.items() if v}) > 1:
         found.append({**stats, "path": "log"})

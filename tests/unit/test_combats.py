@@ -86,7 +86,7 @@ def test_two_fights_at_once() -> None:
                                                                           "count": 1}  # fmt: skip
     assert s["friendly"] == {"Annie": 11} and s["dealt"] == {"Nab": 34, "Annie": 27}
     assert s["taken"] == {"Nab": 13} and s["kills"] == {"Annie": 2}
-    assert s["mvp"] == {"who": "Annie", "share": 0.721, "kills": 2, "dealt": 27}
+    assert s["mvp"] == {"who": "Annie", "share": 0.721, "kills": 2, "dealt": 27, "healed": 0}
     # the campaign's timeline splits them the same way
     one, two = [e["data"] for e in events.from_log(SPLIT, "s") if e["kind"] == "combat"]
     assert (one["rounds"], one["kills"], one["downed"]) == (3, 1, 1)
@@ -113,6 +113,56 @@ def test_edges() -> None:
     s = combats.summary(cut)
     assert s["combats"][0]["kills"] == 0 and s["kills"] == {"Nab": 1}
     assert s["mvp"]["share"] == 1.0
+
+
+def test_healing_estimated_from_turns_and_hits() -> None:
+    """A logger without ``hp`` lines: from the next reading after the spell."""
+    word = {"by": SHADOW, "spell": "Target_HealingWord"}
+    s = combats.summary(log(
+        ("21:00:00", "combat_start", {"combat": "a"}),
+        ("21:00:01", "turn", {"who": NAB, "hp": [10, 40]}),
+        ("21:00:01", "turn", {"who": ANNIE, "hp": [30, 30]}),
+        ("21:00:01", "turn", {"who": SHADOW, "hp": [5, 20]}),
+        ("21:00:02", "spell", {**word, "target": NAB, "action": 1}),
+        # a hit of two lines before the next turn: 14 left after 9, so there were 23
+        ("21:00:10.000", "hit", {"by": GHOUL, "target": NAB, "dmg": 6, "hp": [14, 40],
+                                 "action": 2}),
+        ("21:00:10.001", "hit", {"by": GHOUL, "target": NAB, "dmg": 3, "hp": [14, 40],
+                                 "action": 2}),
+        ("21:00:20", "turn", {"who": NAB, "hp": [30, 40]}),  # a potion: nobody's
+        ("21:01:00", "spell", {"by": SHADOW, "target": SHADOW, "spell": "Shout_HealingWord_Mass"}),
+        ("21:01:10", "turn", {"who": SHADOW, "hp": [9, 20]}),
+        ("21:01:10", "turn", {"who": ANNIE, "hp": [30, 30]}),  # nothing to heal
+        ("21:01:20", "hit", {"by": GHOUL, "target": ANNIE, "dmg": 10, "hp": [20, 30]}),
+        ("21:01:30", "turn", {"who": ANNIE, "hp": [25, 30]}),
+        ("21:02:00", "spell", {"by": NAB, "target": NAB, "spell": "Shout_SecondWind"}),
+        ("21:02:01", "turn", {"who": ANNIE, "hp": [28, 30]}),  # it heals only who casts it
+        ("21:02:02", "short_rest", {"who": NAB}),
+        ("21:02:03", "turn", {"who": NAB, "hp": [40, 40]}),
+        ("21:03:00", "kill", {"by": NAB, "target": GHOUL}),
+    ))  # fmt: skip
+    assert s["healed"] == {"Shadowheart": 17} and s["combats"][0]["healed"] == s["healed"]
+    # 17 of the 19 taken came back: nearly as heavy as the kills
+    assert s["mvp"] == {"who": "Nab", "share": 0.528, "kills": 1, "dealt": 0, "healed": 0}
+    facts = material.log_facts(s, None)
+    assert facts[0]["healing"] == facts[1]["healing"] == {"Shadowheart": 17}
+    assert "healing" not in facts[1]["mvp"]
+
+
+def test_healing_from_hit_point_lines() -> None:
+    """Logger 0.4.0: only the change within seconds of the spell, not what comes later."""
+    lay = {"by": SHADOW, "target": NAB, "spell": "Target_CureWounds"}
+    s = combats.summary(log(
+        ("21:00:00", "hp", {"who": NAB, "hp": [10, 40]}),
+        ("21:00:01", "hit", {"by": GHOUL, "target": NAB, "dmg": 5, "hp": [10, 40]}),
+        ("21:00:02", "spell", lay),
+        ("21:00:04", "hp", {"who": NAB, "hp": [22, 40]}),
+        ("21:01:00", "spell", lay),  # interrupted
+        ("21:02:00", "hp", {"who": NAB, "hp": [30, 40]}),  # a potion
+    ))  # fmt: skip
+    assert s["healed"] == {"Shadowheart": 12}
+    assert s["mvp"]["who"] == "Shadowheart" and s["mvp"]["healed"] == 12
+    assert material.log_facts(s, None) == []  # no fight
 
 
 def replayed() -> list[dict[str, Any]]:

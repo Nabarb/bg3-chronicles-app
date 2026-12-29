@@ -50,7 +50,7 @@ EVENTS = "events"
 FILE = "chronicle.jsonl"
 SITTING = re.compile(r"^\d{14}$")
 PART = re.compile(r"^part-\d{4,}\.jsonl$")
-# oldest first. 0.3.0 (M3-16): game_clock, shutdown, engine; 0.4.0 (M4-07): the game's version
+# oldest first. 0.3.0 (M3-16): game_clock, shutdown, engine; 0.4.0 (M4-07): hp, the game's version
 KNOWN_VERSIONS = ("0.1.0", "0.2.0", "0.3.0", "0.4.0")
 VersionStatus = Literal["known", "newer", "unknown"]
 _RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")

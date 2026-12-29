@@ -193,10 +193,10 @@ def test_import_normalize_and_summary(store: SessionStore, logs: Path) -> None:
         "log": "20261203212848", "n": 1, "start": "2026-12-03T21:30:00.000Z",
         "end": "2026-12-03T21:30:20.000Z", "seconds": 20, "undone": False, "rounds": 1,
         "kills": 1, "killers": {"Annie": 1}, "foes": {"Goblin": 1}, "downed": ["Shadowheart"],
-        "died": [], "dealt": {"Annie": 7}, "strongest": hit,
+        "died": [], "dealt": {"Annie": 7}, "healed": {}, "strongest": hit,
     }]  # fmt: skip
     assert summ["strongest"] == hit and summ["friendly"] == {}
-    assert summ["mvp"] == {"who": "Annie", "share": 1.0, "kills": 1, "dealt": 7}
+    assert summ["mvp"] == {"who": "Annie", "share": 1.0, "kills": 1, "dealt": 7, "healed": 0}
     assert summ["most_downed"] == {"who": ["Shadowheart"], "count": 1}
     assert C.summary([])["from"] is None
 

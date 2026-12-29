@@ -90,6 +90,7 @@ LISTENERS: tuple[Listener, ...] = (
     Listener("TurnStarted", 1, ("turn",)),
     Listener("TurnEnded", 1, ("turn_end",)),
     Listener("AttackedBy", 7, ("miss", "hit")),
+    Listener("HitpointsChanged", 2, ("hp",)),
     Listener("KilledBy", 4, ("kill",)),
     Listener("Dying", 1, ("dying",)),
     Listener("Died", 1, ("died",)),

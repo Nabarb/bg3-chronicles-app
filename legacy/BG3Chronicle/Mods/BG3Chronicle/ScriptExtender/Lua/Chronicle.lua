@@ -165,6 +165,14 @@ on("AttackedBy", 7, function(def, owner, att, dtype, amount, cause, action)
     C.log("hit", { target = who(def), by = who(owner), via = (guid(att) ~= guid(owner)) and who(att) or nil,
                    dmg = amount, type = dtype, cause = cause, action = action, hp = hp(def) })
 end)
+-- the party's hit points at every change: how much each healing gave back
+C.lastHp = {}
+on("HitpointsChanged", 2, function(obj, percent)
+    local g = guid(obj)
+    if C.lastHp[g] == percent or not isParty(g) then return end
+    C.lastHp[g] = percent
+    C.log("hp", { who = who(g), hp = hp(g), percent = percent })
+end)
 on("KilledBy", 4, function(def, owner, att, action)
     C.log("kill", { target = who(def), by = who(owner), via = (guid(att) ~= guid(owner)) and who(att) or nil, action = action })
 end)

@@ -464,6 +464,8 @@ played with 0.3.0.
 - `roll` (`event`, `who`, `subject`, `result`, `criticality`) is written at last: 0.1.0 to 0.3.0
   listened to `RollResult` with 4 parameters while the game has 6, so no log of theirs has a
   `roll`. `criticality` is the number of the game's `CRITICALITYTYPE`. Not played yet with 0.4.0.
+- `hp` (`who`, `hp`, `percent`): a party member's hit points at every change, from the game's
+  `HitpointsChanged`. How much a spell healed is no longer an estimate. Not played yet.
 - `downed` is gone: the game has no `Downed` event and no logger ever wrote one.
 
 **Downs (M4-06).** A character dropping to 0 hit points is a `status` line with `DOWNED`, in every
@@ -544,13 +546,20 @@ name.
 never stored. Per party member: `kills`, damage `dealt` to others and `taken`, `friendly` (damage to
 the party's own), `misses`, `downed`, `died`, `resurrected`, `gold`. Then:
 
-- `mvp`: the highest average of two shares, of the party's kills and of its damage (`share`, 0 to 1).
+- `healed`: hit points given back by a party member's healing spell to the party, themselves
+  included. The logger has no line for healing: it is how much the hit points rose after the spell.
+  Up to 0.3.0 they are read only on turns and hits, so a heal undone before the next reading is
+  missed or counted for less, and a potion drunk meanwhile can count as the spell's; from 0.4.0 it
+  is the `hp` line within 8 seconds of the spell. Potions, rests and Help are nobody's healing.
+- `mvp`: the highest average of three shares, of the party's kills, damage and healing (`share`,
+  0 to 1). Kills and damage weigh 1; healing weighs as much as the part of the damage taken that it
+  gave back, at most 1: a lone healing word does not outweigh a fight.
 - `strongest`: the strongest hit on someone outside the party. A hit is all the lines with the same
   `action`, characters and instant (100 ms), one per damage type; `type` is the one that did most.
 - `most_downed`: who went down most, several on a tie.
 - `combats`: one per `combat_start`, with times, `seconds`, `rounds`, `foes` (name and how many;
   only who takes turns or dies: weapons on the ground and barrels enter fights too),
-  `killers`, `downed`, `died`, `dealt` and `strongest`. Fights can overlap when the party splits:
+  `killers`, `downed`, `died`, `dealt`, `healed` and `strongest`. Fights can overlap when the party splits:
   hits and kills do not name theirs, so a line goes to the open fight its characters entered
   (`enter_combat`), else to the latest one opened. `end` is null when a load cut the fight short.
 - `levels` (a respec counts each level again; the game's level-ups of other characters are left
@@ -897,9 +906,9 @@ every draft records it.
   dialogs. The prompt gets them as a JSON block, one fact per line, without `path` and the
   dialog's file and time.
 - With a Chronicle log (M4-06), after those: one `combat` per fight (`at` from the start of the
-  recording, minutes, rounds, foes, kills, downs, deaths, damage, strongest hit; `unfinished`;
+  recording, minutes, rounds, foes, kills, downs, deaths, damage, healing, strongest hit; `unfinished`;
   `reloaded` when it was fought again after a load) and one `session_stats` (MVP, most downs,
-  strongest hit, kills, damage, downs, deaths, friendly fire). Their `path` names the log lines
+  strongest hit, kills, damage, healing, downs, deaths, friendly fire). Their `path` names the log lines
   (`log/<sitting>/<n>`). The chronicle then has a section for the fights and the statistics.
 - `events`: the merged transcript lines with their ids (`L0001 [0:03:41] Nick (Character):
   text`), the game's dialogs at their estimated time with their fact id (M2-07) and the fights at

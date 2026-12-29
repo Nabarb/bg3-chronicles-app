@@ -149,7 +149,8 @@ All notable changes to BG3 Chronicles. The format follows
   and what the log loses. The session page and `bg3c session chronicle` say when a log was written
   by a logger the app does not know, or a newer one.
 - **Chronicle mod 0.4.0:** notes the versions of the game and of the Script Extender, and listens to
-  dice rolls with the parameters the game really has (before, no roll was ever recorded). Copy the
+  dice rolls with the parameters the game really has (before, no roll was ever recorded). It also
+  writes the party's hit points at every change, which tells how much each spell healed. Copy the
   new `Chronicle.lua` over the old one; older logs are read as before.
 - **Logger assistant:** Settings → Set up the logger walks the host through the event logger: game,
   Script Extender (from its official page; the app never downloads it), the `Chronicle.lua` script,
@@ -158,9 +159,10 @@ All notable changes to BG3 Chronicles. The format follows
   closed, keeping a copy of any file it replaces. Or choose **I'll do it myself**: the app writes
   nothing, shows what to copy and where, and checks the result. Also `bg3c logger status|install`.
 - **Fights and statistics:** with a Chronicle log, the session page shows the evening's MVP, strongest
-  hit, who went down most, a table per character (kills, damage, misses, downs, deaths, friendly
-  fire) and every fight with its enemies. The chronicle gets a section on the fights, written from
-  those numbers and citing them. Fights replayed after a reload are marked and not counted twice.
+  hit, who went down most, a table per character (kills, damage, healing, misses, downs, deaths,
+  friendly fire) and every fight with its enemies. The chronicle gets a section on the fights, written from
+  those numbers and citing them. The MVP counts healing beside kills and damage, for as much as it
+  gave back of the damage taken. Fights replayed after a reload are marked and not counted twice.
 
 ### Changed
 

@@ -1084,6 +1084,13 @@
             "title": "Foes",
             "type": "object"
           },
+          "healed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Healed",
+            "type": "object"
+          },
           "killers": {
             "additionalProperties": {
               "type": "integer"
@@ -1147,6 +1154,7 @@
           "downed",
           "died",
           "dealt",
+          "healed",
           "strongest"
         ],
         "title": "ChronicleCombat",
@@ -1364,12 +1372,16 @@
             "title": "Dealt",
             "type": "integer"
           },
+          "healed": {
+            "title": "Healed",
+            "type": "integer"
+          },
           "kills": {
             "title": "Kills",
             "type": "integer"
           },
           "share": {
-            "description": "Average share of the party's kills and damage, 0 to 1",
+            "description": "Average share of the party's kills, damage and healing, 0 to 1",
             "title": "Share",
             "type": "number"
           },
@@ -1382,7 +1394,8 @@
           "who",
           "share",
           "kills",
-          "dealt"
+          "dealt",
+          "healed"
         ],
         "title": "ChronicleMvp",
         "type": "object"
@@ -1583,6 +1596,14 @@
             "title": "Gold",
             "type": "object"
           },
+          "healed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Hit points given back with spells",
+            "title": "Healed",
+            "type": "object"
+          },
           "kills": {
             "additionalProperties": {
               "type": "integer"
@@ -1666,6 +1687,7 @@
           "to",
           "kills",
           "dealt",
+          "healed",
           "taken",
           "friendly",
           "misses",

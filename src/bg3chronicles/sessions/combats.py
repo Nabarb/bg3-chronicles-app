@@ -13,19 +13,36 @@ What the log says and how it is read here:
   instant: the strongest hit adds them up. Damage of the party on itself is ``friendly``.
 - **Undone** fights were lived again after a reload (:func:`undone_from`). They stay in the
   list, marked, and out of the totals: the same enemy would count twice.
-- **The MVP** has the highest average of two shares: of the party's kills and of its damage.
+- **Healing** is not in the log by itself: it is how much a party member's hit points rose after a
+  party member's healing spell (:class:`_Healing`). An estimate up to logger 0.3.0, which gives the
+  hit points on turns and hits only; from 0.4.0 every change has its ``hp`` line. Potions and
+  rests are nobody's.
+- **The MVP** has the highest average share of the party's kills, damage and healing. Healing
+  weighs as much as the damage it undid: all of it, one third like the others; none, nothing.
 """
 
 from __future__ import annotations
 
 import collections
 import datetime
+import re
 from typing import Any
 
 from bg3chronicles.sessions import intervals
 
 SAME_HIT = datetime.timedelta(milliseconds=100)  # the lines of one hit, one per damage type
-TOTALS = ("kills", "dealt", "taken", "friendly", "misses", "downed", "died", "resurrected", "gold")
+TOTALS = ("kills", "dealt", "healed", "taken", "friendly", "misses", "downed", "died",
+          "resurrected", "gold")  # fmt: skip
+# the spells that give hit points back, by their name in the game's data
+HEALING = re.compile(
+    r"HealingWord|CureWounds|PrayerOfHealing|PreserveLife|LayOnHands|SecondWind|Regenerate"
+    r"|AuraOfVitality|MassHeal|_Heal(?:_|$)|GoodBerry|HealingRadiance|HealingSpirit",
+    re.IGNORECASE,
+)
+# those that reach the friends around, whoever the log names as their target
+AROUND = re.compile(r"^Shout_|_Mass|Mass|PrayerOfHealing|AuraOfVitality", re.IGNORECASE)
+ALONE = re.compile(r"SecondWind", re.IGNORECASE)
+LANDS = datetime.timedelta(seconds=8)  # from the start of a healing spell to its effect
 
 
 def name(w: Any) -> str:
@@ -134,7 +151,8 @@ def _new_fight(e: dict[str, Any], undone: bool) -> dict[str, Any]:
     return {
         "log": e["log"], "n": e["n"], "start": e["at"], "end": None, "last": e["at"],
         "undone": undone, "rounds": 0, "kills": 0, "killers": collections.Counter(),
-        "foes": {}, "downed": [], "died": [], "dealt": collections.Counter(), "strongest": None,
+        "foes": {}, "downed": [], "died": [], "dealt": collections.Counter(),
+        "healed": collections.Counter(), "strongest": None,
     }  # fmt: skip
 
 
@@ -161,34 +179,106 @@ class _Hits:
         return self._last
 
 
+class _Healing:
+    """How much each healing spell gave back, from the hit points before and after it."""
+
+    def __init__(self, evs: list[dict[str, Any]]) -> None:
+        self._log: str | None = None
+        self._hp: dict[Any, int] = {}  # party member -> last hit points seen
+        self._spells: list[dict[str, Any]] = []  # the healing spells of this sitting, not over
+        self._exact = {e["log"] for e in evs if e["kind"] == "hp"}
+        # the damage of each whole hit on the party, by its first line; its other lines are None
+        self._damage: dict[tuple[str, Any], int | None] = {}
+        first: dict[tuple[Any, ...], tuple[tuple[str, Any], Any]] = {}
+        for e in evs:
+            d = e["data"]
+            if e["kind"] != "hit" or not party(d.get("target")):
+                continue
+            line, at = (e["log"], e["n"]), intervals.parse(e["at"])
+            key = (e["log"], d.get("action"), d["target"].get("id"))
+            start, since = first.get(key, (line, None))
+            if d.get("action") and at and since and at - since <= SAME_HIT:
+                self._damage[line] = None
+                self._damage[start] = (self._damage[start] or 0) + int(d.get("dmg") or 0)
+            else:
+                first[key] = (line, at)
+                self._damage[line] = int(d.get("dmg") or 0)
+
+    def feed(self, e: dict[str, Any]) -> tuple[dict[str, Any], int] | None:
+        """The healer and the hit points a line shows were given back, if any."""
+        k, d = e["kind"], e["data"]
+        if e["log"] != self._log or k in ("short_rest", "long_rest", "resurrected"):
+            self._log, self._hp, self._spells = e["log"], {}, []
+        at = intervals.parse(e["at"])
+        if k == "spell" and party(d.get("by")) and HEALING.search(str(d.get("spell"))):
+            self._spells.append({"at": at, "by": d["by"], "done": set(),
+                                 "target": (d.get("target") or {}).get("id"),
+                                 "spell": str(d["spell"])})  # fmt: skip
+            return None
+        who, hp = d.get("target") if k == "hit" else d.get("who"), d.get("hp")
+        if not party(who) or not isinstance(hp, list) or not hp or not isinstance(hp[0], int):
+            return None
+        now, reached = hp[0], hp[0]
+        if k == "hit" and now:  # nobody knows how many there were before a hit that left none
+            damage = self._damage.get((e["log"], e["n"]))
+            if damage is None:
+                return None
+            reached = min(now + damage, hp[1]) if len(hp) > 1 else now + damage
+        before = self._hp.get(who["id"])
+        self._hp[who["id"]] = now
+        exact = e["log"] in self._exact
+        if before is None or not at or (exact and k != "hp"):
+            return None
+        healer = None
+        for spell in self._spells:
+            if who["id"] in spell["done"] or not self._reaches(spell, who["id"]):
+                continue
+            late = at - spell["at"] > LANDS
+            if reached > before and not (exact and late):
+                healer = spell["by"]  # the latest one, if there are more
+                spell["done"].add(who["id"])
+            elif late:
+                spell["done"].add(who["id"])  # it had landed: it gave them nothing
+        return (healer, reached - before) if healer else None
+
+    @staticmethod
+    def _reaches(spell: dict[str, Any], who: Any) -> bool:
+        if ALONE.search(spell["spell"]):
+            return bool(spell["by"].get("id") == who)
+        return bool(spell["target"] == who or AROUND.search(spell["spell"]))
+
+
 def _stronger(new: dict[str, Any], old: dict[str, Any] | None) -> dict[str, Any]:
     return new if old is None or new["dmg"] > old["dmg"] else old
 
 
-def _mvp(kills: dict[str, int], dealt: dict[str, int]) -> dict[str, Any] | None:
-    """Whoever did most, as the average share of the party's kills and damage."""
-    parts = [counts for counts in (kills, dealt) if sum(counts.values())]
-    if not parts:
+def _mvp(totals: dict[str, dict[str, int]]) -> dict[str, Any] | None:
+    """Whoever did most: the average share of the party's kills, damage and healing."""
+    healed, taken = sum(totals["healed"].values()), sum(totals["taken"].values())
+    weights = {"kills": 1.0, "dealt": 1.0, "healed": min(1.0, healed / taken) if taken else 0.0}
+    weights = {k: w for k, w in weights.items() if w and sum(totals[k].values())}
+    if not weights:
         return None
     score = {
-        who: sum(c.get(who, 0) / sum(c.values()) for c in parts) / len(parts)
-        for who in {w for c in parts for w in c}
+        who: sum(w * totals[k].get(who, 0) / sum(totals[k].values()) for k, w in weights.items())
+        / sum(weights.values())
+        for who in {w for k in weights for w in totals[k]}
     }
-    best = max(sorted(score), key=lambda who: (score[who], dealt.get(who, 0)))
-    return {"who": best, "share": round(score[best], 3), "kills": kills.get(best, 0),
-            "dealt": dealt.get(best, 0)}  # fmt: skip
+    best = max(sorted(score), key=lambda who: score[who])
+    return {"who": best, "share": round(score[best], 3),
+            **{k: totals[k].get(best, 0) for k in ("kills", "dealt", "healed")}}  # fmt: skip
 
 
 def summary(evs: list[dict[str, Any]]) -> dict[str, Any]:
     """What a session's log says in numbers: per party member kills, damage dealt, taken and on
-    friends, misses, downs, deaths, resurrections, gold; MVP, strongest hit, who went down most;
-    the fights; the party's level-ups (a respec counts each level again) and approval changes.
-    What a reload undid is only in its fights."""
+    friends, healing, misses, downs, deaths, resurrections, gold; MVP, strongest hit, who went
+    down most; the fights; the party's level-ups (a respec counts each level again) and
+    approval changes. What a reload undid is only in its fights."""
     tot: dict[str, collections.Counter[str]] = {k: collections.Counter() for k in TOTALS}
     ignored: dict[str, collections.Counter[str]] = collections.defaultdict(collections.Counter)
     undone = undone_from(evs)
     creatures = _creatures(evs)
-    tracker, hits = Fights(), _Hits()
+    tracker, hits, healing = Fights(), _Hits(), _Healing(evs)
     fights: dict[tuple[str, Any], dict[str, Any]] = {}
     strongest: dict[str, Any] | None = None
     levels, approval = [], []
@@ -204,6 +294,11 @@ def summary(evs: list[dict[str, Any]]) -> dict[str, Any]:
             cur["last"] = e["at"]
 
         t = tot if counts else ignored
+        if given := healing.feed(e):
+            t["healed"][name(given[0])] += given[1]
+            if cur is not None:
+                cur["healed"][name(given[0])] += given[1]
+
         by, target, who = d.get("by"), d.get("target"), d.get("who")
         if cur is not None and k in ("hit", "miss", "kill") and party(by) != party(target):
             foe = target if party(by) else by
@@ -256,7 +351,7 @@ def summary(evs: list[dict[str, Any]]) -> dict[str, Any]:
         a, b = intervals.parse(f["start"]), intervals.parse(f["end"] or f.pop("last"))
         f.pop("last", None)
         f["seconds"] = round((b - a).total_seconds()) if a and b else 0
-        for key_ in ("killers", "dealt"):
+        for key_ in ("killers", "dealt", "healed"):
             f[key_] = dict(f[key_].most_common())
         f["foes"] = dict(collections.Counter(f["foes"].values()).most_common())
     totals = {k: dict(v.most_common()) for k, v in tot.items()}
@@ -266,7 +361,7 @@ def summary(evs: list[dict[str, Any]]) -> dict[str, Any]:
         "from": evs[0]["at"] if evs else None,
         "to": evs[-1]["at"] if evs else None,
         **totals,
-        "mvp": _mvp(totals["kills"], totals["dealt"]),
+        "mvp": _mvp(totals),
         "strongest": strongest,
         "most_downed": {"who": [w for w, n in totals["downed"].items() if n == most],
                         "count": most} if most else None,
