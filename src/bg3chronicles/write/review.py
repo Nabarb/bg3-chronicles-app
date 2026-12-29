@@ -293,9 +293,8 @@ def regenerate(
             journal._partial.pop(key, None)
     progress("sezione", 1, 1)
     text = replace_section(note, index, clean_reply(reply.text, heading))
-    number = drafts.next_run(store, session_id)
     data = material.to_json()
-    material_file = drafts.write_material(store, session_id, number, data)
+    number, material_file = drafts.start_run(store, session_id, data)
     return drafts.add(
         store,
         session_id,

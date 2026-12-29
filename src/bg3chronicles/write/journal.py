@@ -404,8 +404,7 @@ def run(
         chronicle = drafts.latest_text(store, session_id, "cronaca")
         if chronicle is None:
             raise JournalError("journal_no_chronicle")
-    number = drafts.next_run(store, session_id)
-    material_file = drafts.write_material(store, session_id, number, material.to_json())
+    number, material_file = drafts.start_run(store, session_id, material.to_json())
     total, done = len(the_plan.steps), 0
     key = partial_key(store, session_id)
 
@@ -545,10 +544,9 @@ def write_package(
     transcript = material.transcript_text() if material.has_transcript else None
     prompt = render(kind, language, material, transcript=transcript, chronicle=chronicle,
                     style=style)  # fmt: skip
-    number = drafts.next_run(store, session_id)
     # the style too: the reply comes back later, maybe after the campaign changed its own
     data = {**material.to_json(), "style": style.record()}
-    drafts.write_material(store, session_id, number, data)
+    number, _ = drafts.start_run(store, session_id, data)
     folder = drafts.folder(store, session_id) / _package_name(kind, number)
     files = package.write(prompt, folder, ui)
     return {
@@ -570,7 +568,23 @@ def import_reply(
     if text is None:
         raise JournalError("journal_reply_empty", file=str(folder / package.REPLY))
     number = int(folder.name.rsplit(".v", 1)[1])
-    material = f"material.v{number:03d}.json"
+    return save_reply(store, session_id, kind, text, run=number, provider="export",
+                      material=f"material.v{number:03d}.json", language=language)  # fmt: skip
+
+
+def save_reply(
+    store: SessionStore,
+    session_id: str,
+    kind: Kind,
+    text: str,
+    *,
+    run: int,
+    material: str,
+    language: Language,
+    provider: Literal["export", "mcp"],
+) -> dict[str, Any]:
+    """Save a note written outside the app, from the prompt package or by an MCP client
+    (M4-13), as a draft of the run whose material it was written from."""
     data = drafts.read_material(store, session_id, material)
     proposed: dict[str, Any] = {}
     if kind == "cronaca":
@@ -580,10 +594,10 @@ def import_reply(
         session_id,
         kind,
         text,
-        run=number,
+        run=run,
         template_version=TEMPLATE_VERSION,
         language=language,
-        provider="export",
+        provider=provider,
         material=material,
         model=None,
         input_tokens=None,

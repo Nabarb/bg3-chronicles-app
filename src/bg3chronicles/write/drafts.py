@@ -23,6 +23,7 @@ import re
 from pathlib import Path
 from typing import Any, Literal
 
+from bg3chronicles import atomic
 from bg3chronicles.schemas import DRAFTS_SCHEMA_VERSION
 from bg3chronicles.sessions.store import SessionStore
 from bg3chronicles.snapshots.store import iso_utc
@@ -31,6 +32,7 @@ Kind = Literal["cronaca", "racconto"]
 KINDS: tuple[Kind, ...] = ("cronaca", "racconto")
 DIR = "drafts"
 INDEX = "drafts.json"
+LOCK = ".lock"
 _FILE = re.compile(r"^(cronaca|racconto)\.v(\d{3,})\.md$")
 
 
@@ -110,8 +112,23 @@ def write_material(
     return file
 
 
+def start_run(store: SessionStore, session_id: str, data: dict[str, Any]) -> tuple[int, str]:
+    """Number a new run and write its material: its number and the file's name."""
+    with atomic.lock(folder(store, session_id) / LOCK):
+        run = next_run(store, session_id)
+        return run, write_material(store, session_id, run, data)
+
+
 def add(store: SessionStore, session_id: str, kind: Kind, text: str, **info: Any) -> dict[str, Any]:
-    """Save a new version of a draft and record it in the index and in ``session.json``."""
+    """Save a new version of a draft and record it in the index and in ``session.json``. The app
+    and the MCP server can do it at once (M4-13): each gets a version of its own."""
+    with atomic.lock(folder(store, session_id) / LOCK):
+        return _add(store, session_id, kind, text, info)
+
+
+def _add(
+    store: SessionStore, session_id: str, kind: Kind, text: str, info: dict[str, Any]
+) -> dict[str, Any]:
     entries = index(store, session_id)
     version = max((d["version"] for d in entries if d["kind"] == kind), default=0) + 1
     file = f"{kind}.v{version:03d}.md"

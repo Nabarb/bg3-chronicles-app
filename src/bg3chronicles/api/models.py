@@ -89,6 +89,7 @@ class SetupStatus(BaseModel):
     game_language: str
     campaign: str | None
     ai_enabled: bool = Field(description="The features that use a language model are on")
+    mcp_enabled: bool = Field(description="An AI client may read the campaigns (M4-13)")
     logger_watch: bool = Field(description="Say when the logger is not recording (M4-04)")
     logger_manual: bool = Field(description="The user copies the logger's files by hand (M4-05)")
 
@@ -100,8 +101,18 @@ class ConfigUpdate(BaseModel):
     game_path: str | None = None
     game_language: str | None = None
     ai_enabled: bool | None = None
+    mcp_enabled: bool | None = None
     logger_watch: bool | None = None
     logger_manual: bool | None = None
+
+
+class McpSetup(BaseModel):
+    """How to connect an AI client to the campaigns (M4-13, ADR-020)."""
+
+    command: str
+    args: list[str]
+    config: str = Field(description="The JSON for Claude Desktop and the clients like it")
+    claude_code: str = Field(description="The command that adds it to Claude Code")
 
 
 class LookupRequest(BaseModel):

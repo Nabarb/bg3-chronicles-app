@@ -28,7 +28,7 @@ from typing import Any
 
 import send2trash
 
-from bg3chronicles import campaign
+from bg3chronicles import atomic, campaign
 from bg3chronicles.schemas import SESSION_INDEX_SCHEMA_VERSION, SESSION_SCHEMA_VERSION
 from bg3chronicles.sessions import intervals
 from bg3chronicles.snapshots import SnapshotStore, other_run, same_run
@@ -38,6 +38,7 @@ SESSION = "session.json"
 SESSION_V1 = "session.v1.json"
 DIR = "sessions"
 INDEX = "index.json"
+LOCK = ".lock"
 STAGES = ("snapshots", "recording", "transcript", "drafts")
 _INDEX_FIELDS = (
     "session_id", "number", "label", "played_on", "overrides", "recording", "transcript",
@@ -390,33 +391,34 @@ class SessionStore:
         """Change ``number``, ``label``, ``played_on``, ``snapshot_before`` or ``snapshot_after``
         (an override; None goes back to the derived snapshot), or ``interval`` (``{start,
         end}`` set by hand; None goes back to the derived interval). The folder keeps its id."""
-        current = self.get(session_id)
-        data = {k: v for k, v in current.items() if k not in _NOT_STORED}
-        for key in ("number", "label", "played_on"):
-            if key in changes:
-                data[key] = changes[key]
-        if "label" in changes:
-            data["label"] = (changes["label"] or "").strip() or None
-        data["overrides"] = dict(data.get("overrides") or dict.fromkeys(_SNAP_KEYS))
-        for key in _SNAP_KEYS:
-            if key in changes:
-                data["overrides"][key] = changes[key]
-        if "interval" in changes:
-            iv = changes["interval"]
-            if iv is None:
-                data["interval"] = None
-            else:
-                old = current["interval"]
-                precision = old["precision"] if old["precision"] != "day" else "exact"
-                data["interval"] = {"start": iv.get("start"), "end": iv.get("end"),
-                                    "precision": precision, "sources": ["manual"]}  # fmt: skip
-                for key in ("start", "end"):
-                    when = intervals.parse(iv.get(key))
-                    if when is not None:
-                        data["interval"][key] = intervals.iso_ms(when)
-        self._settle(data, session_id)
-        _dump(data, self.path(session_id) / SESSION)
-        self._write_index(self._sessions())
+        with atomic.lock(self.dir / LOCK):  # the MCP server writes too (M4-13)
+            current = self.get(session_id)
+            data = {k: v for k, v in current.items() if k not in _NOT_STORED}
+            for key in ("number", "label", "played_on"):
+                if key in changes:
+                    data[key] = changes[key]
+            if "label" in changes:
+                data["label"] = (changes["label"] or "").strip() or None
+            data["overrides"] = dict(data.get("overrides") or dict.fromkeys(_SNAP_KEYS))
+            for key in _SNAP_KEYS:
+                if key in changes:
+                    data["overrides"][key] = changes[key]
+            if "interval" in changes:
+                iv = changes["interval"]
+                if iv is None:
+                    data["interval"] = None
+                else:
+                    old = current["interval"]
+                    precision = old["precision"] if old["precision"] != "day" else "exact"
+                    data["interval"] = {"start": iv.get("start"), "end": iv.get("end"),
+                                        "precision": precision, "sources": ["manual"]}  # fmt: skip
+                    for key in ("start", "end"):
+                        when = intervals.parse(iv.get(key))
+                        if when is not None:
+                            data["interval"][key] = intervals.iso_ms(when)
+            self._settle(data, session_id)
+            _dump(data, self.path(session_id) / SESSION)
+            self._write_index(self._sessions())
         return self.get(session_id)
 
     def set_stage(self, session_id: str, key: str, value: Any) -> dict[str, Any]:
@@ -424,13 +426,14 @@ class SessionStore:
         ``session.json``; used by the stage modules, not by the API directly."""
         if key not in ("recording", "transcript", "drafts", "logs"):
             raise ValueError(key)
-        current = self.get(session_id)
-        data = {k: v for k, v in current.items() if k not in _NOT_STORED}
-        data[key] = value
-        others = [x for x in self._sessions() if x["session_id"] != session_id]
-        data["interval"] = self._derive([*others, data])[session_id]["interval"]  # a new stage
-        _dump(data, self.path(session_id) / SESSION)
-        self._write_index(self._sessions())
+        with atomic.lock(self.dir / LOCK):  # the MCP server writes too (M4-13)
+            current = self.get(session_id)
+            data = {k: v for k, v in current.items() if k not in _NOT_STORED}
+            data[key] = value
+            others = [x for x in self._sessions() if x["session_id"] != session_id]
+            data["interval"] = self._derive([*others, data])[session_id]["interval"]  # a new stage
+            _dump(data, self.path(session_id) / SESSION)
+            self._write_index(self._sessions())
         return self.get(session_id)
 
     def delete(self, session_id: str) -> bool:

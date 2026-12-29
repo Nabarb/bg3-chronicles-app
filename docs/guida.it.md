@@ -134,7 +134,8 @@ attivare la trascrizione scarica il motore di riconoscimento vocale da PyPI (cir
 modello Whisper da Hugging Face (1,6 GB per il modello predefinito) e, con una scheda video
 NVIDIA, la libreria cuBLAS di NVIDIA da PyPI (530 MB), una volta sola. Registrazioni e
 trascrizioni non lasciano mai il tuo PC, a meno che tu non scelga Claude o OpenAI per scrivere il
-diario: allora, quando chiedi un diario, il materiale della sessione va a loro. La finestra parla
+diario: allora, quando chiedi un diario, il materiale della sessione va a loro. Lo stesso vale per un
+client IA, se lo permetti: quello che legge va all'azienda del suo modello. La finestra parla
 solo con un server interno all'app, su `127.0.0.1`, protetto da un token.
 
 **Quale modello linguistico deve scrivere il diario?**
@@ -151,6 +152,15 @@ gratis e privato, ma più lento e meno scorrevole. **Pacchetto prompt** non rich
 scrive istruzioni e materiale in una cartella, tu li incolli nella chat che preferisci e incolli
 indietro la risposta. **Prova la connessione** controlla la chiave o l'indirizzo senza spendere
 nulla.
+
+**Posso usare l'assistente che pago già?**
+Sì, se supporta i server MCP sul tuo PC, come Claude Desktop e Claude Code. In **Impostazioni →
+Funzioni IA → Client IA** permettilo e segui le istruzioni per collegarlo. Poi chiedi, per esempio, chi
+ha più approvazione con Shadowheart e da quando, o di scrivere il diario di una sessione: la bozza
+compare nella revisione della sessione con le citazioni controllate. Il client può leggere tutte le
+campagne della libreria, trascrizioni comprese, e quello che legge va all'azienda del suo modello. Può
+scrivere solo nuove bozze. Gli si chiede di non fare spoiler, ma un modello può comunque conoscere il
+gioco. Chiudi il client prima di aggiornare l'app.
 
 **Come viene scritto il diario?**
 Nella pagina della sessione, **Diario** mostra che cosa riceverà il modello (i fatti della

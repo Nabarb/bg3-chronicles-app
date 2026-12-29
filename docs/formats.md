@@ -770,6 +770,33 @@ Schema, `Tool.schema`); `call(store, name, args)` checks the arguments and answe
 
 CLI: `bg3c facts <question> [key=value]...`, e.g. `bg3c facts approval companion=Shadowheart at=3`; JSON.
 
+### MCP server (`bg3chronicles.mcp_tools`, `bg3chronicles.mcp_server`, M4-13, ADR-020)
+
+`BG3Chronicles.exe mcp` (`bg3c mcp`) talks MCP over stdio. The client starts it and it ends with the
+client; no port, no model calls, no sampling. `--campaign` limits it to one campaign.
+
+- **Allowed** only with both `ai_enabled` and `mcp_enabled`, read again at every call: turned off, a
+  running server refuses with `mcp_ai_off` or `mcp_off` and a message in the app's language. The tools are listed anyway.
+- **Never writes the settings**: Claude Desktop is a Windows package and may give the programs it
+  starts a private copy of what they write in AppData.
+- **Opens a campaign without `open()`**, which clears interrupted imports: the app's could be under way.
+- Every tool but `campaigns` takes `campaign` (id or name; absent: the open one). Refusals are errors with
+  `{"error": code, "message"}`; paths of the PC never go out.
+
+| Tool | Answer |
+|---|---|
+| `campaigns`, `sessions` | the library; the evenings with their saves, transcript length and notes |
+| the seven structured facts | as above |
+| `compare` | the journal's facts between two moments, or for a `session`; source `{"diff": [before, after], "path"}`, a JSON Pointer in the later save, or in the earlier one for what is gone |
+| `transcript` | the journal's transcript text, by `start`/`end`, in pages of about 40,000 characters (`next`) |
+| `journal` | a note, its versions, the highlights kept |
+| `journal_material` | the prompt of a note without the transcript, and `material`, a fingerprint of what can be cited |
+| `deliver_draft` | saves a new draft (`provider` `mcp`) and says which claims have no source |
+
+`deliver_draft` is the only one that writes: the material of the run, the draft, `drafts.json` and the
+session's `drafts`. It refuses when `material` is not the current fingerprint (`mcp_material_changed`).
+Drafts and `session.json` are changed under a lock file (`.lock`, `atomic.lock`), as the app may be writing too.
+
 ### Recap (`bg3chronicles.recap`, M3-10)
 
 Nothing on disk: `GET /api/campaigns/{c}/recap` returns the top of the Campaign page. `snapshot`: the
@@ -1106,6 +1133,7 @@ wizard starts; unknown keys are ignored.
 | `transcription_device` | `cuda` or `cpu`; absent: `auto` (the NVIDIA GPU if ctranslate2 sees one) |
 | `audio_language` | ISO 639-1 code of the recordings; absent: detected per track |
 | `ai_enabled` | the switch of the AI features (M4-10); absent: off, unless a provider, a model or an Anthropic key was already there |
+| `mcp_enabled` | AI clients may read the campaigns through the MCP server (M4-13); absent: no |
 | `llm_provider` | who writes the journal: `anthropic` (absent: default), `openai`, `ollama` or `export` (M2-08) |
 | `llm_model` | model id as the provider spells it; absent: the provider's default (none for Ollama) |
 | `ollama_url` | address of the Ollama server; absent: `http://localhost:11434` |

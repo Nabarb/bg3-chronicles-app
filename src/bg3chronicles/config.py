@@ -66,6 +66,7 @@ class Config:
     logger_manual: bool = False  # the user copies the logger's files, not the app (M4-05)
     # the AI features (M4-10); None: never chosen, see write.ai.enabled
     ai_enabled: bool | None = None
+    mcp_enabled: bool = False  # an AI client may read the campaigns (M4-13, ADR-020)
     # writing (M2-08): None means the defaults (anthropic, its default model, local Ollama)
     llm_provider: str | None = None  # "anthropic", "openai", "ollama" or "export"
     llm_model: str | None = None
@@ -200,6 +201,7 @@ def _load(data: dict[str, Any]) -> Config:
         logger_manual=data.get("logger_manual") is True,
         logger_watch=data.get("logger_watch") is not False,
         ai_enabled=data["ai_enabled"] if isinstance(data.get("ai_enabled"), bool) else None,
+        mcp_enabled=data.get("mcp_enabled") is True,
         llm_provider=data["llm_provider"] if data.get("llm_provider") in LLM_PROVIDERS else None,
         llm_model=_str(data.get("llm_model")),
         ollama_url=_str(data.get("ollama_url")),

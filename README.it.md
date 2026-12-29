@@ -90,6 +90,7 @@ bg3c session replace 2026-12-03_s04 Lazel "Lae'zel"  # correggi un nome ovunque
 bg3c llm use anthropic                            # chi scrive il diario
 bg3c llm key anthropic                            # chiave API, nel Gestore credenziali
 bg3c llm check                                    # prova della connessione, gratuita
+bg3c mcp on                                       # i client IA leggono le campagne (MCP)
 bg3c session write 2026-12-03_s04                 # la cronaca e il capitolo
 bg3c session drafts 2026-12-03_s04                # tutte le versioni scritte
 bg3c session sources 2026-12-03_s04               # quali affermazioni citano le fonti

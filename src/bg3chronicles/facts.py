@@ -625,14 +625,11 @@ TOOLS: dict[str, Tool] = {
 }
 
 
-def call(store: SessionStore, name: str, args: Json | None = None) -> Json:
-    """Run a tool by name with the arguments a model gave, checked against its schema."""
-    tool = TOOLS.get(name)
-    if tool is None:
-        raise FactsError("facts_no_tool", tool=name, known=", ".join(TOOLS))
+def arguments(name: str, params: dict[str, Json], args: Json | None) -> Json:
+    """The arguments a model gave to the tool ``name``, checked against its ``params``."""
     given: Json = {}
     for key, value in (args or {}).items():
-        spec = tool.params.get(key)
+        spec = params.get(key)
         if spec is None:
             raise FactsError("facts_bad_argument", tool=name, argument=key)
         if value is None or value == "":
@@ -642,4 +639,12 @@ def call(store: SessionStore, name: str, args: Json | None = None) -> Json:
         if not isinstance(value, str) or value not in spec.get("enum", [value]):
             raise FactsError("facts_bad_argument", tool=name, argument=key)
         given[key] = value
-    return tool.run(store, **given)
+    return given
+
+
+def call(store: SessionStore, name: str, args: Json | None = None) -> Json:
+    """Run a tool by name with the arguments a model gave."""
+    tool = TOOLS.get(name)
+    if tool is None:
+        raise FactsError("facts_no_tool", tool=name, known=", ".join(TOOLS))
+    return tool.run(store, **arguments(name, tool.params, args))

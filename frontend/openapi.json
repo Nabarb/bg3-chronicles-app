@@ -1802,6 +1802,17 @@
             ],
             "title": "Logger Watch"
           },
+          "mcp_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Enabled"
+          },
           "ui_language": {
             "anyOf": [
               {
@@ -5475,6 +5486,40 @@
         "title": "LookupRequest",
         "type": "object"
       },
+      "McpSetup": {
+        "description": "How to connect an AI client to the campaigns (M4-13, ADR-020).",
+        "properties": {
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Args",
+            "type": "array"
+          },
+          "claude_code": {
+            "description": "The command that adds it to Claude Code",
+            "title": "Claude Code",
+            "type": "string"
+          },
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "config": {
+            "description": "The JSON for Claude Desktop and the clients like it",
+            "title": "Config",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "args",
+          "config",
+          "claude_code"
+        ],
+        "title": "McpSetup",
+        "type": "object"
+      },
       "MergedLine": {
         "properties": {
           "confidence": {
@@ -7678,6 +7723,11 @@
               }
             ]
           },
+          "mcp_enabled": {
+            "description": "An AI client may read the campaigns (M4-13)",
+            "title": "Mcp Enabled",
+            "type": "boolean"
+          },
           "savegames_dir": {
             "anyOf": [
               {
@@ -7730,6 +7780,7 @@
           "game_language",
           "campaign",
           "ai_enabled",
+          "mcp_enabled",
           "logger_watch",
           "logger_manual"
         ],
@@ -16623,6 +16674,53 @@
           }
         ],
         "summary": "Build Lookup",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/mcp": {
+      "get": {
+        "description": "What to give an AI client so that it starts the MCP server (M4-13).",
+        "operationId": "mcp_setup_api_setup_mcp_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpSetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mcp Setup",
         "tags": [
           "setup"
         ]

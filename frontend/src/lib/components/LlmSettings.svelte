@@ -6,6 +6,7 @@
   import { ai, updateConfig } from '../config.svelte'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
+  import McpSettings from './McpSettings.svelte'
 
   type Status = Schemas['LlmStatus']
   type ProviderId = Schemas['LlmSettings']['provider']
@@ -189,6 +190,7 @@
   {:else}
     <p class="muted">{t('common_loading')}</p>
   {/if}
+  <McpSettings />
   {/if}
 </section>
 

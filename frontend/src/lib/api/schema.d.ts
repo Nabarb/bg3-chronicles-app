@@ -2022,6 +2022,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mcp Setup
+         * @description What to give an AI client so that it starts the MCP server (M4-13).
+         */
+        get: operations["mcp_setup_api_setup_mcp_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/status": {
         parameters: {
             query?: never;
@@ -2876,6 +2896,8 @@ export interface components {
             logger_manual?: boolean | null;
             /** Logger Watch */
             logger_watch?: boolean | null;
+            /** Mcp Enabled */
+            mcp_enabled?: boolean | null;
             /** Ui Language */
             ui_language?: ("en" | "it") | null;
         };
@@ -4437,6 +4459,26 @@ export interface components {
             /** Language */
             language?: string | null;
         };
+        /**
+         * McpSetup
+         * @description How to connect an AI client to the campaigns (M4-13, ADR-020).
+         */
+        McpSetup: {
+            /** Args */
+            args: string[];
+            /**
+             * Claude Code
+             * @description The command that adds it to Claude Code
+             */
+            claude_code: string;
+            /** Command */
+            command: string;
+            /**
+             * Config
+             * @description The JSON for Claude Desktop and the clients like it
+             */
+            config: string;
+        };
         /** MergedLine */
         MergedLine: {
             /** Confidence */
@@ -5295,6 +5337,11 @@ export interface components {
              */
             logger_watch: boolean;
             lookup: components["schemas"]["LookupInfo"] | null;
+            /**
+             * Mcp Enabled
+             * @description An AI client may read the campaigns (M4-13)
+             */
+            mcp_enabled: boolean;
             /** Savegames Dir */
             savegames_dir: string | null;
             /** Setup Done */
@@ -10574,6 +10621,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    mcp_setup_api_setup_mcp_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpSetup"];
                 };
             };
             /** @description Unauthorized */

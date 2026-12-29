@@ -14,6 +14,7 @@ import argparse
 import dataclasses
 import datetime
 import json
+import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -52,7 +53,7 @@ if TYPE_CHECKING:
 DEV_PORT = 8765  # same as bg3chronicles.api.gui.DEV_PORT (not imported: the API loads lazily)
 COMMANDS = (
     "gui", "setup", "campaign", "library", "saves", "snapshot", "session", "events", "facts",
-    "diff", "export", "logger",
+    "diff", "export", "logger", "mcp",
 )  # fmt: skip
 
 
@@ -341,6 +342,11 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     fct.add_argument("args", nargs="*", metavar="KEY=VALUE", help=t("cli_facts_args", loc))
     campaign_option(fct)
 
+    mcp = command(sub, "mcp", "cli_mcp")
+    mcp.add_argument("action", nargs="?", choices=("serve", "on", "off", "status"),
+                     default="serve", help=t("cli_mcp_action", loc))  # fmt: skip
+    campaign_option(mcp)
+
     diff = command(sub, "diff", "cli_diff")
     diff.add_argument("ids", nargs="*", metavar=t("cli_snapshot_id", loc),
                       help=t("cli_diff_ids", loc))  # fmt: skip
@@ -396,8 +402,11 @@ class Env:
         return locate_game(self.config.game_path)
 
     def store(self, campaign: str | None) -> SnapshotStore:
-        """The campaign of ``--campaign`` (a folder, or a library id or name, M3-06), else the
-        open one. Naming a campaign does not change the library."""
+        return SnapshotStore.open(self.root(campaign))
+
+    def root(self, campaign: str | None) -> Path:
+        """The folder of ``--campaign`` (a folder, or a library id or name, M3-06), else the open
+        campaign's. Naming a campaign does not change the library."""
         root = campaign or self.config.campaign
         if not root:
             raise CliError("no_campaign")
@@ -410,7 +419,7 @@ class Env:
                 raise CliError("campaign_not_found", campaign=campaign) from None
         if not Path(root).is_dir():
             raise CliError("campaign_missing", path=root)
-        return SnapshotStore.open(Path(root))
+        return Path(root)
 
     def inputs(self) -> dict[str, Any]:
         return extraction_inputs(self.game(), self.language, self.lookup_root)
@@ -1204,6 +1213,26 @@ def cmd_facts(env: Env, args: argparse.Namespace) -> None:
     print(json.dumps(found, ensure_ascii=False, indent=1), file=env.out)
 
 
+def cmd_mcp(env: Env, args: argparse.Namespace) -> None:
+    """Serve the campaigns to an AI client (M4-13, ADR-020), or allow it. Serving reads the
+    settings and never writes them."""
+    from bg3chronicles import mcp_server
+
+    if args.action == "serve":
+        root = env.root(args.campaign) if args.campaign else None
+        raise SystemExit(mcp_server.run(env.config_path, root))
+    if args.action == "on":
+        _require_ai(env)
+    if args.action in ("on", "off"):
+        env.config.mcp_enabled = args.action == "on"
+        config_mod.save(env.config, env.config_path)
+    if not env.config.mcp_enabled:
+        env.say("cli_mcp_is_off")
+        return
+    env.say("mcp_about")
+    env.say("cli_mcp_command", command=subprocess.list2cmdline(mcp_server.command()))
+
+
 def cmd_diff(env: Env, args: argparse.Namespace) -> None:
     store = env.store(args.campaign)
     if len(args.ids) not in (0, 2):
@@ -1405,6 +1434,7 @@ HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
     "llm": cmd_llm,
     "events": cmd_events,
     "facts": cmd_facts,
+    "mcp": cmd_mcp,
     "diff": cmd_diff,
     "export": cmd_export,
     "logger": cmd_logger,

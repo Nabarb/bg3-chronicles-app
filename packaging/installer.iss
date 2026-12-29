@@ -41,7 +41,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#AppExe}
-CloseApplications=yes
+; force: the MCP server (M4-13) has no window to close politely, and holds the files
+CloseApplications=force
 RestartApplications=no
 ShowLanguageDialog=auto
 LicenseFile=..\LICENSE

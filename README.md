@@ -90,6 +90,7 @@ bg3c llm on                                       # turn the AI features on (off
 bg3c llm use anthropic                            # who writes the journal
 bg3c llm key anthropic                            # API key, into the Credential Manager
 bg3c llm check                                    # free connection test
+bg3c mcp on                                       # let AI clients read the campaigns (MCP)
 bg3c session write 2026-12-03_s04                 # the chronicle and the chapter
 bg3c session drafts 2026-12-03_s04                # every version written
 bg3c session sources 2026-12-03_s04               # which claims cite their sources

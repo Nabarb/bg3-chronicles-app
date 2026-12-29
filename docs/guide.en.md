@@ -127,7 +127,8 @@ it to: turning transcription on downloads the speech recognition engine from PyP
 the Whisper model from Hugging Face (1.6 GB for the default model) and, on an NVIDIA graphics
 card, NVIDIA's cuBLAS library from PyPI (530 MB), once. Recordings and transcripts never leave
 your PC, unless you choose Claude or OpenAI to write the journal: then, when you ask for a
-journal, the session's material goes to them. The window talks only to a server inside the app,
+journal, the session's material goes to them. The same goes for an AI client, if you allow one: what
+it reads goes to the company behind its model. The window talks only to a server inside the app,
 on `127.0.0.1`, protected by a token.
 
 **Which language model should write the journal?**
@@ -143,6 +144,15 @@ kept in the Windows Credential Manager and never shown again. **Ollama** runs a 
 slower and less fluent. **Prompt package** needs nothing: the app writes the instructions and the
 material into a folder, you paste them into the chat you prefer and paste the reply back.
 **Test the connection** checks the key or the address without paying for anything.
+
+**Can I use the assistant I already pay for?**
+Yes, if it supports MCP servers on your PC, as Claude Desktop and Claude Code do. In **Settings → AI
+features → AI clients**, allow it and follow the instructions to connect it. Then ask, for example, who
+has the most approval with Shadowheart and since when, or to write the journal of a session: the
+draft appears in the session's review with its citations checked. The client can read every campaign
+in your library, transcripts included, and what it reads goes to the company behind its model. It
+can only write new drafts. It is asked not to spoil the story, but a model may know the game anyway.
+Close the client before updating the app.
 
 **How is the journal written?**
 On the session page, **Journal** shows what the model will receive (the session's facts from

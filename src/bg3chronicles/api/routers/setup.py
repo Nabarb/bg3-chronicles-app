@@ -4,6 +4,8 @@ the lookup build job. The first-run wizard (M1-14) and Settings use these endpoi
 
 from __future__ import annotations
 
+import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +13,7 @@ from fastapi import APIRouter
 
 from bg3chronicles.api.deps import Ctx
 from bg3chronicles.api.errors import ApiError
-from bg3chronicles.api.models import ConfigUpdate, JobView, LookupRequest, SetupStatus
+from bg3chronicles.api.models import ConfigUpdate, JobView, LookupRequest, McpSetup, SetupStatus
 from bg3chronicles.gamepaths import is_game_dir
 from bg3chronicles.i18n import system_language
 from bg3chronicles.lookup import build_job, cache_status, languages
@@ -38,6 +40,7 @@ def status(ctx: Ctx) -> dict[str, Any]:
         "game_language": ctx.language,
         "campaign": cfg.campaign,
         "ai_enabled": ai.enabled(cfg),
+        "mcp_enabled": cfg.mcp_enabled,
         "logger_watch": cfg.logger_watch,
         "logger_manual": cfg.logger_manual,
     }
@@ -80,12 +83,32 @@ def update_config(req: ConfigUpdate, ctx: Ctx) -> dict[str, Any]:
         cfg.ui_language = req.ui_language
     if "ai_enabled" in sent:
         cfg.ai_enabled = req.ai_enabled
+    if "mcp_enabled" in sent:
+        if req.mcp_enabled and not ai.enabled(cfg):
+            raise ApiError(409, "ai_disabled")
+        cfg.mcp_enabled = req.mcp_enabled is True
     if "logger_watch" in sent:
         cfg.logger_watch = req.logger_watch is not False
     if "logger_manual" in sent:
         cfg.logger_manual = req.logger_manual is True
     ctx.save_config()
     return status(ctx)
+
+
+@router.get("/mcp", response_model=McpSetup)
+def mcp_setup() -> dict[str, Any]:
+    """What to give an AI client so that it starts the MCP server (M4-13)."""
+    from bg3chronicles.mcp_server import command  # the SDK is slow to import
+
+    program, *args = command()
+    server = {"mcpServers": {"bg3-chronicles": {"command": program, "args": args}}}
+    add = ["claude", "mcp", "add", "--scope", "user", "bg3-chronicles", "--", program, *args]
+    return {
+        "command": program,
+        "args": args,
+        "config": json.dumps(server, indent=2, ensure_ascii=False),
+        "claude_code": subprocess.list2cmdline(add),
+    }
 
 
 @router.post("/complete", response_model=SetupStatus)

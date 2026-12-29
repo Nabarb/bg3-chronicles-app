@@ -176,6 +176,11 @@ All notable changes to BG3 Chronicles. The format follows
 - **Facts on demand:** `bg3c facts` answers from the saves and the logs, without AI: approval and since
   when, romances, party, quests, outcomes, deaths and fights at any moment of the campaign, each with
   its sources.
+- **AI clients (MCP):** ask about your campaign, or have a journal written, from an assistant you
+  already use, such as Claude Desktop or Claude Code, with your subscription there and no API key. Off
+  until you allow it in Settings → AI features → AI clients, which says what leaves your PC and to whom.
+  The client reads campaigns, sessions, journals, transcripts and facts, with their sources; it can only
+  write new journal drafts, with citations checked, for you to review. Also `bg3c mcp on|off|status`.
 
 ### Changed
 

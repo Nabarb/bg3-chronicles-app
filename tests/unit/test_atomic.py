@@ -6,6 +6,7 @@ import contextlib
 import json
 import os
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -54,3 +55,32 @@ def test_gives_up_and_leaves_no_trace(tmp_path: Path, monkeypatch: pytest.Monkey
         atomic.write_text(path, "new")
     assert len(calls) > 1 and path.read_text("utf-8") == "old"
     assert [p.name for p in tmp_path.iterdir()] == ["index.json"]
+
+
+def test_lock_between_threads(tmp_path: Path) -> None:
+    """Counting in a file: without the lock some increments are lost."""
+    count, held = tmp_path / "n", tmp_path / "deep" / ".lock"
+    count.write_text("0")
+
+    def add() -> None:
+        for _ in range(20):
+            with atomic.lock(held):
+                n = int(count.read_text())
+                time.sleep(0.001)
+                count.write_text(str(n + 1))
+
+    threads = [threading.Thread(target=add) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert count.read_text() == "80"
+
+
+def test_lock_gives_up(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(atomic, "LOCK_S", 0.05)
+    held = tmp_path / ".lock"
+    with atomic.lock(held), pytest.raises(TimeoutError), atomic.lock(held):
+        pass
+    with atomic.lock(held):  # free again
+        pass

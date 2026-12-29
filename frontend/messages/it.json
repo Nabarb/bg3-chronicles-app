@@ -1298,5 +1298,19 @@
   "error_style_builtin": "Gli stili dell'app non si possono modificare: duplicane uno per farne uno tuo.",
   "error_style_no_name": "Uno stile ha bisogno di un nome.",
   "error_style_extra_too_long": "Le istruzioni aggiuntive sono troppo lunghe: al massimo {max} caratteri.",
-  "error_styles_unreadable": "L'app non riesce a leggere gli stili del diario della campagna ({file}), quindi non li sovrascrive. Il file è danneggiato o viene da una versione più nuova dell'app."
+  "error_styles_unreadable": "L'app non riesce a leggere gli stili del diario della campagna ({file}), quindi non li sovrascrive. Il file è danneggiato o viene da una versione più nuova dell'app.",
+  "mcp_title": "Client IA",
+  "mcp_switch": "Permetti ai client IA di leggere le mie campagne",
+  "mcp_intro": "Fai domande sulla campagna, o fai scrivere il diario, da un assistente che usi già, come Claude Desktop o Claude Code. Non serve una chiave API: usa il tuo abbonamento.",
+  "mcp_leaves": "Il client può leggere tutte le campagne della libreria: sessioni, diari, trascrizioni con i nomi dei giocatori e quello che dicono i salvataggi e il registro degli eventi. Quello che legge va all'azienda del suo modello.",
+  "mcp_writes": "Può scrivere solo nuove bozze di diario, che aspettano la tua revisione. Non può modificare salvataggi, snapshot o impostazioni.",
+  "mcp_spoilers": "L'app gli dà solo quello che la tua campagna ha raggiunto e gli chiede di restarci. Un modello può comunque conoscere la storia del gioco, quindi gli spoiler sono possibili.",
+  "mcp_connect": "Collega un client",
+  "mcp_connect_desktop": "Claude Desktop: apri Impostazioni → Sviluppatore → Modifica configurazione, aggiungi questo al file, poi riavvia Claude Desktop. Se il file elenca già altri server, aggiungi solo la voce \"bg3-chronicles\".",
+  "mcp_connect_code": "Claude Code: esegui questo comando in un terminale.",
+  "mcp_connect_other": "Gli altri client che supportano server MCP via stdio usano lo stesso comando. Lo avvia il client: BG3 Chronicles può restare chiuso.",
+  "mcp_connect_update": "Chiudi il client prima di aggiornare o disinstallare BG3 Chronicles.",
+  "mcp_copy": "Copia",
+  "mcp_copied": "Copiato",
+  "llm_provider_mcp": "un client IA"
 }

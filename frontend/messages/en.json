@@ -1298,5 +1298,19 @@
   "error_style_builtin": "The app's own styles can't be changed: duplicate one to make yours.",
   "error_style_no_name": "A style needs a name.",
   "error_style_extra_too_long": "The extra instructions are too long: at most {max} characters.",
-  "error_styles_unreadable": "The app can't read the campaign's journal styles ({file}), so it won't write over them. The file is damaged or comes from a newer version of the app."
+  "error_styles_unreadable": "The app can't read the campaign's journal styles ({file}), so it won't write over them. The file is damaged or comes from a newer version of the app.",
+  "mcp_title": "AI clients",
+  "mcp_switch": "Let AI clients read my campaigns",
+  "mcp_intro": "Ask about your campaign, or have the journal written, from an assistant you already use, such as Claude Desktop or Claude Code. No API key needed: it uses your subscription there.",
+  "mcp_leaves": "The client can read every campaign in your library: sessions, journals, transcripts with the players' names, and what the saves and the event log say. What it reads goes to the company behind its model.",
+  "mcp_writes": "It can only write new journal drafts, which wait for your review. It cannot change your saves, snapshots or settings.",
+  "mcp_spoilers": "The app gives it only what your campaign has reached and asks it to stay there. A model may still know the game's story, so spoilers are possible.",
+  "mcp_connect": "Connect a client",
+  "mcp_connect_desktop": "Claude Desktop: open Settings → Developer → Edit Config, add this to the file, then restart Claude Desktop. If the file already lists other servers, add only the \"bg3-chronicles\" entry.",
+  "mcp_connect_code": "Claude Code: run this command in a terminal.",
+  "mcp_connect_other": "Other clients that support MCP servers over stdio need the same command. The client starts it: BG3 Chronicles can stay closed.",
+  "mcp_connect_update": "Close the client before updating or uninstalling BG3 Chronicles.",
+  "mcp_copy": "Copy",
+  "mcp_copied": "Copied",
+  "llm_provider_mcp": "an AI client"
 }
