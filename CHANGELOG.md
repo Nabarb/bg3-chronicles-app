@@ -141,6 +141,11 @@ All notable changes to BG3 Chronicles. The format follows
   play: the combat under way, kills, downs and deaths, the latest events and the last save. A
   session that already has the evening's log follows it too, without importing it again.
   When the log says that the game is saving, the capture of the Honour Mode slot watches closely.
+- **Logger assistant:** Settings → Set up the logger walks the host through the event logger: game,
+  Script Extender (from its official page; the app never downloads it), the `Chronicle.lua` script,
+  the console, the line to paste after every load, and what crossplay friends need (nothing). The
+  app installs and updates the script and turns the console on, only on a click and with the game
+  closed, keeping a copy of any file it replaces. Also `bg3c logger status|install`.
 
 ### Changed
 

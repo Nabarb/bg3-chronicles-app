@@ -1536,6 +1536,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/logger/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Setup
+         * @description Game, Script Extender, script and console: what is there. Only reads.
+         */
+        get: operations["setup_api_logger_setup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logger/setup/console": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable Console
+         * @description Turn the Script Extender console on in its settings, the others kept. 409 also with
+         *     ``game_not_found`` and ``logger_settings_broken``.
+         */
+        post: operations["enable_console_api_logger_setup_console_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logger/setup/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install Script
+         * @description Install the app's ``Chronicle.lua``, or replace the one there (kept as a backup). 409
+         *     ``logger_game_running``, ``logger_no_folder`` or ``logger_write_failed``.
+         */
+        post: operations["install_script_api_logger_setup_script_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/page-ready": {
         parameters: {
             query?: never;
@@ -3647,6 +3709,95 @@ export interface components {
             /** Providers */
             providers: components["schemas"]["LlmProvider"][];
             settings: components["schemas"]["LlmSettings"];
+        };
+        /**
+         * LoggerSetup
+         * @description What the logger needs on this PC and what is there (M4-05).
+         */
+        LoggerSetup: {
+            /**
+             * Bin
+             * @description The folder Script Extender's DWrite.dll goes in
+             */
+            bin: string | null;
+            /**
+             * Bootstrap
+             * @description The line to paste in the Script Extender console
+             */
+            bootstrap: string;
+            /**
+             * Console
+             * @description CreateConsole in ScriptExtenderSettings.json; missing: no such file
+             * @enum {string}
+             */
+            console: "on" | "off" | "missing" | "broken";
+            /**
+             * Extender
+             * @description other: a DWrite.dll that is not Script Extender's
+             * @enum {string}
+             */
+            extender: "present" | "other" | "missing";
+            /**
+             * Extender Url
+             * @description The official download page
+             */
+            extender_url: string;
+            /**
+             * Game
+             * @description The game's folder
+             */
+            game: string | null;
+            /**
+             * Game Running
+             * @description Nothing is written while it runs
+             */
+            game_running: boolean;
+            /**
+             * Ready
+             * @description Nothing keeps the logger from being started
+             */
+            ready: boolean;
+            /**
+             * Script
+             * @description The installed Chronicle.lua against the app's; different: same version, other content
+             * @enum {string}
+             */
+            script: "missing" | "outdated" | "different" | "newer" | "current";
+            /** Script Path */
+            script_path: string | null;
+            /**
+             * Script Version
+             * @description Of the installed script
+             */
+            script_version: string | null;
+            /**
+             * Settings Error
+             * @description Why the settings file cannot be read
+             */
+            settings_error: string | null;
+            /** Settings Path */
+            settings_path: string | null;
+            /**
+             * Shipped Version
+             * @description Of the app's script
+             */
+            shipped_version: string | null;
+        };
+        /** LoggerWritten */
+        LoggerWritten: {
+            /**
+             * Backup
+             * @description The file that was replaced, kept next to the new one
+             */
+            backup: string | null;
+            /**
+             * Changed
+             * @description False: it was already in place, nothing was written
+             */
+            changed: boolean;
+            /** Path */
+            path: string;
+            setup: components["schemas"]["LoggerSetup"];
         };
         /** LookupInfo */
         LookupInfo: {
@@ -8562,6 +8713,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LlmStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    setup_api_logger_setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggerSetup"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    enable_console_api_logger_setup_console_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggerWritten"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    install_script_api_logger_setup_script_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggerWritten"];
                 };
             };
             /** @description Unauthorized */

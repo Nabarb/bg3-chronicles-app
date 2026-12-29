@@ -22,7 +22,7 @@ from typing import Any, TextIO
 from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles import config as config_mod
 from bg3chronicles import events as campaign_events
-from bg3chronicles import gamepaths, library
+from bg3chronicles import gamepaths, gameprocess, library, logger_install
 from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.campaign import CampaignConfigError
 from bg3chronicles.campaign import load as load_campaign
@@ -49,7 +49,7 @@ from bg3chronicles.transcribe.models import DEFAULT_MODEL, MODELS, model_install
 DEV_PORT = 8765  # same as bg3chronicles.api.gui.DEV_PORT (not imported: the API loads lazily)
 COMMANDS = (
     "gui", "setup", "campaign", "library", "saves", "snapshot", "session", "events", "diff",
-    "export",
+    "export", "logger",
 )  # fmt: skip
 
 
@@ -305,6 +305,13 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     lkey.add_argument("--remove", action="store_true", help=t("cli_llm_key_remove", loc))
     command(lactions, "check", "cli_llm_check")
 
+    logger = command(sub, "logger", "cli_logger")
+    gactions = logger.add_subparsers(dest="action", metavar="{status,install}")
+    gactions.required = True
+    command(gactions, "status", "cli_logger_status")
+    ginst = command(gactions, "install", "cli_logger_install")
+    ginst.add_argument("--script-only", action="store_true", help=t("cli_logger_only", loc))
+
     evc = command(sub, "events", "cli_events")
     evactions = evc.add_subparsers(dest="action", metavar="{list,rebuild}")
     evl = command(evactions, "list", "cli_events_list")
@@ -348,6 +355,10 @@ def locate_game(manual: str | None) -> gamepaths.GameInstall | None:
 
 def savegames() -> Path | None:
     return gamepaths.savegames_dir()  # pragma: no cover - tests replace it
+
+
+def game_running() -> bool:
+    return gameprocess.running_since() is not None  # pragma: no cover - tests replace it
 
 
 class Env:
@@ -1261,6 +1272,35 @@ def cmd_llm(env: Env, args: argparse.Namespace) -> None:
         env.say("cli_llm_key_here" if stored else "cli_llm_key_none", provider=provider)
 
 
+def cmd_logger(env: Env, args: argparse.Namespace) -> None:
+    """The Chronicle logger (M4-05): what is in place, and installing it."""
+    game, root, running = env.game(), chron.default_root(), game_running()
+    if args.action == "install":
+        found = logger_install.status(game, root, running)
+        if not args.script_only and not running:  # refuse before writing half of it
+            if found.game is None:
+                raise CliError("game_not_found")
+            if found.console == "broken":
+                raise CliError("logger_settings_broken", path=found.settings_path,
+                               detail=found.settings_error)  # fmt: skip
+        written = [logger_install.install_script(root, running)]
+        if not args.script_only:
+            written.append(logger_install.enable_console(game, running))
+        for w in written:
+            env.say("cli_logger_written" if w.changed else "cli_logger_unchanged", path=w.path)
+            if w.backup:
+                env.say("cli_logger_backup", path=w.backup)
+    found = logger_install.status(game, root, running)
+    env.say("cli_logger_game", path=found.game or t("cli_not_found", env.locale))
+    env.say(f"cli_logger_extender_{found.extender}", url=found.extender_url)
+    env.say(f"cli_logger_script_{found.script}", version=found.script_version or "?",
+            shipped=found.shipped_version, path=found.script_path or "—")  # fmt: skip
+    env.say(f"cli_logger_console_{found.console}", path=found.settings_path or "—",
+            detail=found.settings_error or "")  # fmt: skip
+    if found.ready:
+        env.say("cli_logger_start", line=found.bootstrap)
+
+
 def cmd_export(env: Env, args: argparse.Namespace) -> None:
     store = env.store(args.campaign)
     sid = args.id or _pick(store, [], 1)[0]
@@ -1290,6 +1330,7 @@ HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
     "events": cmd_events,
     "diff": cmd_diff,
     "export": cmd_export,
+    "logger": cmd_logger,
 }
 
 
@@ -1313,7 +1354,7 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None,
         print(t(f"cli_error_{e.code}", env.locale, **e.params), file=err)
         return 1
     except (SnapshotError, ExportError, SessionError, CraigZipError, CampaignConfigError,
-            TranscribeError, DownloadError) as e:  # fmt: skip
+            TranscribeError, DownloadError, logger_install.LoggerInstallError) as e:  # fmt: skip
         print(t(f"cli_error_{e.code}", env.locale, **{"error": "", **e.params}), file=err)
         return 1
     except OSError as e:

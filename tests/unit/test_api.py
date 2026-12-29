@@ -57,6 +57,7 @@ def make(tmp_path: Path, **kw: Any) -> tuple[TestClient, AppContext]:
         "locate_game": lambda _m: None,
         "savegames": lambda: None,
         "chronicle_root": lambda: tmp_path / "chronicle",  # never the real logger's folder
+        "game_since": lambda: None,  # nor whether the game is running here
         "lookup_root": tmp_path / "lookup",
         "data_root": tmp_path / "data",
         "gpus": lambda: 0,

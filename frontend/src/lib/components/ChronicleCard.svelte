@@ -6,6 +6,7 @@
   import { cid } from '../campaign.svelte'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
+  import { href } from '../router.svelte'
 
   type Chronicle = Schemas['SessionChronicle']
   type Log = Schemas['ChronicleLog']
@@ -120,7 +121,7 @@
       </details>
     {/if}
 
-    <p class="muted small">{data.folder ? t('chronicle_folder', { folder: data.folder }) : t('chronicle_no_folder')}</p>
+    <p class="muted small">{data.folder ? t('chronicle_folder', { folder: data.folder }) : t('chronicle_no_folder')} <a href={href('logger')}>{t('chronicle_setup')}</a></p>
   </section>
 {/if}
 

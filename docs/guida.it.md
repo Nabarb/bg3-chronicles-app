@@ -88,6 +88,29 @@ nota può finire in un vault condiviso; spunta **Includi i testi del gioco** per
 privato. Con **Includi i ritratti** (attivo di base) i ritratti dei personaggi del party
 vengono copiati accanto alla nota e mostrati sopra la tabella della compagnia.
 
+## 6. Facoltativo: il logger degli eventi
+
+Il logger annota combattimenti, uccisioni, livelli e salvataggi mentre giocate. Serve solo a chi
+**ospita** la partita, su PC; gli amici non installano niente, nemmeno su PS5, e la lista delle mod
+non cambia.
+
+**Impostazioni → Prepara il logger** mostra i passi e cosa c'è già sul tuo PC:
+
+1. **Il gioco** lo trova l'app.
+2. **Lo Script Extender** (di Norbyte) si prende dalla sua
+   [pagina ufficiale](https://github.com/Norbyte/bg3se/releases): a gioco chiuso copia `DWrite.dll`
+   dallo zip nella cartella `bin` del gioco, poi avvia il gioco una volta. L'app non lo scarica.
+3. **Installa lo script** copia `Chronicle.lua` nella cartella dello Script Extender. Quando una
+   versione nuova dell'app porta uno script più recente, lo stesso pulsante lo aggiorna.
+4. **Aprila con il gioco** attiva la console dello Script Extender (`CreateConsole` in
+   `ScriptExtenderSettings.json`; le altre impostazioni restano). Senza, la console si apre con
+   Ctrl+F12.
+5. **Dopo ogni caricamento**, nella console: Invio, `server`, Invio, poi incolla la riga presa con
+   **Copia la riga** e premi Invio. Se compare `[Chronicle]` con la versione, sta scrivendo.
+
+L'app scrive solo quando premi un pulsante, mai con il gioco aperto, e tiene il file sostituito
+accanto al nuovo (`.bak`). Per annullare tutto, togli `DWrite.dll` dalla cartella `bin`.
+
 ## Domande frequenti
 
 **Funziona con la Modalità Onore?**
@@ -97,7 +120,8 @@ in Modalità Onore hanno l'indicazione **Onore**. Prima di eliminarne uno, l'app
 sua copia potrebbe essere l'unica rimasta.
 
 **Può danneggiare i miei salvataggi o il gioco?**
-No. Salvataggi e installazione del gioco sono solo letti. Un salvataggio viene prima copiato e
+No. Salvataggi e installazione del gioco sono solo letti (l'unica eccezione, se lo chiedi tu, è
+[preparare il logger degli eventi](#6-facoltativo-il-logger-degli-eventi): due file, mai un salvataggio). Un salvataggio viene prima copiato e
 tutto si legge dalla copia; l'app non scrive mai nelle cartelle del gioco. Eliminare uno
 snapshot ne manda la copia nel Cestino e lascia stare il salvataggio originale.
 
@@ -158,7 +182,7 @@ sceglila nella pagina della sessione (viene segnata *scelto a mano*); **Automati
 regole.
 
 **Cos'è il log di Chronicle?**
-Se l'host gioca con la mod Chronicle (Script Extender), il gioco annota combattimenti, colpi,
+Se l'host gioca con il [logger degli eventi](#6-facoltativo-il-logger-degli-eventi) (Script Extender), il gioco annota combattimenti, colpi,
 uccisioni, livelli e salvataggi mentre giocate. Nella pagina della sessione, **Log di Chronicle**
 importa i log di quella serata dalla cartella del gioco (li legge soltanto); la sessione mostra
 allora la serata in numeri, e gli orari dei log dicono quando è cominciata e finita. Mentre

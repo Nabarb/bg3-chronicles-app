@@ -4333,6 +4333,200 @@
         "title": "LlmStatus",
         "type": "object"
       },
+      "LoggerSetup": {
+        "description": "What the logger needs on this PC and what is there (M4-05).",
+        "properties": {
+          "bin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The folder Script Extender's DWrite.dll goes in",
+            "title": "Bin"
+          },
+          "bootstrap": {
+            "description": "The line to paste in the Script Extender console",
+            "title": "Bootstrap",
+            "type": "string"
+          },
+          "console": {
+            "description": "CreateConsole in ScriptExtenderSettings.json; missing: no such file",
+            "enum": [
+              "on",
+              "off",
+              "missing",
+              "broken"
+            ],
+            "title": "Console",
+            "type": "string"
+          },
+          "extender": {
+            "description": "other: a DWrite.dll that is not Script Extender's",
+            "enum": [
+              "present",
+              "other",
+              "missing"
+            ],
+            "title": "Extender",
+            "type": "string"
+          },
+          "extender_url": {
+            "description": "The official download page",
+            "title": "Extender Url",
+            "type": "string"
+          },
+          "game": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The game's folder",
+            "title": "Game"
+          },
+          "game_running": {
+            "description": "Nothing is written while it runs",
+            "title": "Game Running",
+            "type": "boolean"
+          },
+          "ready": {
+            "description": "Nothing keeps the logger from being started",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "script": {
+            "description": "The installed Chronicle.lua against the app's; different: same version, other content",
+            "enum": [
+              "missing",
+              "outdated",
+              "different",
+              "newer",
+              "current"
+            ],
+            "title": "Script",
+            "type": "string"
+          },
+          "script_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Script Path"
+          },
+          "script_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the installed script",
+            "title": "Script Version"
+          },
+          "settings_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the settings file cannot be read",
+            "title": "Settings Error"
+          },
+          "settings_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Path"
+          },
+          "shipped_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the app's script",
+            "title": "Shipped Version"
+          }
+        },
+        "required": [
+          "ready",
+          "game",
+          "game_running",
+          "extender",
+          "bin",
+          "script",
+          "script_path",
+          "script_version",
+          "shipped_version",
+          "console",
+          "settings_path",
+          "settings_error",
+          "bootstrap",
+          "extender_url"
+        ],
+        "title": "LoggerSetup",
+        "type": "object"
+      },
+      "LoggerWritten": {
+        "properties": {
+          "backup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file that was replaced, kept next to the new one",
+            "title": "Backup"
+          },
+          "changed": {
+            "description": "False: it was already in place, nothing was written",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/LoggerSetup"
+          }
+        },
+        "required": [
+          "changed",
+          "path",
+          "backup",
+          "setup"
+        ],
+        "title": "LoggerWritten",
+        "type": "object"
+      },
       "LookupInfo": {
         "properties": {
           "language": {
@@ -13644,6 +13838,147 @@
         "summary": "Update Settings",
         "tags": [
           "llm"
+        ]
+      }
+    },
+    "/api/logger/setup": {
+      "get": {
+        "description": "Game, Script Extender, script and console: what is there. Only reads.",
+        "operationId": "setup_api_logger_setup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoggerSetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Setup",
+        "tags": [
+          "logger"
+        ]
+      }
+    },
+    "/api/logger/setup/console": {
+      "post": {
+        "description": "Turn the Script Extender console on in its settings, the others kept. 409 also with\n``game_not_found`` and ``logger_settings_broken``.",
+        "operationId": "enable_console_api_logger_setup_console_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoggerWritten"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Enable Console",
+        "tags": [
+          "logger"
+        ]
+      }
+    },
+    "/api/logger/setup/script": {
+      "post": {
+        "description": "Install the app's ``Chronicle.lua``, or replace the one there (kept as a backup). 409\n``logger_game_running``, ``logger_no_folder`` or ``logger_write_failed``.",
+        "operationId": "install_script_api_logger_setup_script_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoggerWritten"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Install Script",
+        "tags": [
+          "logger"
         ]
       }
     },

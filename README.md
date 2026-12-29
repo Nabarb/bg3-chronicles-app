@@ -53,7 +53,9 @@ with an FAQ.
 ## Your saves are safe
 
 - Saves and the game installation are **only read**. A save is copied into the campaign folder
-  before it is opened, and everything is extracted from the copy.
+  before it is opened, and everything is extracted from the copy. One exception, only when you
+  ask for it and with the game closed: setting up the optional event logger writes its script and
+  one Script Extender setting.
 - **Everything stays on your PC.** No account, no telemetry, no updates checked in the
   background. Transcription is optional: the app goes online only when you turn it on (first
   start or Settings) or ask for another model. It then downloads the speech recognition engine
@@ -93,6 +95,7 @@ bg3c session drafts 2026-12-03_s04                # every version written
 bg3c session sources 2026-12-03_s04               # which claims cite their sources
 bg3c session rewrite 2026-12-03_s04 racconto.v001.md 3 --note "shorter"  # one section again
 bg3c session export 2026-12-03_s04                # transcript, journal, HTML into the vault
+bg3c logger status             # the event logger: what is in place; install sets it up
 bg3c diff                      # the last two snapshots
 bg3c export --print            # the note of the latest snapshot
 ```

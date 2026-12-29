@@ -14,6 +14,7 @@ from bg3chronicles import gamepaths
 from bg3chronicles.capture import CaptureService
 from bg3chronicles.config import CampaignEntry, Config, folder_key
 from bg3chronicles.gamepaths import GameInstall
+from bg3chronicles.gameprocess import running_since
 from bg3chronicles.jobs import Job
 from bg3chronicles.live import LiveLog
 from bg3chronicles.lookup import default_root
@@ -87,6 +88,7 @@ class AppContext:
     locate_game: Callable[[str | None], GameInstall | None] = _locate_game
     savegames: Callable[[], Path | None] = _savegames
     chronicle_root: Callable[[], Path | None] = chronicle_root  # the logger's folder (M3-08)
+    game_since: Callable[[], float | None] = running_since  # the game's process (M4-04)
     lookup_root: Path = field(default_factory=default_root)
     config: Config = field(default_factory=Config)
     config_path: Path | None = None
