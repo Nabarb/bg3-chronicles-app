@@ -141,6 +141,13 @@ All notable changes to BG3 Chronicles. The format follows
   play: the combat under way, kills, downs and deaths, the latest events and the last save. A
   session that already has the evening's log follows it too, without importing it again.
   When the log says that the game is saving, the capture of the Honour Mode slot watches closely.
+- **Logger and game patches:** `bg3c logger check-signatures SAVE` tells, from a save written after
+  a game patch, which events the BG3Chronicle logger listens to are gone or have other parameters,
+  and what the log loses. The session page and `bg3c session chronicle` say when a log was written
+  by a logger the app does not know, or a newer one.
+- **Chronicle mod 0.4.0:** notes the versions of the game and of the Script Extender, and listens to
+  dice rolls with the parameters the game really has (before, no roll was ever recorded). Copy the
+  new `Chronicle.lua` over the old one; older logs are read as before.
 
 ### Changed
 

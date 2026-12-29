@@ -22,7 +22,7 @@ from typing import Any, TextIO
 from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles import config as config_mod
 from bg3chronicles import events as campaign_events
-from bg3chronicles import gamepaths, library
+from bg3chronicles import gamepaths, library, signatures
 from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.campaign import CampaignConfigError
 from bg3chronicles.campaign import load as load_campaign
@@ -304,6 +304,13 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     lkey.add_argument("provider", choices=["anthropic", "openai"])
     lkey.add_argument("--remove", action="store_true", help=t("cli_llm_key_remove", loc))
     command(lactions, "check", "cli_llm_check")
+
+    log_cmd = command(sub, "logger", "cli_logger")
+    logactions = log_cmd.add_subparsers(dest="action", metavar="{check-signatures}")
+    logactions.required = True
+    lsig = command(logactions, "check-signatures", "cli_logger_signatures")
+    lsig.add_argument("save", help=t("cli_logger_signatures_save", loc))
+    lsig.add_argument("--script", help=t("cli_logger_signatures_script", loc))
 
     evc = command(sub, "events", "cli_events")
     evactions = evc.add_subparsers(dest="action", metavar="{list,rebuild}")
@@ -707,6 +714,11 @@ def _chronicle(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
             where = t("cli_chronicle_free", env.locale)
         env.say("cli_chronicle_row", log=row["log"], first=_local(row["first"]),
                 last=_local(row["last"]), lines=row["lines"], where=where)  # fmt: skip
+        status = chron.version_status(row["version"])
+        if status == "newer":
+            env.say("cli_chronicle_newer", version=row["version"], latest=chron.KNOWN_VERSIONS[-1])
+        elif status == "unknown":
+            env.say("cli_chronicle_unknown", version=row["version"] or "?")
 
 
 def _local(iso: str | None) -> str:
@@ -1278,6 +1290,40 @@ def cmd_export(env: Env, args: argparse.Namespace) -> None:
     env.say("cli_export_written", note=written["note"], data=written["data"])
 
 
+def cmd_logger(env: Env, args: argparse.Namespace) -> None:
+    """The Chronicle logger; ``check-signatures`` is its only action so far."""
+    _check_signatures(env, args)
+
+
+def _check_signatures(env: Env, args: argparse.Namespace) -> None:
+    """The logger's listeners against the story in a save (M4-07): of the given script, else the
+    one in the game's folder, else the one this app was built with."""
+    save = _find_save(args.save)
+    root = chron.default_root()
+    installed = root / signatures.SCRIPT if root else None
+    path = Path(args.script) if args.script else installed
+    try:
+        if path is not None and (args.script or path.is_file()):
+            script, source = signatures.read_script(path), str(path)
+        else:
+            script, source = signatures.BUILT_IN, t("cli_logger_built_in", env.locale)
+        check = signatures.check_save(save, script)
+    except signatures.SignatureError as err:
+        raise CliError(err.code, **{"path": path, **err.params}) from err
+    env.say("cli_logger_checked", version=check.logger_version or "?", source=source,
+            game=check.game_version or "?")  # fmt: skip
+    for f in check.problems:
+        name, kinds = f.listener.event, ", ".join(f.listener.kinds)
+        if f.status == "missing":
+            env.say("cli_logger_missing", event=name, kinds=kinds)
+        else:
+            now = " / ".join(f"({', '.join(p)})" for p in f.found)
+            env.say("cli_logger_arity", event=name, arity=f.listener.arity, now=now, kinds=kinds)
+    if check.problems:
+        raise CliError("signatures_changed", count=len(check.problems), total=len(check.findings))
+    env.say("cli_logger_ok", total=len(check.findings))
+
+
 HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
     "setup": cmd_setup,
     "campaign": cmd_campaign,
@@ -1287,6 +1333,7 @@ HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
     "session": cmd_session,
     "engine": cmd_engine,
     "llm": cmd_llm,
+    "logger": cmd_logger,
     "events": cmd_events,
     "diff": cmd_diff,
     "export": cmd_export,

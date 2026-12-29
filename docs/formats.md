@@ -456,6 +456,57 @@ the app can line it up with the game time of the saves (the first `game_state` t
 load gives the offset); how closely it follows the game time is checked on the first evening
 played with 0.3.0.
 
+**Logger 0.4.0 (M4-07)** changes:
+
+- `session_start` gains `game`, the game's version as `Ext.Utils.GameVersion()` gives it (a string
+  whose format the Script Extender does not document), and `se`, the Script Extender's API version
+  (`Ext.Utils.Version()`, an integer). Either is absent when the Script Extender returns nothing.
+- `roll` (`event`, `who`, `subject`, `result`, `criticality`) is written at last: 0.1.0 to 0.3.0
+  listened to `RollResult` with 4 parameters while the game has 6, so no log of theirs has a
+  `roll`. `criticality` is the number of the game's `CRITICALITYTYPE`. Not played yet with 0.4.0.
+- `downed` is gone: the game has no `Downed` event and no logger ever wrote one. A character going
+  down is a `dying` line (party only). Readers still accept `downed`.
+
+**Versions.** The app knows the versions in `chronicle.KNOWN_VERSIONS` (0.1.0, the first test, has
+the format of 0.2.0). A log from another one is imported all the same, and the session page and
+`bg3c session chronicle` say so: `version_status` in the API is `known`, `newer` (than the last
+one known: update the app) or `unknown`. It is worked out when asked, not stored.
+
+**Osiris signatures (`bg3chronicles.signatures`, M4-07).** The logger registers its listeners by
+event name and number of parameters. If a game patch removes an event or changes its parameters,
+the listener never fires and the log silently loses those lines. Every save holds the game's
+compiled story, `StorySave.bin`, and `formats.osiris` reads the function table at its start: name,
+kind and parameter types of every event, query, call, database and procedure (the layout is in
+that module; format 1.15). `check_save(save, script)` compares it with the `on("Event", n, …)` of a
+`Chronicle.lua` and gives for each listener `ok`, `arity` or `missing`, the signatures the game
+has, and the kinds of line that get lost. A table that cannot be read is an error, never "all
+missing".
+
+How far it can be trusted, on 25 real saves of 4 game builds (4.1.1.6995620 to 4.1.1.7854485):
+each declares the same 320 events, 46 of them used by no rule of the story, so the table lists
+what the game offers and not only what the story uses. The two listeners it reports for logger
+0.3.0 (`Downed/1`, `RollResult/4`) are the two whose lines are in none of the six real logs. It
+does not check what a parameter means, only how many there are.
+
+CLI: `bg3c logger check-signatures SAVE [--script PATH]`; the script is the given one, else the
+one in the game's Script Extender folder, else the list this app was built with. Exit status 1
+when something does not fit.
+
+**After a game patch:**
+
+1. Update the Script Extender, start the game, load the campaign and save once: the check needs a
+   save written by the patched game.
+2. `bg3c logger check-signatures <save>`. The game version it prints must be the new one.
+3. Everything fits: play. In the Script Extender console look for `[Chronicle] cannot listen to`.
+4. An event has other parameters: change `on("Event", n, …)` and its function in `Chronicle.lua`
+   (both copies), checking the new types. An event is missing: look for its replacement, or remove
+   the listener.
+5. Raise `C.version`, add the version to `KNOWN_VERSIONS`, update `signatures.LISTENERS` and the
+   synthetic log in `tests/unit/test_logger_versions.py`; the tests fail until they agree.
+6. "The story cannot be read": the save format changed, start from `formats.osiris`.
+7. After the first evening, run the private tests with the new log and save in
+   `BG3C_PRIVATE_FIXTURES`: they check every line's kind and fields.
+
 **Import.** The app only reads those folders. A sitting goes to the session whose interval is
 nearest, within 3 hours, else to the session played on its day of play; one already in a session
 is not proposed again. Its lines are copied, sorted by `n`, without broken lines and without
@@ -468,6 +519,7 @@ doubles (the same `n` twice), to `sessions/<session id>/chronicle/<sitting>.json
 | `lines` | lines copied |
 | `first`, `last` | first and last event, UTC with milliseconds (from `clock`, else `t`) |
 | `version` | the logger's, from `session_start` |
+| `game` | the game's version, from `session_start` (logger 0.4.0); null or absent before |
 | `saves` | the times of its `Running -> Save` markers |
 | `sha256` | of the copy |
 

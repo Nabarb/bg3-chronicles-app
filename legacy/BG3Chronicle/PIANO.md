@@ -52,7 +52,7 @@ Ogni riga: tipo, ora Unix e leggibile, millisecondi monotoni, contatore. Scrittu
 - Mappare ogni personaggio al giocatore che lo controlla in quel momento (utile per Lae'zel e i compagni).
 - Tiri di attacco e salvezza dai componenti ECS, se si trovano.
 - Comando console `!chronicle` per stato, flush e marcatori manuali («inizio sessione»).
-- Dopo ogni patch: verificare le firme Osiris (lo script le ricava dal salvataggio).
+- Dopo ogni patch: verificare le firme Osiris con `bg3c logger check-signatures <salvataggio>` (M4-07; procedura in `docs/formats.md`).
 
 ## Rischi
 

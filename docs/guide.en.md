@@ -155,6 +155,11 @@ logs of that evening from the game's folder (it only reads them); the session th
 evening in numbers, and the logs' times tell when it started and ended. While you play, the
 Campaign page shows an **In game** card that follows the log on the PC of whoever hosts.
 
+**The game was updated: does the logger still work?**
+Update the Script Extender, load the campaign and save once, then run
+`bg3c logger check-signatures` with that save's folder name (`bg3c saves` lists them). It says
+which events the game no longer has, or has changed, and what the log loses without them.
+
 **Do I have to create every session by hand?**
 No. The Sessions page lists the **evenings without a session**: saves and Chronicle logs less
 than three hours apart make one evening. **Create session** makes it a session with its logs. If

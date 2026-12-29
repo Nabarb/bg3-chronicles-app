@@ -2342,6 +2342,11 @@ export interface components {
              */
             first: string | null;
             /**
+             * Game
+             * @description Game version, from logger 0.4.0
+             */
+            game?: string | null;
+            /**
              * Last
              * @description Last event, UTC with milliseconds
              */
@@ -2368,6 +2373,12 @@ export interface components {
              * @description Logger version
              */
             version: string | null;
+            /**
+             * Version Status
+             * @description Whether this app knows that logger; newer: than the last it knows (M4-07)
+             * @enum {string}
+             */
+            version_status: "known" | "newer" | "unknown";
         };
         /** ChronicleSitting */
         ChronicleSitting: {
@@ -2376,6 +2387,11 @@ export interface components {
              * @description First event, UTC with milliseconds
              */
             first: string | null;
+            /**
+             * Game
+             * @description Game version, from logger 0.4.0
+             */
+            game?: string | null;
             /**
              * Last
              * @description Last event, UTC with milliseconds
@@ -2413,6 +2429,12 @@ export interface components {
              * @description Logger version
              */
             version: string | null;
+            /**
+             * Version Status
+             * @description Whether this app knows that logger; newer: than the last it knows (M4-07)
+             * @enum {string}
+             */
+            version_status: "known" | "newer" | "unknown";
         };
         /**
          * ChronicleSummary

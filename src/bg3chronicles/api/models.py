@@ -822,6 +822,10 @@ class ChronicleLog(BaseModel):
     first: str | None = Field(description="First event, UTC with milliseconds")
     last: str | None = Field(description="Last event, UTC with milliseconds")
     version: str | None = Field(description="Logger version")
+    version_status: Literal["known", "newer", "unknown"] = Field(
+        description="Whether this app knows that logger; newer: than the last it knows (M4-07)"
+    )
+    game: str | None = Field(default=None, description="Game version, from logger 0.4.0")
     saves: list[str] = Field(description="Times of the game's save markers")
     sha256: str | None = Field(default=None, description="Of the copy in the session")
 
