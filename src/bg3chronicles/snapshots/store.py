@@ -43,6 +43,7 @@ from typing import Any, Literal
 
 import send2trash
 
+from bg3chronicles import atomic
 from bg3chronicles.fileshare import open_shared
 from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
 from bg3chronicles.save import (
@@ -99,9 +100,7 @@ def slug(label: str) -> str:
 
 
 def _dump(obj: Any, path: Path) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(obj, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    atomic.write_text(path, json.dumps(obj, indent=1, ensure_ascii=False))
 
 
 def other_run(a: dict[str, Any], b: dict[str, Any]) -> bool:

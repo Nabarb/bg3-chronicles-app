@@ -5,6 +5,8 @@ folder named by the ``BG3C_PRIVATE_FIXTURES`` environment variable and are skipp
 """
 
 import os
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -32,3 +34,12 @@ def private_fixtures() -> Path:
     if not root or not Path(root).is_dir():
         pytest.skip("BG3C_PRIVATE_FIXTURES not set")
     return Path(root)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _own_temp_folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """The app's temporary files go to this run's folder: another run at the same time, or the
+    app itself, must not leave files where a test checks that there are none."""
+    before, tempfile.tempdir = tempfile.tempdir, str(tmp_path_factory.mktemp("temp"))
+    yield
+    tempfile.tempdir = before

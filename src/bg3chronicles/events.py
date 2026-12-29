@@ -63,13 +63,12 @@ import datetime
 import hashlib
 import itertools
 import json
-import os
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from bg3chronicles import campaign
+from bg3chronicles import atomic, campaign
 from bg3chronicles.diff.semantic import semantic_diff
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.schemas import EVENTS_SCHEMA_VERSION
@@ -530,9 +529,7 @@ def _approval_changes(logs: list[dict[str, Any]],
 
 
 def _write_json(obj: Any, path: Path) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    atomic.write_text(path, json.dumps(obj, ensure_ascii=False, indent=1))
 
 
 def _session_of(
@@ -589,9 +586,8 @@ def resolve(who: dict[str, Any], known: Any) -> dict[str, Any]:
 def _write(store: SessionStore, sources: dict[str, Any], events: list[dict[str, Any]]) -> None:
     root = _root(store)
     root.mkdir(parents=True, exist_ok=True)
-    tmp = root / (INDEX + ".tmp")
-    tmp.write_text("".join(json.dumps(ev, ensure_ascii=False) + "\n" for ev in events), "utf-8")
-    os.replace(tmp, root / INDEX)
+    lines = "".join(json.dumps(ev, ensure_ascii=False) + "\n" for ev in events)
+    atomic.write_text(root / INDEX, lines)
     counts: dict[str, int] = {}
     for ev in events:
         counts[ev["kind"]] = counts.get(ev["kind"], 0) + 1
