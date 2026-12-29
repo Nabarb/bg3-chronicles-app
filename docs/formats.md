@@ -743,6 +743,33 @@ quest_titles}`; a time without offset is UTC), `POST /api/campaigns/{c}/events/r
 `bg3c events list [--session ID] [--kind K]... [--min-salience N] [--from T] [--to T]` (local
 times; `~` marks an estimated time, `…` a window, `(undone)` an undone event) and `bg3c events rebuild`.
 
+### Structured facts (`bg3chronicles.facts`, M4-12)
+
+Read-only questions on the campaign, the same for the MCP server (M4-13) and the local assistant (M5).
+Nothing on disk, no language model. `TOOLS` has each question's name, description and arguments (as a JSON
+Schema, `Tool.schema`); `call(store, name, args)` checks the arguments and answers. A refusal is a
+`FactsError` with a `facts_*` code.
+
+| Question | Arguments | Answer |
+|---|---|---|
+| `approval` | `companion`, `character`, `at` | each companion's approval, its known changes, who has the most and since when |
+| `relationships` | `companion`, `at` | `dating`, `partnered`, `night_together`; `with` is always null, the flags do not say it |
+| `party` | `at` | members with player, level, classes, hit points; joins, leaves, level-ups |
+| `quests` | `quest`, `status`, `at` | open and `done` quests with the latest step; every step with `quest` |
+| `choices` | `session`, `at` | flags that name an outcome, with the save they are true since |
+| `deaths` | `at` | the party's, with `resurrected` and `undone`; named characters |
+| `fights` | `session` | the numbers of the logs, as in the session's combat card |
+
+- `at`: nothing (now), a session's id or number (its end), a snapshot id or a UTC time. The state is
+  the newest save's at or before it (`moment.snapshot`); `later` has what the logs say came after that save.
+- `time_quality`: as in the events, plus `before`: already so in the campaign's first save.
+- `sources` are those of the events, plus `{"snapshot", "path"}`, a JSON Pointer in that snapshot's `state.json`.
+- Flags are the game's internal names. Many true ones tell what the table has not found out yet, so
+  only those whose last part names an outcome (`Saved`, `Betrayed`, `Defeated`...) are given; false ones never.
+  It is a filter on words, not a guarantee against spoilers.
+
+CLI: `bg3c facts <question> [key=value]...`, e.g. `bg3c facts approval companion=Shadowheart at=3`; JSON.
+
 ### Recap (`bg3chronicles.recap`, M3-10)
 
 Nothing on disk: `GET /api/campaigns/{c}/recap` returns the top of the Campaign page. `snapshot`: the

@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles import config as config_mod
 from bg3chronicles import events as campaign_events
-from bg3chronicles import gamepaths, gameprocess, library, logger_install, signatures
+from bg3chronicles import facts, gamepaths, gameprocess, library, logger_install, signatures
 from bg3chronicles.audio.craig import CraigZipError
 from bg3chronicles.campaign import CampaignConfigError
 from bg3chronicles.campaign import load as load_campaign
@@ -51,8 +51,8 @@ if TYPE_CHECKING:
 
 DEV_PORT = 8765  # same as bg3chronicles.api.gui.DEV_PORT (not imported: the API loads lazily)
 COMMANDS = (
-    "gui", "setup", "campaign", "library", "saves", "snapshot", "session", "events", "diff",
-    "export", "logger",
+    "gui", "setup", "campaign", "library", "saves", "snapshot", "session", "events", "facts",
+    "diff", "export", "logger",
 )  # fmt: skip
 
 
@@ -334,6 +334,12 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     campaign_option(evl)
     evr = command(evactions, "rebuild", "cli_events_rebuild")
     campaign_option(evr)
+
+    fct = command(sub, "facts", "cli_facts")
+    fct.add_argument("tool", choices=tuple(facts.TOOLS), metavar="{" + ",".join(facts.TOOLS) + "}",
+                     help=t("cli_facts_tool", loc))  # fmt: skip
+    fct.add_argument("args", nargs="*", metavar="KEY=VALUE", help=t("cli_facts_args", loc))
+    campaign_option(fct)
 
     diff = command(sub, "diff", "cli_diff")
     diff.add_argument("ids", nargs="*", metavar=t("cli_snapshot_id", loc),
@@ -1188,6 +1194,16 @@ def cmd_events(env: Env, args: argparse.Namespace) -> None:
                 + (t("cli_events_undone", env.locale) if ev.get("undone") else ""))  # fmt: skip
 
 
+def cmd_facts(env: Env, args: argparse.Namespace) -> None:
+    store = SessionStore.open(env.store(args.campaign))
+    given = dict(a.partition("=")[::2] for a in args.args)
+    try:
+        found = facts.call(store, args.tool, given)
+    except facts.FactsError as err:
+        raise CliError(err.code, **err.params) from err
+    print(json.dumps(found, ensure_ascii=False, indent=1), file=env.out)
+
+
 def cmd_diff(env: Env, args: argparse.Namespace) -> None:
     store = env.store(args.campaign)
     if len(args.ids) not in (0, 2):
@@ -1388,6 +1404,7 @@ HANDLERS: dict[str, Callable[[Env, argparse.Namespace], None]] = {
     "engine": cmd_engine,
     "llm": cmd_llm,
     "events": cmd_events,
+    "facts": cmd_facts,
     "diff": cmd_diff,
     "export": cmd_export,
     "logger": cmd_logger,

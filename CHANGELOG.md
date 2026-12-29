@@ -173,6 +173,9 @@ All notable changes to BG3 Chronicles. The format follows
   tone, narrator, chapter length, quotes, swearing, running gags, spoilers and your own instructions.
   Each campaign has its style, a single draft can use another, and every draft says which one wrote
   it. The whole prompt can be read and copied before sending it.
+- **Facts on demand:** `bg3c facts` answers from the saves and the logs, without AI: approval and since
+  when, romances, party, quests, outcomes, deaths and fights at any moment of the campaign, each with
+  its sources.
 
 ### Changed
 
