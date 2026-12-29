@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from bg3chronicles import health as health_mod
+from bg3chronicles import logger_install
 from bg3chronicles.api.deps import Ctx
 from bg3chronicles.api.models import LoggerHealth
 from bg3chronicles.sessions import intervals
@@ -38,5 +39,5 @@ def health(ctx: Ctx) -> dict[str, Any]:
         "version": h.version,
         "latest": KNOWN_VERSIONS[-1],
         "log": h.log,
-        "bootstrap": health_mod.BOOTSTRAP,
+        "bootstrap": logger_install.bootstrap_line(),
     }

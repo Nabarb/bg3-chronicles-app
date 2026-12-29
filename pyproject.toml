@@ -50,6 +50,11 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/bg3chronicles"]
 
+[tool.hatch.build.targets.wheel.force-include]
+# the logger the app installs (M4-05): one source in the repository, packaged under logger/
+"legacy/BG3Chronicle/Chronicle.lua" = "bg3chronicles/logger/Chronicle.lua"
+"legacy/BG3Chronicle/console_bootstrap.lua" = "bg3chronicles/logger/console_bootstrap.lua"
+
 [tool.uv]
 # uv artefacts stay inside the repository: scripts/dev.ps1 sets UV_CACHE_DIR, UV_PYTHON_INSTALL_DIR
 # and UV_PYTHON_BIN_DIR as absolute paths (a relative cache-dir here resolves from the cwd).

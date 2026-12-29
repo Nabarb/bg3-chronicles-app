@@ -55,7 +55,9 @@ con le domande frequenti.
 ## I tuoi salvataggi sono al sicuro
 
 - Salvataggi e installazione del gioco sono **solo letti**. Un salvataggio viene copiato nella
-  cartella della campagna prima di essere aperto, e tutto si estrae dalla copia.
+  cartella della campagna prima di essere aperto, e tutto si estrae dalla copia. Un'eccezione, solo
+  se la chiedi tu e a gioco chiuso: preparare il logger degli eventi, facoltativo, scrive il suo
+  script e un'impostazione dello Script Extender.
 - **Tutto resta sul tuo PC.** Niente account, niente telemetria, nessun controllo degli
   aggiornamenti in background. L'app va in rete solo quando glielo chiedi: per attivare la
   trascrizione (motore da PyPI, modello Whisper da Hugging Face, cuBLAS per le schede NVIDIA, tutto
@@ -93,6 +95,7 @@ bg3c session drafts 2026-12-03_s04                # tutte le versioni scritte
 bg3c session sources 2026-12-03_s04               # quali affermazioni citano le fonti
 bg3c session rewrite 2026-12-03_s04 racconto.v001.md 3 --note "più breve"  # una sezione da capo
 bg3c session export 2026-12-03_s04                # trascrizione, diario, HTML nel vault
+bg3c logger status             # il logger degli eventi: cosa c'è già; install lo prepara
 bg3c diff                      # gli ultimi due snapshot
 bg3c export --print            # la nota dell'ultimo snapshot
 ```

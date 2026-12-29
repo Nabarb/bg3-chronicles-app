@@ -90,6 +90,7 @@ class SetupStatus(BaseModel):
     campaign: str | None
     ai_enabled: bool = Field(description="The features that use a language model are on")
     logger_watch: bool = Field(description="Say when the logger is not recording (M4-04)")
+    logger_manual: bool = Field(description="The user copies the logger's files by hand (M4-05)")
 
 
 class ConfigUpdate(BaseModel):
@@ -100,6 +101,7 @@ class ConfigUpdate(BaseModel):
     game_language: str | None = None
     ai_enabled: bool | None = None
     logger_watch: bool | None = None
+    logger_manual: bool | None = None
 
 
 class LookupRequest(BaseModel):
@@ -1110,6 +1112,46 @@ class LoggerHealth(BaseModel):
     latest: str = Field(description="The newest logger this app knows")
     log: str | None
     bootstrap: str = Field(description="The line to type in the Script Extender console")
+
+
+class LoggerSetup(BaseModel):
+    """What the logger needs on this PC and what is there (M4-05)."""
+
+    ready: bool = Field(description="Nothing keeps the logger from being started")
+    game: str | None = Field(description="The game's folder")
+    game_running: bool = Field(description="Nothing is written while it runs")
+    extender: Literal["present", "other", "missing"] = Field(
+        description="other: a DWrite.dll that is not Script Extender's"
+    )
+    bin: str | None = Field(description="The folder Script Extender's DWrite.dll goes in")
+    script: Literal["missing", "outdated", "different", "newer", "current"] = Field(
+        description="The installed Chronicle.lua against the app's; different: same version, "
+        "other content"
+    )
+    script_folder: str | None = Field(description="Where Chronicle.lua goes")
+    script_path: str | None
+    script_version: str | None = Field(description="Of the installed script")
+    shipped_version: str | None = Field(description="Of the app's script")
+    console: Literal["on", "off", "missing", "broken"] = Field(
+        description="CreateConsole in ScriptExtenderSettings.json; missing: no such file"
+    )
+    settings_path: str | None
+    settings_error: str | None = Field(description="Why the settings file cannot be read")
+    bootstrap: str = Field(description="The line to paste in the Script Extender console")
+    extender_url: str = Field(description="The official download page")
+
+
+class LoggerFolder(BaseModel):
+    what: Literal["shipped", "script", "settings"] = Field(
+        description="The app's own script, where it goes, or where the settings file is"
+    )
+
+
+class LoggerWritten(BaseModel):
+    changed: bool = Field(description="False: it was already in place, nothing was written")
+    path: str
+    backup: str | None = Field(description="The file that was replaced, kept next to the new one")
+    setup: LoggerSetup
 
 
 class LiveCounts(BaseModel):

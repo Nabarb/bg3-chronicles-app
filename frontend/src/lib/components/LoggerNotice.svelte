@@ -5,6 +5,7 @@
   import { setup, updateConfig } from '../config.svelte'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
+  import { href } from '../router.svelte'
 
   const EVERY_MS = 10_000
 
@@ -69,6 +70,9 @@
     <div class="actions">
       {#if health.problem === 'not_started' || health.problem === 'stopped'}
         <button class="primary" onclick={() => copy(health!.bootstrap)}>{t(copied ? 'logger_copied' : 'logger_copy')}</button>
+      {/if}
+      {#if health.problem === 'missing' || health.problem === 'outdated'}
+        <a class="button" href={href('logger')}>{t('logger_setup_open')}</a>
       {/if}
       <button onclick={() => (hidden = key)}>{t('logger_hide')}</button>
       <button onclick={turnOff}>{t('logger_never')}</button>

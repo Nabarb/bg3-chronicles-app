@@ -576,6 +576,37 @@ campaign's (as for the proposals, M3-07); else `log`, `version`, `started`, `las
 kinds of the event index plus `dialog` and `rest.short`. Nothing is written for it. An approval
 change counts from the pair's previous total in the sitting; the first total is left out.
 
+#### Installing the logger (`bg3chronicles.logger_install`, M4-05)
+
+The app ships `Chronicle.lua` and the bootstrap line from the one source in `legacy/BG3Chronicle/`
+(packaged as `bg3chronicles/logger/`). Two files are written in the game's folders, the only ones the
+app ever writes there: on an explicit request, never while the game is running, in one step
+(temporary file, then rename), with the replaced file kept next to it as
+`<name>.<YYYYMMDD>-<HHMMSS>.bak`.
+
+- `%LOCALAPPDATA%\Larian Studios\Baldur's Gate 3\Script Extender\chronicle\Chronicle.lua`: the
+  app's script. Its version is the `C.version = "…"` line. State against the app's: `missing`,
+  `outdated`, `newer`, `current` (same content, line endings aside) or `different` (same version,
+  other content).
+- `<game>\bin\ScriptExtenderSettings.json`: only `"CreateConsole": true` is set; the other settings,
+  their order and the indentation stay. It belongs to Script Extender, so it has no
+  `schema_version`. State: `on`, `off`, `missing` (optional file: Ctrl+F12 opens the console too) or
+  `broken`. Script Extender reads strict JSON (a byte order mark and an empty file are fine, a
+  comment is not) and stops on anything else, so the app refuses to touch a file it cannot read;
+  a name written twice is refused too.
+
+Script Extender is `bin\DWrite.dll` with `ProductName` "BG3 Script Extender": `present`, `missing`, or
+`other` for a `DWrite.dll` of something else. The app never downloads it.
+
+With `logger_manual = true` in `config.toml` the page offers no writing: it explains the copy by hand,
+and `POST /api/logger/setup/open` `{what: shipped | script | settings}` shows the folders in Explorer
+(none is created).
+
+API: `GET /api/logger/setup` (reads only; `ready` when nothing keeps the logger from being started),
+`POST /api/logger/setup/script`, `POST /api/logger/setup/console`: `{changed, path, backup, setup}`, or
+409 `logger_game_running`, `logger_no_folder`, `logger_settings_broken`, `logger_write_failed`,
+`game_not_found`. CLI: `bg3c logger status|install [--script-only]`.
+
 ### Timeline (`bg3chronicles.sessions.timeline`, M2-07)
 
 `sessions/<session id>/timeline.json` (`TIMELINE_SCHEMA_VERSION` 1) puts the merged transcript,

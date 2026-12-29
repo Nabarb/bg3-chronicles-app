@@ -20,6 +20,7 @@
   import Sessions from './routes/Sessions.svelte'
   import Settings from './routes/Settings.svelte'
   import Setup from './routes/Setup.svelte'
+  import Logger from './routes/Logger.svelte'
   import Snapshot from './routes/Snapshot.svelte'
   import Snapshots from './routes/Snapshots.svelte'
   import Review from './routes/Review.svelte'
@@ -27,7 +28,7 @@
   import Transcript from './routes/Transcript.svelte'
 
   const main: Route[] = ['campaign', 'saves', 'snapshots', 'sessions', 'compare']
-  const views = { library: Library, campaign: Campaign, saves: Saves, snapshots: Snapshots, sessions: Sessions, compare: Compare, settings: Settings, setup: Setup }
+  const views = { library: Library, campaign: Campaign, saves: Saves, snapshots: Snapshots, sessions: Sessions, compare: Compare, settings: Settings, logger: Logger, setup: Setup }
   const View = $derived(
     router.param && router.route === 'snapshots'
       ? Snapshot
@@ -155,7 +156,7 @@
     {/each}
     <JobsPanel />
     <div class="spacer"></div>
-    <a class="nav" href={href('settings')} aria-current={router.route === 'settings' ? 'page' : undefined}>{t('nav_settings')}</a>
+    <a class="nav" href={href('settings')} aria-current={router.route === 'settings' || router.route === 'logger' ? 'page' : undefined}>{t('nav_settings')}</a>
   </nav>
 
   <main bind:this={scroller}>

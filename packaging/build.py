@@ -29,6 +29,7 @@ WEB = ROOT / "src" / "bg3chronicles" / "web"
 I18N = ROOT / "src" / "bg3chronicles" / "i18n"
 TEMPLATES = ROOT / "src" / "bg3chronicles" / "export" / "templates"
 JOURNAL = ROOT / "src" / "bg3chronicles" / "write" / "templates"
+LOGGER = ROOT / "legacy" / "BG3Chronicle"  # the one source of the logger (M4-05)
 ASSETS = ROOT / "src" / "bg3chronicles" / "assets"
 ICON = ASSETS / "bg3chronicles.ico"
 OUT = ROOT / "build" / "app"
@@ -96,6 +97,8 @@ def pyinstaller() -> Path:
             "--add-data", f"{TEMPLATES}{os.pathsep}bg3chronicles/export/templates",
             "--add-data", f"{JOURNAL}{os.pathsep}bg3chronicles/write/templates",
             "--add-data", f"{ASSETS}{os.pathsep}bg3chronicles/assets",
+            *(a for name in ("Chronicle.lua", "console_bootstrap.lua")
+              for a in ("--add-data", f"{LOGGER / name}{os.pathsep}bg3chronicles/logger")),
             # the transcription engine is downloaded when the user turns it on (ADR-013): it
             # imports from the package what the app has (shared packages, whole) and the stdlib
             *engine_imports(),

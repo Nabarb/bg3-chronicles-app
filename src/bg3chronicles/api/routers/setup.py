@@ -39,6 +39,7 @@ def status(ctx: Ctx) -> dict[str, Any]:
         "campaign": cfg.campaign,
         "ai_enabled": ai.enabled(cfg),
         "logger_watch": cfg.logger_watch,
+        "logger_manual": cfg.logger_manual,
     }
     if game is not None:
         out["game"] = {
@@ -81,6 +82,8 @@ def update_config(req: ConfigUpdate, ctx: Ctx) -> dict[str, Any]:
         cfg.ai_enabled = req.ai_enabled
     if "logger_watch" in sent:
         cfg.logger_watch = req.logger_watch is not False
+    if "logger_manual" in sent:
+        cfg.logger_manual = req.logger_manual is True
     ctx.save_config()
     return status(ctx)
 

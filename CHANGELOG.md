@@ -151,6 +151,12 @@ All notable changes to BG3 Chronicles. The format follows
 - **Chronicle mod 0.4.0:** notes the versions of the game and of the Script Extender, and listens to
   dice rolls with the parameters the game really has (before, no roll was ever recorded). Copy the
   new `Chronicle.lua` over the old one; older logs are read as before.
+- **Logger assistant:** Settings → Set up the logger walks the host through the event logger: game,
+  Script Extender (from its official page; the app never downloads it), the `Chronicle.lua` script,
+  the console, the line to paste after every load, and what crossplay friends need (nothing). The
+  app installs and updates the script and turns the console on, only on a click and with the game
+  closed, keeping a copy of any file it replaces. Or choose **I'll do it myself**: the app writes
+  nothing, shows what to copy and where, and checks the result. Also `bg3c logger status|install`.
 
 ### Changed
 

@@ -63,6 +63,7 @@ class Config:
     transcription_device: str | None = None  # "auto", "cuda" or "cpu"
     audio_language: str | None = None  # ISO 639-1 code, e.g. "it"
     logger_watch: bool = True  # say when the game runs and the logger does not write (M4-04)
+    logger_manual: bool = False  # the user copies the logger's files, not the app (M4-05)
     # the AI features (M4-10); None: never chosen, see write.ai.enabled
     ai_enabled: bool | None = None
     # writing (M2-08): None means the defaults (anthropic, its default model, local Ollama)
@@ -196,6 +197,7 @@ def _load(data: dict[str, Any]) -> Config:
         audio_language=data["audio_language"]
         if isinstance(data.get("audio_language"), str) and LANGUAGE.match(data["audio_language"])
         else None,
+        logger_manual=data.get("logger_manual") is True,
         logger_watch=data.get("logger_watch") is not False,
         ai_enabled=data["ai_enabled"] if isinstance(data.get("ai_enabled"), bool) else None,
         llm_provider=data["llm_provider"] if data.get("llm_provider") in LLM_PROVIDERS else None,

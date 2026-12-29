@@ -111,6 +111,10 @@
       <span class="label muted">{t('settings_wizard_hint')}</span>
       <a class="button" href={href('setup')}>{t('settings_reopen_wizard')}</a>
     </div>
+    <div class="row">
+      <span class="label muted">{t('logger_setup_settings')}</span>
+      <a class="button" href={href('logger')}>{t('logger_setup_open')}</a>
+    </div>
   {:else}
     <p class="muted">{t('common_loading')}</p>
   {/if}

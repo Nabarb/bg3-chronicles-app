@@ -83,6 +83,30 @@ In **Campaign** set an **Export folder**, for example your vault. In a snapshot,
 tick **Include game texts** for a private one. With **Include the portraits** (on by default)
 the party's portraits are copied next to the note and shown above the party table.
 
+## 6. Optional: the event logger
+
+The logger writes down fights, kills, level-ups and saves while you play. Only the **host** needs it,
+on PC; friends install nothing, on PS5 either, and nothing is added to the mod list.
+
+**Settings → Set up the logger** shows the steps and what your PC already has:
+
+1. **The game** is found by the app.
+2. **Script Extender** (by Norbyte) comes from its
+   [official page](https://github.com/Norbyte/bg3se/releases): with the game closed, copy `DWrite.dll`
+   from the zip into the game's `bin` folder, then start the game once. The app does not download it.
+3. **Install the script** copies `Chronicle.lua` into Script Extender's folder. When a new version of
+   the app brings a newer script, the same button updates it.
+4. **Open it with the game** turns the Script Extender console on (`CreateConsole` in
+   `ScriptExtenderSettings.json`; your other settings stay). Without it, Ctrl+F12 opens the console.
+5. **After every load**, in the console: Enter, `server`, Enter, then paste the line from **Copy the
+   line** and press Enter. `[Chronicle]` with the version means it is writing.
+
+If you would rather not let the app write in the game's folders, choose **I'll do it myself** at the
+top of the page: it opens the folders and tells you what to copy, then checks the result.
+
+Otherwise the app writes only when you click, never while the game is running, and keeps the file it replaces
+next to the new one (`.bak`). To undo everything, take `DWrite.dll` out of the `bin` folder.
+
 ## FAQ
 
 **Does it work with Honour Mode?**
@@ -92,7 +116,8 @@ of each session: the snapshot keeps its own copy. Snapshots from Honour Mode wea
 left.
 
 **Can it damage my saves or my game?**
-No. Saves and the game installation are only read. A save is copied first and everything is
+No. Saves and the game installation are only read (the one exception, if you ask for it, is
+[setting up the event logger](#6-optional-the-event-logger): two files, never a save). A save is copied first and everything is
 read from the copy; the app never writes in the game's folders. Deleting a snapshot sends its
 copy to the Recycle Bin and leaves the original save alone.
 
@@ -149,7 +174,7 @@ when you add a recording or import a save. To use another snapshot, choose it on
 page (it is marked *chosen by hand*); **Automatic** goes back to the rules.
 
 **What is the Chronicle log?**
-If the host plays with the Chronicle mod (Script Extender), the game writes down combats, hits,
+If the host plays with the [event logger](#6-optional-the-event-logger) (Script Extender), the game writes down combats, hits,
 kills, level-ups and saves while you play. On the session page, **Chronicle log** imports the
 logs of that evening from the game's folder (it only reads them); the session then shows the
 evening in numbers, and the logs' times tell when it started and ended. While you play, the

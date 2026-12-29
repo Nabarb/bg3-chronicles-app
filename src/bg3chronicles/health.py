@@ -25,18 +25,13 @@ from pathlib import Path
 from typing import Literal
 
 from bg3chronicles.live import Tail, newest, parts
+from bg3chronicles.logger_install import SCRIPT
 from bg3chronicles.sessions.chronicle import KNOWN_VERSIONS
 
 START_S = 110.0  # within the two minutes of the exit criterion, polling included
 QUIET_S = 360.0
 QUIET_OLD_S = 600.0
 SAVE_S = 60.0  # a captured save this much later than the last line was not announced
-SCRIPT = "Chronicle.lua"
-# what to type in the Script Extender console after every load (legacy/BG3Chronicle)
-BOOTSTRAP = (
-    'local s = Ext.IO.LoadFile("chronicle/Chronicle.lua"); local f, e = load(s); '
-    'if f then f() else Ext.Utils.Print("[Chronicle] load failed: " .. tostring(e)) end'
-)
 
 Problem = Literal["missing", "not_started", "stopped", "outdated", "unknown"]
 

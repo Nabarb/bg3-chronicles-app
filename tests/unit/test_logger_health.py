@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from bg3chronicles import config, gameprocess, health
+from bg3chronicles import config, gameprocess, health, logger_install
 from bg3chronicles.config import Config
 from bg3chronicles.live import LiveLog, Tail
 from bg3chronicles.sessions.chronicle import KNOWN_VERSIONS
@@ -25,7 +25,7 @@ START = {"k": "session_start", "n": 0, "clock": "2026-12-03 21:28:48.0000000", "
 def root(tmp_path: Path) -> Path:
     folder = tmp_path / "chronicle"
     folder.mkdir()
-    (folder / health.SCRIPT).write_text("-- the logger", "utf-8")
+    (folder / logger_install.SCRIPT).write_text("-- the logger", "utf-8")
     return folder
 
 
@@ -43,11 +43,6 @@ def sitting(
     tail = reader.following()
     assert tail is not None
     return clock, tail
-
-
-def test_the_bootstrap_line_is_the_logger_s_own() -> None:
-    lua = Path(__file__).parents[2] / "legacy" / "BG3Chronicle" / "console_bootstrap.lua"
-    assert health.BOOTSTRAP in lua.read_text("utf-8").splitlines()
 
 
 def test_nothing_is_said_without_the_game(root: Path) -> None:
@@ -86,7 +81,7 @@ def test_recording(root: Path) -> None:
 def test_recording_without_the_script_is_fine(root: Path) -> None:
     """The logger can be a mod too: what counts is that it writes."""
     _, tail = sitting(root)
-    (root / health.SCRIPT).unlink()
+    (root / logger_install.SCRIPT).unlink()
     assert health.check(root, tail.written - 9, tail, now=tail.written).problem is None
 
 
@@ -132,7 +127,7 @@ def test_route_and_switch(root: Path, tmp_path: Path) -> None:
     with c:
         got = c.get("/api/logger/health", headers=AUTH).json()
         assert got["problem"] == "not_started" and got["watch"] and got["game_running"]
-        assert got["since"].endswith("Z") and got["bootstrap"] == health.BOOTSTRAP
+        assert got["since"].endswith("Z") and got["bootstrap"] == logger_install.bootstrap_line()
         done = c.put("/api/setup/config", headers=AUTH, json={"logger_watch": False}).json()
         assert done["logger_watch"] is False
         got = c.get("/api/logger/health", headers=AUTH).json()

@@ -29,6 +29,7 @@ from bg3chronicles.api.routers import (
     live,
     llm,
     logger_health,
+    logger_install,
     media,
     playthroughs,
     saves,
@@ -76,6 +77,7 @@ def create_app(ctx: AppContext) -> FastAPI:
         jobs.router,
         capture.router,
         logger_health.router,
+        logger_install.router,
         playthroughs.router,
     ):
         api.include_router(r)
