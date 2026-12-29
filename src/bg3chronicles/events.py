@@ -24,6 +24,9 @@ Layout in the campaign, derived and rebuildable (deleting ``events/`` loses noth
   more (the logger writes the new total: the change is counted from the pair's previous total in
   the log, else from the newest save before), crimes of the party, long rests, area changes;
   ``exact``.
+- *Highlights* the user kept (``sessions/<id>/highlights.json``, M4-09), salience 3: ``title``,
+  ``tag``, ``text`` and ``origin`` in ``data``, the user's own words; ``exact``. They never fuse and
+  are never undone: a fight lost and reloaded can still be the best moment of the evening.
 - The session timeline's transcript lines, hits, spells, turns and statuses stay in the sources
   of the session: the zoom reads them (ADR-014).
 
@@ -41,9 +44,10 @@ events of the earlier sitting after its last save before that fact carry ``undon
 stay in the index, for the timeline to draw them as a branch, but never fuse with a diff.
 
 **Salience** (1-3; only 2 and 3 enter the index): 3 for a new or completed quest, a level-up,
-the death or resurrection of a party member; 2 for a quest step, a roll in a dialog, a combat, a
-kill by the party, a party member downed, a death of a named character from the diff, a crime, a
-long rest, a party join or leave, an approval change of at least 5 points, an area change.
+the death or resurrection of a party member, a highlight; 2 for a quest step, a roll in
+a dialog, a combat, a kill by the party, a party member downed, a death of a named character from
+the diff, a crime, a long rest, a party join or leave, an approval change of at least 5 points,
+an area change.
 
 **Event**: ``id`` (stable: source and hash of the reference), ``kind``, ``at`` (UTC with
 milliseconds), ``at_from`` (windows only), ``time_quality``, ``game_time_s`` and ``game_day``
@@ -72,7 +76,7 @@ from bg3chronicles import atomic, campaign
 from bg3chronicles.diff.semantic import semantic_diff
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.schemas import EVENTS_SCHEMA_VERSION
-from bg3chronicles.sessions import chronicle, intervals
+from bg3chronicles.sessions import chronicle, highlights, intervals
 from bg3chronicles.sessions.combats import Fights, is_down, undone_from
 from bg3chronicles.sessions.combats import party as _party
 from bg3chronicles.sessions.store import SessionStore, _read
@@ -87,13 +91,14 @@ APPROVAL_MIN = 5
 KINDS = (
     "quest.new", "quest.step", "quest.done", "level.up", "party.join", "party.leave",
     "approval", "death", "downed", "resurrect", "rest.long", "roll", "combat", "kill",
-    "crime", "area",
+    "crime", "area", "highlight",
 )  # fmt: skip
 SALIENCE = {
     "quest.new": 3,
     "quest.done": 3,
     "level.up": 3,
     "resurrect": 3,
+    "highlight": 3,
     "quest.step": 2,
     "roll": 2,
     "combat": 2,
@@ -435,6 +440,7 @@ def _sources(store: SessionStore) -> dict[str, Any]:
             "interval": [s["interval"].get("start"), s["interval"].get("end")],
             "logs": sorted(lg.get("sha256") or lg["log"]
                            for lg in store.get(s["session_id"]).get("logs") or []),
+            "highlights": _hash(highlights.read(store, s["session_id"])),
         }
         for s in store.sessions()
     }  # fmt: skip
@@ -444,6 +450,21 @@ def _sources(store: SessionStore) -> dict[str, Any]:
 
 def _key(sources: dict[str, Any]) -> str:
     return _hash(EVENTS_SCHEMA_VERSION, sources)
+
+
+def order(ev: dict[str, Any]) -> tuple[str, str]:
+    """By time. Highlights of the same instant stay as they were kept: their ids are random."""
+    return ev["at"], "highlight" if ev["kind"] == "highlight" else ev["id"]
+
+
+def from_highlights(store: SessionStore, session_id: str) -> list[dict[str, Any]]:
+    """The highlights the user kept of a session (M4-09)."""
+    return [
+        _event("highlight", h["at"], {"highlight": h["id"], "session": session_id},
+               f"highlight:{h['id']}", {k: h[k] for k in ("title", "tag", "text", "origin")})
+        | {"session_id": session_id}
+        for h in highlights.read(store, session_id)
+    ]  # fmt: skip
 
 
 def _approvals(state: dict[str, Any]) -> dict[str, dict[str, int]]:
@@ -532,7 +553,8 @@ def build(store: SessionStore) -> list[dict[str, Any]]:
             spans.append((s["session_id"], a, b))
     for ev in events:
         ev["session_id"] = _session_of(ev["at"], spans)
-    events.sort(key=lambda ev: (ev["at"], ev["id"]))
+    events += [ev for s in store.sessions() for ev in from_highlights(store, s["session_id"])]
+    events.sort(key=order)
     return events
 
 

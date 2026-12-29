@@ -670,6 +670,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/{campaign}/sessions/{session_id}/highlights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listing_api_campaigns__campaign__sessions__session_id__highlights_get"];
+        put?: never;
+        /**
+         * Add
+         * @description A highlight written by the user, at any instant.
+         */
+        post: operations["add_api_campaigns__campaign__sessions__session_id__highlights_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign}/sessions/{session_id}/highlights/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description Keep a proposal, with the title, tag and text the user left it with.
+         */
+        post: operations["accept_api_campaigns__campaign__sessions__session_id__highlights_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign}/sessions/{session_id}/highlights/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["dismiss_api_campaigns__campaign__sessions__session_id__highlights_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign}/sessions/{session_id}/highlights/{highlight_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit */
+        put: operations["edit_api_campaigns__campaign__sessions__session_id__highlights__highlight_id__put"];
+        post?: never;
+        /**
+         * Remove
+         * @description Remove a highlight; if it was a proposal, it can be judged again.
+         */
+        delete: operations["remove_api_campaigns__campaign__sessions__session_id__highlights__highlight_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/campaigns/{campaign}/sessions/{session_id}/journal": {
         parameters: {
             query?: never;
@@ -2017,7 +2096,7 @@ export interface components {
             id: string;
             /**
              * Kind
-             * @description quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area
+             * @description quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area, highlight
              */
             kind: string;
             /** Salience */
@@ -2229,7 +2308,7 @@ export interface components {
             id: string;
             /**
              * Kind
-             * @description quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area
+             * @description quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area, highlight
              */
             kind: string;
             /** Salience */
@@ -3104,6 +3183,150 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * Highlight
+         * @description A moment the user kept.
+         */
+        Highlight: {
+            /**
+             * At
+             * @description UTC with milliseconds: of the first line it cites
+             */
+            at: string;
+            /**
+             * Draft
+             * @description The chronicle whose material the facts belong to
+             */
+            draft: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "llm" | "manual";
+            /**
+             * Refs
+             * @description The transcript lines and facts it cites
+             */
+            refs: string[];
+            /**
+             * Tag
+             * @enum {string}
+             */
+            tag: "funny" | "epic" | "drama" | "fail";
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** HighlightAccept */
+        HighlightAccept: {
+            /** Proposal */
+            proposal: string;
+            /**
+             * Tag
+             * @enum {string}
+             */
+            tag: "funny" | "epic" | "drama" | "fail";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** HighlightDismiss */
+        HighlightDismiss: {
+            /** Proposal */
+            proposal: string;
+        };
+        /** HighlightEdit */
+        HighlightEdit: {
+            /**
+             * Tag
+             * @enum {string}
+             */
+            tag: "funny" | "epic" | "drama" | "fail";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** HighlightNew */
+        HighlightNew: {
+            /**
+             * At
+             * @description UTC, ISO 8601
+             */
+            at: string;
+            /**
+             * Tag
+             * @enum {string}
+             */
+            tag: "funny" | "epic" | "drama" | "fail";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * HighlightProposal
+         * @description A moment the model proposed with a chronicle (M4-09): not a highlight until accepted.
+         */
+        HighlightProposal: {
+            /**
+             * At
+             * @description UTC with milliseconds: of the first line it cites
+             */
+            at: string;
+            /**
+             * Draft
+             * @description The chronicle whose material the facts belong to
+             */
+            draft: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Refs
+             * @description The transcript lines and facts it cites
+             */
+            refs: string[];
+            /**
+             * Tag
+             * @enum {string}
+             */
+            tag: "funny" | "epic" | "drama" | "fail";
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** Highlights */
+        Highlights: {
+            /**
+             * Highlights
+             * @description By time
+             */
+            highlights: components["schemas"]["Highlight"][];
+            /**
+             * Proposals
+             * @description Of the latest chronicle, to judge
+             */
+            proposals: components["schemas"]["HighlightProposal"][];
+            /**
+             * Start
+             * @description Of the recording, else of the session: the times' zero
+             */
+            start: string;
+        };
         /** ImportRequest */
         ImportRequest: {
             /**
@@ -3528,7 +3751,7 @@ export interface components {
             id: string;
             /**
              * Kind
-             * @description quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area
+             * @description quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area, highlight
              */
             kind: string;
             /** Salience */
@@ -4203,6 +4426,20 @@ export interface components {
             session: components["schemas"]["RecapSession"] | null;
             snapshot: components["schemas"]["RecapSnapshot"] | null;
         };
+        /** RecapHighlight */
+        RecapHighlight: {
+            /** Id */
+            id: string;
+            /**
+             * Tag
+             * @enum {string}
+             */
+            tag: "funny" | "epic" | "drama" | "fail";
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
         /** RecapPreviously */
         RecapPreviously: {
             /**
@@ -4215,6 +4452,11 @@ export interface components {
              * @description Without a cronaca: the key events
              */
             events: components["schemas"]["CampaignEvent"][];
+            /**
+             * Highlights
+             * @description Kept by the user (M4-09)
+             */
+            highlights: components["schemas"]["RecapHighlight"][];
             /**
              * Items
              * @description Cronaca: the titles of its sections, in order
@@ -6852,6 +7094,266 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionExportResult"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    listing_api_campaigns__campaign__sessions__session_id__highlights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                campaign: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Highlights"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_api_campaigns__campaign__sessions__session_id__highlights_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                campaign: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HighlightNew"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Highlight"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    accept_api_campaigns__campaign__sessions__session_id__highlights_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                campaign: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HighlightAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Highlight"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_api_campaigns__campaign__sessions__session_id__highlights_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                campaign: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HighlightDismiss"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    edit_api_campaigns__campaign__sessions__session_id__highlights__highlight_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                highlight_id: string;
+                campaign: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HighlightEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Highlight"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_api_campaigns__campaign__sessions__session_id__highlights__highlight_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                highlight_id: string;
+                campaign: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

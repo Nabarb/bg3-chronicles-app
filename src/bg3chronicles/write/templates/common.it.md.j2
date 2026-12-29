@@ -22,3 +22,15 @@
 - Attribuisci una frase o un'azione a un giocatore solo quando la trascrizione lo sostiene: le etichette di chi parla sono affidabili, ma chi descrive un'azione non è sempre chi la compie. Altrimenti scrivi "la compagnia" o "qualcuno". I fatti dicono quale personaggio ha agito, non chi era alla tastiera.
 - Preferisci i fatti alle supposizioni. Non inventare classi, morti o scelte che nessuno ha detto.
 {%- endmacro %}
+
+{% macro momenti_precedenti(moments) -%}
+{% if moments %}
+## I momenti che il tavolo ha tenuto della sessione precedente
+Buoni per un tormentone o un richiamo; non raccontarli di nuovo.
+
+{% for m in moments %}
+- **{{ m.title }}** ({{ m.tag }}){% if m.text %}: {{ m.text }}{% endif %}{{ "" }}
+{% endfor %}
+
+{% endif %}
+{%- endmacro %}

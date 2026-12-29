@@ -717,7 +717,10 @@ sitting's start when it has no save before). They stay in the index, for the tim
 a branch, never fuse with a diff, and their approval totals are not the base of later changes.
 On the test campaign this finds both abandoned attempts against the Inquisitor of Session 04.
 
-**Salience** (only 2 and 3 enter the index): 3 for `quest.new`, `quest.done`, `level.up`,
+**Highlights** the user kept (`sessions/<id>/highlights.json`, below) are a source too: `highlight`
+with `title`, `tag`, `text` and `origin`; `exact`, never fused and never undone.
+
+**Salience** (only 2 and 3 enter the index): 3 for `highlight`, `quest.new`, `quest.done`, `level.up`,
 `resurrect` and the `death` of a party member; 2 for everything else listed above, including the
 `death` of a named character seen by the diff.
 
@@ -959,6 +962,28 @@ those counts, `target`, `unknown_refs` and `items` (every claim with `line`, `se
 `sources_no_material`. CLI: `bg3c session sources <id> [file]`.
 
 ### Review (`bg3chronicles.write.review`, M2-11)
+
+**Highlights (M4-09).** In the same reply, after the note, the model proposes three to five moments as
+JSON between `<highlights>` and `</highlights>`: `title`, `tag` (`funny`, `epic`, `drama`, `fail`),
+`text` and `sources`. They are taken out of the draft and checked: at most 5; one that cites nothing
+or an id the material does not have is dropped, like one with no time (the time of the first line it
+cites, else of the first fact that has one). What is left stays with the chronicle's entry of
+`drafts.json` as `highlights` (`n`, `title`, `tag`, `text`, `refs`, `at`): proposals only.
+
+`sessions/<id>/highlights.json` (`HIGHLIGHTS_SCHEMA_VERSION` 1) is what the user kept. It is not
+derived: no rebuild and no new chronicle changes it, and the app does not write over a file it
+cannot read.
+
+- `highlights`: `id`, `title`, `tag`, `text`, `at` (UTC with milliseconds), `origin` (`llm` or
+  `manual`), `refs`, `draft` (the chronicle its facts belong to), `proposal` (`<draft>#<n>`),
+  `created_at`.
+- `dismissed`: the proposals turned down.
+
+API, under `/api/campaigns/{c}/sessions/{id}/highlights`: `GET` (`start`, `highlights`, and the
+`proposals` still to judge, from the latest chronicle that has some), `POST` (by hand, with `at`),
+`POST /accept`, `POST /dismiss`, `PUT /{highlight}`, `DELETE /{highlight}`. None needs the AI on.
+The recap has them as `previously.highlights`; the next session's prompts get them after the previous
+chronicle.
 
 A draft is never changed in place: the review adds versions of the same note to `drafts.json`.
 

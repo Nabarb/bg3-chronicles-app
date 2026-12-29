@@ -124,7 +124,9 @@ def test_facts(tmp_path: Path) -> None:
 def test_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _store, _sid, m = _with_drafts(tmp_path)
     p = review.prompt(m, "anthropic", "it", "cronaca", CHRONICLE, 1, " più breve ", None)
-    assert p.system == journal.render("cronaca", "it", m).system  # the note's own instructions
+    whole = journal.render("cronaca", "it", m).system
+    # the note's own instructions, but no moments to propose (M4-09)
+    assert p.system == whole.split("\n\n## Momenti da proporre")[0] != whole
     assert "Riscrivi una sola sezione della cronaca" in p.user
     assert "## Cosa cambiare\npiù breve" in p.user
     assert "### 1. L'arrivo\n\n- La compagnia arriva [L0001]" in p.user

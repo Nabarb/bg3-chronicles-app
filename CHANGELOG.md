@@ -163,6 +163,11 @@ All notable changes to BG3 Chronicles. The format follows
   friendly fire) and every fight with its enemies. The chronicle gets a section on the fights, written from
   those numbers and citing them. The MVP counts healing beside kills and damage, for as much as it
   gave back of the damage taken. Fights replayed after a reload are marked and not counted twice.
+- **Highlights:** with the chronicle, the model proposes up to five moments of the evening, funny,
+  epic, dramatic or disastrous, each with its sources. On the review page you keep, retitle or
+  discard them; or add your own on any instant of the session timeline, even with the AI off. Those
+  you keep are stars on the campaign timeline, with a filter by tag, and appear in the recap and in
+  the next session's prompt. Rewriting the journal never changes them.
 
 ### Changed
 

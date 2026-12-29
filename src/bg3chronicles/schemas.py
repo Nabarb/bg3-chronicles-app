@@ -28,4 +28,5 @@ TIMELINE_SCHEMA_VERSION = 1  # sessions/<id>/timeline.json (M2-07)
 # 2: downs from the DOWNED status, lines of overlapping fights (M4-06)
 EVENTS_SCHEMA_VERSION = 2
 CORRECTIONS_SCHEMA_VERSION = 1  # sessions/<id>/transcript/corrections.json (M2-06)
+HIGHLIGHTS_SCHEMA_VERSION = 1  # sessions/<id>/highlights.json, what the user kept (M4-09)
 DRAFTS_SCHEMA_VERSION = 1  # sessions/<id>/drafts/drafts.json and material files (M2-09)

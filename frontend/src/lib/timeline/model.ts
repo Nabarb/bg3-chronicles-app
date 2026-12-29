@@ -1,6 +1,7 @@
 // The campaign line's view model (M3-12): sessions, saves and events of GET /api/events/timeline
 // placed on the axis' `u`, sorted. Library-independent, like the axis.
 import type { components } from '../api/schema'
+import type { Tag } from '../highlights.svelte'
 import { t } from '../i18n.svelte'
 import { Axis, type AxisMode } from './axis'
 
@@ -11,6 +12,7 @@ export type AtlasEvent = components['schemas']['AtlasEvent']
 
 /** Kinds grouped for the filters and the colors of the marks. */
 export const GROUPS = {
+  highlight: ['highlight'],
   quest: ['quest.new', 'quest.step', 'quest.done'],
   level: ['level.up'],
   death: ['death', 'downed', 'resurrect'],
@@ -22,7 +24,7 @@ export type Group = keyof typeof GROUPS
 export const groupOf = (kind: string): Group =>
   (Object.keys(GROUPS) as Group[]).find((g) => (GROUPS[g] as readonly string[]).includes(kind)) ?? 'rest'
 
-export type Filters = { groups: Set<Group>; salience: 2 | 3; undone: boolean }
+export type Filters = { groups: Set<Group>; tags: Set<Tag>; salience: 2 | 3; undone: boolean }
 
 export type PlacedSession = { s: AtlasSession; u0: number; u1: number }
 export type PlacedSave = { x: AtlasSnapshot; u: number; session: number }
@@ -49,7 +51,7 @@ export function buildModel(a: Atlas, mode: AxisMode, f: Filters): Model {
   const sessions = a.sessions.map((s, i) => ({ s, u0: axis.u(spans[i].t0), u1: axis.u(spans[i].t1) }))
   const saves = a.snapshots.map((x) => ({ x, u: axis.u(clock(x.at, x.game_s)), session: index.get(x.session_id ?? '') ?? -1 }))
   const events = a.events
-    .filter((ev) => ev.salience >= f.salience && f.groups.has(groupOf(ev.kind)) && (f.undone || !ev.undone))
+    .filter((ev) => ev.salience >= f.salience && f.groups.has(groupOf(ev.kind)) && (f.undone || !ev.undone) && (ev.kind !== 'highlight' || f.tags.has(ev.data.tag as Tag)))
     .map((ev) => ({ ev, u: axis.u(clock(ev.at, ev.game_s)), session: index.get(ev.session_id ?? '') ?? -1 }))
   const clocks = [...spans.flatMap((s) => [s.t0, s.t1]), ...a.snapshots.map((x) => clock(x.at, x.game_s))]
   return { axis, sessions, saves, events, first: Math.min(...clocks), last: Math.max(...clocks), gameDay: gameDay(a.snapshots) }
@@ -78,7 +80,10 @@ export function eventText(ev: Pick<AtlasEvent, 'kind' | 'data' | 'actors'>, titl
   const quest = typeof data.quest === 'string' ? (titles[data.quest] ?? data.quest) : '—'
   const result = t(data.success ? 'timeline_roll_passed' : 'timeline_roll_failed')
   const key = 'timeline_event_' + ev.kind.replace('.', '_') // one message per kind of the index
+  const tag = 'highlight_tag_' + str(data.tag)
   return t(key, {
+    title: str(data.title),
+    tag: ev.kind === 'highlight' ? t(tag) : '',
     who: (ev.kind === 'kill' ? names.slice(0, 1) : names).join(', ') || '—',
     target: names[1] ?? '—',
     quest,

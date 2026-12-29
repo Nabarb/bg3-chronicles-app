@@ -10,15 +10,20 @@
   import type { components } from '../api/schema'
   import { pairParam } from '../compare'
   import { t } from '../i18n.svelte'
+  import { report } from '../errors.svelte'
+  import { highlights, type Tag } from '../highlights.svelte'
   import { href } from '../router.svelte'
   import { elapsed } from '../timeline/lanes'
   import { eventText } from '../timeline/model'
+
+  import HighlightForm from './HighlightForm.svelte'
 
   type Instant = components['schemas']['Instant']
 
   let {
     sessionId,
     at,
+    iso,
     when,
     canPlay,
     onplay,
@@ -27,6 +32,7 @@
   }: {
     sessionId: string
     at: number
+    iso: string // the instant in UTC
     when: (t: number) => string
     canPlay: boolean
     onplay: (t: number) => void
@@ -39,6 +45,7 @@
   let asked = 0
   $effect(() => {
     const t0 = at
+    void highlights.changes
     const mine = ++asked
     failed = false
     call(api.GET('/api/campaigns/{campaign}/events/sessions/{session_id}/instant', { params: { path: { campaign: cid(), session_id: sessionId }, query: { t: t0 } } }))
@@ -49,6 +56,23 @@
         if (mine === asked) failed = true
       })
   })
+
+  // a highlight written by hand on this instant (M4-09): no language model needed
+  let form = $state<{ title: string; tag: Tag; text: string } | null>(null)
+  let saving = $state(false)
+  async function keep(): Promise<void> {
+    if (!form) return
+    saving = true
+    try {
+      await call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/highlights', { params: { path: { campaign: cid(), session_id: sessionId } }, body: { ...form, at: iso } }))
+      form = null
+      highlights.changed()
+    } catch (err) {
+      report(err)
+    } finally {
+      saving = false
+    }
+  }
 
   /** "4 min", "2 h", "3 days": how far from the instant. */
   function distance(s: number): string {
@@ -119,6 +143,15 @@
   <div class="head">
     <h3 id="instant-title">{t('instant_title', { time: when(at) })}</h3>
     <button onclick={onclose} aria-label={t('instant_close')} title={t('instant_close')}>✕</button>
+  </div>
+  <div class="new">
+    {#if form}
+      <HighlightForm bind:title={form.title} bind:tag={form.tag} bind:text={form.text} save={t('highlight_save')} busy={saving} onsave={() => void keep()}>
+        <button type="button" onclick={() => (form = null)}>{t('common_cancel')}</button>
+      </HighlightForm>
+    {:else}
+      <button onclick={() => (form = { title: '', tag: 'funny', text: '' })}>{t('highlight_add')}</button>
+    {/if}
   </div>
   {#if failed}
     <p class="muted">{t('instant_failed')}</p>
@@ -235,6 +268,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+  }
+  .new {
+    margin-top: 8px;
+    max-width: 640px;
   }
   h3 {
     margin: 0;

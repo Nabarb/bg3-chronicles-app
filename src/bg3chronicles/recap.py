@@ -9,7 +9,8 @@ the Campaign page. Nothing is written.
 - ``previously``, "Previously on": from the newest *cronaca* of that session when there is one,
   the titles of the sections of its first part (the chronicle in order, without numbers, times
   and sources); otherwise its key events from the index, salience 3 first, then 2, in time order,
-  composed by the page in the user's language. No language model.
+  composed by the page in the user's language. No language model. ``highlights`` are the moments
+  the user kept from that session (M4-09), whatever the source.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from typing import Any
 
 from bg3chronicles import atlas, campaign
 from bg3chronicles import events as ev_mod
-from bg3chronicles.sessions import SessionStore, intervals
+from bg3chronicles.sessions import SessionStore, highlights, intervals
 from bg3chronicles.write import drafts
 
 MAX_ITEMS = 12
@@ -74,6 +75,7 @@ def recap(store: SessionStore) -> dict[str, Any]:
     last = _last_session(store)
     session = None
     previously: dict[str, Any] = {"source": "none", "items": [], "events": [], "draft": None}
+    kept: list[dict[str, Any]] = []
     if last is not None:
         full = store.get(last["session_id"])
         session = {
@@ -82,6 +84,7 @@ def recap(store: SessionStore) -> dict[str, Any]:
             "snapshot_before": full.get("snapshot_before"),
             "snapshot_after": full.get("snapshot_after"),
         }  # fmt: skip
+        kept = highlights.read(store, full["session_id"])
         text = drafts.latest_text(store, full["session_id"], "cronaca")
         items = headings(text) if text else []
         if items:
@@ -90,11 +93,12 @@ def recap(store: SessionStore) -> dict[str, Any]:
                           "draft": draft and draft["file"]}  # fmt: skip
         else:
             found = ev_mod.query(ev_mod.index(store), session=full["session_id"], min_salience=2)
-            found = [e for e in found if not e.get("undone")]
+            found = [e for e in found if not e.get("undone") and e["kind"] != "highlight"]
             key = sorted(found, key=lambda e: (-e["salience"], e["at"]))[:MAX_EVENTS]
             if key:
                 previously = {"source": "events", "items": [], "draft": None,
                               "events": sorted(key, key=lambda e: (e["at"], e["id"]))}  # fmt: skip
+    previously["highlights"] = [{k: h[k] for k in ("id", "title", "tag", "text")} for h in kept]
     titles = ev_mod.quest_titles(store)
     quests = {e["data"]["quest"] for e in previously["events"] if e["data"].get("quest")}
     if ours:  # and the newest save's quests: its own texts may be missing, an older save's not

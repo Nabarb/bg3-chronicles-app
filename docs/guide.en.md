@@ -184,6 +184,13 @@ and the logger is not recording, the app says so at the top of every page, with 
 the notice can be turned off in **Settings**. The journal gets those numbers too: the chronicle has a
 section on the fights, with their sources.
 
+**What are the highlights?**
+The moments of the evening worth remembering. When it writes the chronicle, the model proposes up to
+five, each with a tag (funny, epic, drama, fail) and its sources: on the journal's review page you
+keep, retitle or discard them. You can also add your own, even without the AI: click an instant of
+the session timeline, then **Add a highlight here**. Those you keep are stars on the timeline and
+come back in the recap and in the next session's journal.
+
 **The game was updated: does the logger still work?**
 Update the Script Extender, load the campaign and save once, then run
 `bg3c logger check-signatures` with that save's folder name (`bg3c saves` lists them). It says

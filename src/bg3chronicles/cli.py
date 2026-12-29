@@ -1140,7 +1140,8 @@ def _event_text(env: Env, ev: dict[str, Any], titles: dict[str, str]) -> str:
         "result": t("cli_event_passed" if data.get("success") else "cli_event_failed", env.locale),
         "rounds": data.get("rounds", 0), "kills": data.get("kills", 0),
         "downed": data.get("downed", 0), "crime": data.get("crime") or "—",
-        "area": data.get("area") or "—",
+        "area": data.get("area") or "—", "title": data.get("title") or "—",
+        "tag": t(f"cli_highlight_{data['tag']}", env.locale) if data.get("tag") else "—",
     }  # fmt: skip
     key = "cli_event_" + ev["kind"].replace(".", "_")  # one message per kind in events.KINDS
     return t(key, env.locale, **params)

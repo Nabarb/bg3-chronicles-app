@@ -6,6 +6,7 @@
   import { api, ApiError, call, type JobView, type Schemas } from '../lib/api/client'
   import { cid } from '../lib/campaign.svelte'
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte'
+  import Highlights from '../lib/components/Highlights.svelte'
   import JobCard from '../lib/components/JobCard.svelte'
   import { ai } from '../lib/config.svelte'
   import NotePane, { type Pick } from '../lib/components/NotePane.svelte'
@@ -79,6 +80,12 @@
     files = { ...files, [entry.kind]: entry.file }
     pick = null
     void refresh(id).catch(report)
+  }
+
+  // the sources of a highlight: its facts belong to the chronicle it was proposed with
+  function cite(refs: string[], draft: string | null): void {
+    if (draft && byKind.cronaca.some((d) => d.file === draft)) files = { ...files, cronaca: draft }
+    pick = { kind: 'cronaca', line: -1, refs, claim: null }
   }
 
   // ---------------------------------------------------------------- audio
@@ -250,6 +257,9 @@
     <a class="button" href={href('sessions', session.session_id)}>{t('common_back')}</a>
   </PageHeader>
 
+  {#if session && status}
+    <Highlights sessionId={session.session_id} version={status.drafts.length} onrefs={cite} />
+  {/if}
   {#if status && !status.drafts.length}
     <p class="muted">{t(ai.on ? 'review_none' : 'review_none_ai_off')}</p>
   {:else if status}

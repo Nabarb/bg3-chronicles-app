@@ -10,6 +10,7 @@
   import { onMount } from 'svelte'
   import { api, call } from '../api/client'
   import { cid } from '../campaign.svelte'
+  import { highlights, TAGS, type Tag } from '../highlights.svelte'
   import { i18n, t } from '../i18n.svelte'
   import { href } from '../router.svelte'
   import { DAY, HOUR, type AxisMode } from '../timeline/axis'
@@ -23,8 +24,9 @@
   let mode = $state<AxisMode>('real')
   let salience = $state<2 | 3>(3)
   let groups = $state(new Set(Object.keys(GROUPS) as Group[]))
+  let tags = $state(new Set<Tag>(TAGS))
   let undone = $state(true)
-  const filters = $derived<Filters>({ groups, salience, undone })
+  const filters = $derived<Filters>({ groups, tags, salience, undone })
   const model = $derived(atlas && atlas.sessions.length + atlas.snapshots.length ? buildModel(atlas, mode, filters) : null)
 
   const real = $derived(mode === 'real')
@@ -144,6 +146,7 @@
     }
     const ev = model.events[it.i].ev
     const lines = [when(ev.at, ev.time_quality, ev.at_from), [ev.game_day != null ? t('timeline_game_day', { day: ev.game_day }) : '', sessionName(it.session)].filter(Boolean).join(' · ')]
+    if (typeof ev.data.text === 'string' && ev.data.text) lines.unshift(ev.data.text)
     if (ev.undone) lines.push(t('timeline_undone_note'))
     return { title: eventText(ev, atlas.quest_titles), lines }
   }
@@ -229,10 +232,29 @@
     groups = next
   }
 
-  onMount(() => {
+  function toggleTag(tag: Tag): void {
+    const next = new Set(tags)
+    if (!next.delete(tag)) next.add(tag)
+    tags = next
+  }
+  const hasHighlights = $derived(atlas?.events.some((e) => e.kind === 'highlight') ?? false)
+  const disc = (cx: number, cy: number, r: number): string => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
+  /** A five-pointed star: a highlight is told by its shape too, not only by its color. */
+  function star(cx: number, cy: number, r: number): string {
+    const points = Array.from({ length: 10 }, (_, i) => {
+      const a = (Math.PI * i) / 5 - Math.PI / 2
+      const d = i % 2 ? r * 0.45 : r
+      return `${(cx + d * Math.cos(a)).toFixed(1)} ${(cy + d * Math.sin(a)).toFixed(1)}`
+    })
+    return `M${points.join('L')}Z`
+  }
+
+  // first load, then again when a highlight was kept, changed or removed (M4-09)
+  $effect(() => {
+    void highlights.changes
     void load()
-    return () => cancelAnimationFrame(anim)
   })
+  onMount(() => () => cancelAnimationFrame(anim))
 </script>
 
 <section class="card campaign-line">
@@ -299,14 +321,12 @@
             {@const cy = e.ev.undone ? BRANCH_Y : e.ev.salience === 3 ? LINE_Y - BAR_H / 2 : LINE_Y}
             {#if e.ev.undone}<line class="branch" x1={cx} x2={cx} y1={LINE_Y - BAR_H / 2} y2={cy} />{/if}
             <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <circle
+            <path
               class="key {groupOf(e.ev.kind)}"
               class:minor={e.ev.salience < 3}
               class:undone={e.ev.undone}
               class:hot={same(hot, 'event', i)}
-              {cx}
-              {cy}
-              r={(e.ev.salience === 3 ? 5 : 3.5) + (same(hot, 'event', i) ? 2 : 0)}
+              d={e.ev.kind === 'highlight' ? star(cx, cy, same(hot, 'event', i) ? 11 : 9) : disc(cx, cy, (e.ev.salience === 3 ? 5 : 3.5) + (same(hot, 'event', i) ? 2 : 0))}
               onpointerenter={() => (hot = { type: 'event', i, u: e.u, session: e.session })}
               onpointerleave={() => (hot = null)}
               onclick={() => open({ type: 'event', i, u: e.u, session: e.session })}
@@ -347,6 +367,15 @@
         {@const label = 'timeline_group_' + g}
         <label class="chip"><input type="checkbox" checked={groups.has(g)} onchange={() => toggle(g)} /><i class="dot {g}"></i>{t(label)}</label>
       {/each}
+      {#if hasHighlights && groups.has('highlight')}
+        <span class="tags" role="group" aria-label={t('timeline_tags')}>
+          {t('timeline_tags')}:
+          {#each TAGS as tag (tag)}
+            {@const label = 'highlight_tag_' + tag}
+            <label class="chip"><input type="checkbox" checked={tags.has(tag)} onchange={() => toggleTag(tag)} />{t(label)}</label>
+          {/each}
+        </span>
+      {/if}
       <label class="chip"><input type="checkbox" bind:checked={undone} /><i class="dot undone"></i>{t('timeline_group_undone')}</label>
       <span class="legend" aria-hidden="true"><i class="lg-session"></i>{t('timeline_legend_session')}<i class="lg-save"></i>{t('timeline_legend_save')}</span>
     </div>
@@ -477,6 +506,11 @@
     fill: var(--gold);
     background: var(--gold);
   }
+  .key.highlight,
+  .dot.highlight {
+    fill: var(--highlight);
+    background: var(--highlight);
+  }
   .key.level,
   .dot.level {
     fill: var(--good);
@@ -526,7 +560,8 @@
     padding: 6px 10px;
     font-size: 12px;
     color: var(--muted);
-    white-space: nowrap;
+    width: max-content;
+    max-width: 420px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
     z-index: 2;
   }
@@ -541,6 +576,12 @@
     margin-top: 6px;
     font-size: 12px;
     color: var(--muted);
+  }
+  .tags {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .chip {
     display: inline-flex;

@@ -89,7 +89,8 @@ def test_empty_campaign(tmp_path: Path) -> None:
     store = SessionStore.open(SnapshotStore.open(tmp_path / "campaign"))
     r = recap.recap(store)
     assert r["snapshot"] is None and r["session"] is None
-    assert r["previously"] == {"source": "none", "items": [], "events": [], "draft": None}
+    assert r["previously"] == {"source": "none", "items": [], "events": [], "draft": None,
+                               "highlights": []}  # fmt: skip
     store.create(number=1, played_on="2026-11-19")  # a session with nothing in it
     assert recap.recap(store)["previously"]["source"] == "none"
 

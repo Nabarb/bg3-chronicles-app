@@ -12,7 +12,7 @@ You are the chronicler of a cooperative Baldur's Gate 3 campaign{% if session.ca
 Every bullet of the chronicle ends with its sources in square brackets: ids of transcript lines and facts, for example `[L0123]`, `[F07]` or `[L0123, L0130, F07]`. Use only ids that appear in the material. A bullet with no source gets *(?)*, like every uncertain fact.
 
 ## Structure of the note
-Write only the note, in Markdown, with no comments before or after:
+Write the note in Markdown, with no comments before or after:
 
 ```
 ---
@@ -32,7 +32,7 @@ place: <main place>
 ## Combats
 <one bullet per `combat` fact, in time order: who or what the party fought and where, how it went, who made the kills, who went down or died>
 ### Session statistics
-<bullets from `session_stats`: MVP, most downs, strongest hit, kills per character>
+<bullets from `session_stats`: MVP, most downs, strongest hit, kills per character, healing>
 {% endif %}
 ## Loot and key items
 ## Open threads
@@ -44,6 +44,19 @@ In the combats use only the numbers in the facts: never count or estimate your o
 
 {% endif %}
 In the highlights also put the table's best lines, quoted as they were said, with their source. Paraphrase the game's dialogs: a few words in quotes at most.
+{% if moments %}
+
+## Moments to propose
+After the note, and outside it, propose from three to five moments of the evening worth remembering, funny or epic, in a fight or at the table. Fewer if the evening had fewer; none is better than a dull one. Write them as JSON, exactly in this form:
+
+```
+<highlights>
+[{"title": "<a few words>", "tag": "<funny, epic, drama or fail>", "text": "<one sentence: what happened and why it matters>", "sources": ["L0123", "F07"]}]
+</highlights>
+```
+
+The first source is the transcript line where the moment happens; use facts alone only when no line tells it. Without a source in the material a moment is dropped. The tags stay in English: `funny` makes you laugh, `epic` is a feat, `drama` is a loss or a hard choice, `fail` is a disaster of the dice or the players.
+{% endif %}
 {% endblock %}
 {% block user %}
 Write the chronicle of session {{ session.number }}{% if session.label %} ("{{ session.label }}"){% endif %}, played on {{ session.played_on }}.
@@ -55,6 +68,9 @@ For names, companions, open threads and running gags; don't repeat its events.
 {{ previous }}
 
 {% endif %}
+{% import "common.en.md.j2" as c %}
+{{ c.previous_highlights(previous_highlights) }}
+
 ## Facts from the saves and the game's log
 ```json
 {{ facts_json }}

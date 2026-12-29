@@ -8,6 +8,7 @@
   import type { components } from '../api/schema'
   import { authImage } from '../auth-image.svelte'
   import { pairParam } from '../compare'
+  import { highlights } from '../highlights.svelte'
   import { has, i18n, t } from '../i18n.svelte'
   import { captures } from '../jobs.svelte'
   import { href } from '../router.svelte'
@@ -38,9 +39,10 @@
       failed = true
     }
   }
-  // first load, then again when a save of the slot was captured (M3-03)
+  // first load, then again when a save of the slot was captured (M3-03) or a highlight changed
   $effect(() => {
     void captures.done
+    void highlights.changes
     void load()
   })
 
@@ -108,7 +110,15 @@
             </ul>
             <p class="muted small">{t('recap_from_events')}</p>
           {:else}
-            <p class="muted">{t('recap_nothing')}</p>
+            {#if !recap.previously.highlights.length}<p class="muted">{t('recap_nothing')}</p>{/if}
+          {/if}
+          {#if recap.previously.highlights.length}
+            <h3>{t('highlights_title')}</h3>
+            <ul class="story">
+              {#each recap.previously.highlights as h (h.id)}
+                <li><strong>{h.title}</strong> <span class="muted small">{t(`highlight_tag_${h.tag}`)}</span>{#if h.text}<br />{h.text}{/if}</li>
+              {/each}
+            </ul>
           {/if}
         </div>
         <div>

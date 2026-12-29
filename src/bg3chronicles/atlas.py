@@ -325,7 +325,7 @@ def lanes(store: SessionStore, session_id: str) -> dict[str, Any]:
         else _save_dialogs(store, session_id)
     )
     events = []
-    for ev in sorted(found + small, key=lambda e: (e["at"], e["id"])):
+    for ev in sorted(found + small, key=ev_mod.order):
         stop = ev["data"].get("end") if ev["kind"] in ("combat", "dialog") else None
         events.append(
             ev | {"t": sec(ev["at"]), "t_from": sec(ev.get("at_from")), "t_end": sec(stop)}

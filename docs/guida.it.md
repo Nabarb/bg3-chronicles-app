@@ -195,6 +195,14 @@ logger non registra, l'app lo dice in cima a ogni pagina, con la riga da incolla
 spegne in **Impostazioni**. Quei numeri arrivano anche al diario: la cronaca ha una sezione sui
 combattimenti, con le fonti.
 
+**Cosa sono i momenti salienti?**
+I momenti della serata da ricordare. Quando scrive la cronaca, il modello ne propone fino a cinque,
+ognuno con un'etichetta (divertente, epico, drammatico, disastro) e le sue fonti: nella pagina di
+revisione del diario li tieni, li rititoli o li scarti. Puoi anche aggiungerne di tuoi, pure senza
+l'IA: clicca su un istante della linea del tempo della sessione, poi **Aggiungi un momento saliente
+qui**. Quelli che tieni sono stelle sulla linea del tempo e tornano nel riepilogo e nel diario della
+sessione successiva.
+
 **Il gioco è stato aggiornato: il logger funziona ancora?**
 Aggiorna lo Script Extender, carica la campagna e salva una volta, poi lancia
 `bg3c logger check-signatures` con il nome della cartella di quel salvataggio (`bg3c saves` li

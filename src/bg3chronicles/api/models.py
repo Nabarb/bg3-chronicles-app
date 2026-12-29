@@ -998,6 +998,54 @@ class Draft(BaseModel):
     section: str | None = Field(None, description="The section rewritten by the model")
 
 
+HighlightTag = Literal["funny", "epic", "drama", "fail"]
+
+
+class HighlightProposal(BaseModel):
+    """A moment the model proposed with a chronicle (M4-09): not a highlight until accepted."""
+
+    id: str
+    title: str
+    tag: HighlightTag
+    text: str
+    at: str = Field(description="UTC with milliseconds: of the first line it cites")
+    refs: list[str] = Field(description="The transcript lines and facts it cites")
+    draft: str | None = Field(description="The chronicle whose material the facts belong to")
+
+
+class Highlight(HighlightProposal):
+    """A moment the user kept."""
+
+    origin: Literal["llm", "manual"]
+
+
+class Highlights(BaseModel):
+    start: str = Field(description="Of the recording, else of the session: the times' zero")
+    highlights: list[Highlight] = Field(description="By time")
+    proposals: list[HighlightProposal] = Field(description="Of the latest chronicle, to judge")
+
+
+class HighlightNew(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    tag: HighlightTag
+    text: str = Field(default="", max_length=500)
+    at: str = Field(description="UTC, ISO 8601")
+
+
+class HighlightEdit(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    tag: HighlightTag
+    text: str = Field(default="", max_length=500)
+
+
+class HighlightAccept(HighlightEdit):
+    proposal: str
+
+
+class HighlightDismiss(BaseModel):
+    proposal: str
+
+
 class SourceClaim(BaseModel):
     line: int = Field(description="1-based line of the draft")
     section: str | None
@@ -1119,7 +1167,7 @@ class CampaignEvent(BaseModel):
     id: str = Field(description="Stable across rebuilds: source and hash of the reference")
     kind: str = Field(description="quest.new, quest.step, quest.done, level.up, party.join, "
                       "party.leave, approval, death, downed, resurrect, rest.long, roll, "
-                      "combat, kill, crime, area")  # fmt: skip
+                      "combat, kill, crime, area, highlight")  # fmt: skip
     at: str = Field(description="UTC with milliseconds")
     at_from: str | None = Field(default=None, description="Windows only: it happened between")
     time_quality: Literal["exact", "estimated", "window"]
@@ -1399,11 +1447,19 @@ class RecapSession(BaseModel):
     snapshot_after: str | None
 
 
+class RecapHighlight(BaseModel):
+    id: str
+    title: str
+    tag: HighlightTag
+    text: str
+
+
 class RecapPreviously(BaseModel):
     source: Literal["cronaca", "events", "none"]
     items: list[str] = Field(description="Cronaca: the titles of its sections, in order")
     events: list[CampaignEvent] = Field(description="Without a cronaca: the key events")
     draft: str | None = Field(description="The cronaca's draft file")
+    highlights: list[RecapHighlight] = Field(description="Kept by the user (M4-09)")
 
 
 class Recap(BaseModel):

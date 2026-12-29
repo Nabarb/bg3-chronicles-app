@@ -23,3 +23,15 @@
 - Prefer the facts to guesswork. Don't invent classes, deaths or choices nobody stated.
 - The table may speak another language: quote players in the words they used, followed by a faithful English translation in brackets that keeps the register.
 {%- endmacro %}
+
+{% macro previous_highlights(moments) -%}
+{% if moments %}
+## The moments the table kept from the previous session
+Good for a running gag or a callback; don't tell them again.
+
+{% for m in moments %}
+- **{{ m.title }}** ({{ m.tag }}){% if m.text %}: {{ m.text }}{% endif %}{{ "" }}
+{% endfor %}
+
+{% endif %}
+{%- endmacro %}

@@ -46,6 +46,8 @@ For running gags and continuity; don't repeat its events.
 {{ previous }}
 
 {% endif %}
+{% import "common.en.md.j2" as c %}
+{{ c.previous_highlights(previous_highlights) }}
 ## This session's chronicle
 {{ chronicle }}
 

@@ -8,9 +8,10 @@ export type LaneSave = components['schemas']['LaneSave']
 export type LaneLine = components['schemas']['LaneLine']
 
 /** The lanes under the speech: what each kind of event is drawn in. */
-export const EVENT_LANES = ['dialog', 'combat', 'quest', 'saves'] as const
+export const EVENT_LANES = ['highlight', 'dialog', 'combat', 'quest', 'saves'] as const
 export type EventLane = (typeof EVENT_LANES)[number]
 const LANE_OF: Record<string, EventLane> = {
+  highlight: 'highlight',
   dialog: 'dialog',
   roll: 'dialog',
   combat: 'combat',
@@ -51,7 +52,7 @@ export function buildLanes(d: SessionLanes): LanesModel {
   const speech = tracks
     .map((tr) => ({ track: tr.number, name: tr.player ?? tr.username.replace(/#0$/, ''), lines: d.speech.filter((l) => l.track === tr.number) }))
     .filter((s, i) => s.lines.length || tracks[i].player) // a player's track plays even before its transcript
-  const lanes = { dialog: [], combat: [], quest: [], saves: [] } as Record<EventLane, Mark[]>
+  const lanes = { highlight: [], dialog: [], combat: [], quest: [], saves: [] } as Record<EventLane, Mark[]>
   let longest = 0
   for (const ev of d.events) {
     // a combat or dialog whose end is unknown (the log stopped, a reload) is drawn as a short window

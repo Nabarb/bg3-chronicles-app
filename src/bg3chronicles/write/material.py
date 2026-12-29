@@ -11,7 +11,8 @@ the transcript, each piece with an id the journal can cite (M2-10).
   placed among them at their estimated time (:mod:`..sessions.timeline`) with their fact id, and
   so are the fights, at their exact one.
 - **Table**: players and the characters they play, from ``campaign.toml``.
-- **Previous chronicle**: the latest chronicle of the session before, for continuity.
+- **Previous chronicle**: the latest chronicle of the session before, for continuity, and the
+  highlights the user kept from it.
 
 Everything is local data; it leaves the PC only inside a prompt the user chose to send.
 """
@@ -27,7 +28,7 @@ from bg3chronicles.campaign.config import CampaignConfig
 from bg3chronicles.diff import semantic_diff
 from bg3chronicles.export.markdown import COMMON_ITEMS, HIDDEN, _classes, _sheet
 from bg3chronicles.migrations import upgrade_state_text
-from bg3chronicles.sessions import chronicle, intervals, timeline
+from bg3chronicles.sessions import chronicle, highlights, intervals, timeline
 from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.sessions.store import SessionStore
 
@@ -43,6 +44,7 @@ class Material:
     facts: list[dict[str, Any]]  # each with "id" and "path"
     events: list[dict[str, Any]]  # transcript lines and dialogs, in time order
     previous: str | None = None  # the chronicle of the session before
+    previous_highlights: list[dict[str, Any]] = field(default_factory=list)  # kept from it (M4-09)
     sources: dict[str, Any] = field(default_factory=dict)  # what it was built from
 
     @property
@@ -309,15 +311,10 @@ def log_facts(numbers: dict[str, Any], start: str | None) -> list[dict[str, Any]
     return found
 
 
-def previous_chronicle(store: SessionStore, session: dict[str, Any]) -> str | None:
-    """The latest chronicle of the session with the number just below."""
-    from bg3chronicles.write import drafts
-
+def previous_session(store: SessionStore, session: dict[str, Any]) -> str | None:
+    """The id of the session with the number just below."""
     earlier = [s for s in store.sessions() if s["number"] < session["number"]]
-    if not earlier:
-        return None
-    last = max(earlier, key=lambda s: s["number"])
-    return drafts.latest_text(store, last["session_id"], "cronaca")
+    return max(earlier, key=lambda s: s["number"])["session_id"] if earlier else None
 
 
 def place(state: dict[str, Any]) -> str | None:
@@ -357,6 +354,9 @@ def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> M
 
         raise JournalError("snapshot_not_extracted", id=after_id)
     before, before_text = load(before_id)
+    from bg3chronicles.write import drafts
+
+    last = previous_session(store, session)
     found = facts(before, after, after_text, before_text)
     rec = session.get("recording") or {}
     numbers = chronicle.summary(chronicle.events(store, session_id))
@@ -414,7 +414,8 @@ def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> M
         },
         facts=found,
         events=events,
-        previous=previous_chronicle(store, session),
+        previous=drafts.latest_text(store, last, "cronaca") if last else None,
+        previous_highlights=highlights.read(store, last) if last else [],
         sources={
             "snapshot_before": before_id,
             "snapshot_after": after_id,

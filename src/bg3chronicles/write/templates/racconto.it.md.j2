@@ -46,6 +46,8 @@ Per i tormentoni e la continuità; non ripeterne gli eventi.
 {{ previous }}
 
 {% endif %}
+{% import "common.it.md.j2" as c %}
+{{ c.momenti_precedenti(previous_highlights) }}
 ## La cronaca di questa sessione
 {{ chronicle }}
 

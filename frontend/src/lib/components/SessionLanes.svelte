@@ -1,7 +1,7 @@
 <script lang="ts">
   // The session lanes (M3-13, ADR-015), under the campaign line: one session in minutes from its
-  // start. Lanes: speech per player (density, single lines under 30 minutes in view), dialogs and
-  // rolls, combats, quests and progress, saves and rests; salience 1 shows here (ADR-014). Custom
+  // start. Lanes: speech per player (density, single lines under 30 minutes in view), highlights
+  // (M4-09), dialogs and rolls, combats, quests and progress, saves and rests; salience 1 shows here (ADR-014). Custom
   // SVG: one <path> per lane and style, rebuilt from the visible slice of sorted arrays, so the DOM
   // stays at a few dozen nodes. Drag pans, Ctrl + wheel (or a pinch) zooms, the horizontal wheel or
   // Shift + wheel pans; the vertical wheel is the page's. A click sets the cursor, where the audio
@@ -13,6 +13,7 @@
   import { onMount, tick as settle } from 'svelte'
   import { api, call } from '../api/client'
   import { cid } from '../campaign.svelte'
+  import { highlights } from '../highlights.svelte'
   import { i18n, t } from '../i18n.svelte'
   import { href } from '../router.svelte'
   import { buildLanes, elapsed, EVENT_LANES, laneOf, lowerBound, ticks, type EventLane, type LaneEvent, type LaneSave, type Mark, type SessionLanes } from '../timeline/lanes'
@@ -221,6 +222,7 @@
   function describe(ev: LaneEvent): { title: string; lines: string[] } {
     const lines = [ev.time_quality === 'estimated' ? t('timeline_estimated', { time: when(ev.t) }) : ev.t_from != null ? t('timeline_window', { from: when(ev.t_from), to: when(ev.t) }) : when(ev.t)]
     if (ev.t_end != null) lines[0] += ` – ${when(ev.t_end)}`
+    if (typeof ev.data.text === 'string' && ev.data.text) lines.unshift(ev.data.text)
     if (ev.undone) lines.push(t('timeline_undone_note'))
     return { title: eventText(ev, data?.quest_titles ?? {}), lines }
   }
@@ -406,8 +408,12 @@
     ]
     zoomer?.extent(ext).translateExtent(ext)
   })
-  onMount(() => {
+  // first load, then again when a highlight was kept, changed or removed
+  $effect(() => {
+    void highlights.changes
     void load()
+  })
+  onMount(() => {
     return () => {
       pause()
       for (const el of players.values()) el.src = ''
@@ -470,7 +476,7 @@
           <path class="s1" d={p.s1} />
           <path class="s2" d={p.s2} />
           <path class="fail" d={p.fail} />
-          <path class="s3" d={p.s3} />
+          <path class="s3 {p.lane}" d={p.s3} />
           <path class="undone" d={p.undone} />
         {/each}
         <path class="save" d={saveMarks.snap} />
@@ -497,7 +503,7 @@
       {#if !data.has_log}· {t('lanes_no_log')}{/if}
     </p>
     {#if inspecting != null}
-      <InstantPanel {sessionId} at={inspecting} when={(tt) => `${elapsed(tt, true)} · ${clock(tt, true)}`} canPlay={!!data.recording && model.speech.length > 0} onplay={playFrom} oninspect={inspectEvent} onclose={() => void closeInspector()} />
+      <InstantPanel {sessionId} at={inspecting} iso={new Date(startMs + inspecting * 1000).toISOString()} when={(tt) => `${elapsed(tt, true)} · ${clock(tt, true)}`} canPlay={!!data.recording && model.speech.length > 0} onplay={playFrom} oninspect={inspectEvent} onclose={() => void closeInspector()} />
     {/if}
   {/if}
 </section>
@@ -641,6 +647,9 @@
   }
   .s3 {
     fill: var(--gold);
+  }
+  .s3.highlight {
+    fill: var(--highlight);
   }
   .fail {
     fill: var(--bad);

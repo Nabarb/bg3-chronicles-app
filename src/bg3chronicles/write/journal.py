@@ -32,14 +32,14 @@ from bg3chronicles.campaign.config import CampaignConfig
 from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
 from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.sessions.store import SessionStore
-from bg3chronicles.write import drafts, package, pricing, sources
+from bg3chronicles.write import drafts, moments, package, pricing, sources
 from bg3chronicles.write.drafts import Kind
 from bg3chronicles.write.llm import LLMBackend, Prompt, Reply
 from bg3chronicles.write.material import Material
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 # bump when a template changes; the test of the hash below fails until it is bumped
-TEMPLATE_VERSION = 3
+TEMPLATE_VERSION = 4
 Language = Literal["it", "en"]
 LANGUAGES: tuple[Language, ...] = ("it", "en")
 Step = Literal["blocco", "cronaca", "racconto", "sezione"]
@@ -154,6 +154,8 @@ def render(
         "facts_json": material.facts_json(),
         "combats": any(f["kind"] == "combat" for f in material.facts),
         "previous": material.previous,
+        "previous_highlights": material.previous_highlights,
+        "moments": step == "cronaca",  # not when one section is written again (M4-09)
         "transcript": transcript,
         "summaries": summaries,
         "chronicle": chronicle,
@@ -313,7 +315,8 @@ def partial_key(store: SessionStore, session_id: str) -> tuple[str, str]:
 def partial(store: SessionStore, session_id: str) -> dict[str, Any] | None:
     with _partial_lock:
         found = _partial.get(partial_key(store, session_id))
-        return dict(found) if found else None
+        # the note alone: the moments after it are shown once they are checked (M4-09)
+        return {**found, "text": found["text"].split("<highlights>")[0]} if found else None
 
 
 def _cost(provider: pricing.Provider, model: str | None, replies: list[Reply]) -> float | None:
@@ -396,12 +399,16 @@ def run(
 
         def save(kind: Kind, replies: list[Reply]) -> dict[str, Any]:
             last = replies[-1]
-            checked = _checked(kind, last.text, material.to_json())
+            note = last.text
+            proposed: dict[str, Any] = {}
+            if kind == "cronaca":
+                note, proposed = moments.extract(store, session_id, note, material.to_json())
+            checked = _checked(kind, note, material.to_json())
             return drafts.add(
                 store,
                 session_id,
                 kind,
-                last.text,
+                note,
                 **info,
                 model=last.model,
                 input_tokens=sum(r.input_tokens for r in replies),
@@ -410,13 +417,14 @@ def run(
                 truncated=last.truncated,
                 seconds=round(sum(r.seconds for r in replies), 1),
                 **checked,
+                **proposed,
             )
 
         if "cronaca" in the_plan.kinds:
             prompt = render("cronaca", lang, material, transcript=transcript, summaries=summaries)
             reply = ask("cronaca", prompt)
             entries.append(save("cronaca", [*used, reply]))  # block summaries count here
-            chronicle = reply.text
+            chronicle = moments.split(reply.text)[0]
         if "racconto" in the_plan.kinds:
             prompt = render(
                 "racconto",
@@ -497,6 +505,10 @@ def import_reply(
         raise JournalError("journal_reply_empty", file=str(folder / package.REPLY))
     number = int(folder.name.rsplit(".v", 1)[1])
     material = f"material.v{number:03d}.json"
+    data = drafts.read_material(store, session_id, material)
+    proposed: dict[str, Any] = {}
+    if kind == "cronaca":
+        text, proposed = moments.extract(store, session_id, text, data)
     return drafts.add(
         store,
         session_id,
@@ -512,7 +524,8 @@ def import_reply(
         output_tokens=None,
         cost_usd=None,
         truncated=False,
-        **_checked(kind, text, drafts.read_material(store, session_id, material)),
+        **_checked(kind, text, data),
+        **proposed,
     )
 
 

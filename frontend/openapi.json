@@ -119,7 +119,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area",
+            "description": "quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area, highlight",
             "title": "Kind",
             "type": "string"
           },
@@ -627,7 +627,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area",
+            "description": "quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area, highlight",
             "title": "Kind",
             "type": "string"
           },
@@ -2666,6 +2666,293 @@
         "title": "Health",
         "type": "object"
       },
+      "Highlight": {
+        "description": "A moment the user kept.",
+        "properties": {
+          "at": {
+            "description": "UTC with milliseconds: of the first line it cites",
+            "title": "At",
+            "type": "string"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The chronicle whose material the facts belong to",
+            "title": "Draft"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "llm",
+              "manual"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "refs": {
+            "description": "The transcript lines and facts it cites",
+            "items": {
+              "type": "string"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "tag": {
+            "enum": [
+              "funny",
+              "epic",
+              "drama",
+              "fail"
+            ],
+            "title": "Tag",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "tag",
+          "text",
+          "at",
+          "refs",
+          "draft",
+          "origin"
+        ],
+        "title": "Highlight",
+        "type": "object"
+      },
+      "HighlightAccept": {
+        "properties": {
+          "proposal": {
+            "title": "Proposal",
+            "type": "string"
+          },
+          "tag": {
+            "enum": [
+              "funny",
+              "epic",
+              "drama",
+              "fail"
+            ],
+            "title": "Tag",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "tag",
+          "proposal"
+        ],
+        "title": "HighlightAccept",
+        "type": "object"
+      },
+      "HighlightDismiss": {
+        "properties": {
+          "proposal": {
+            "title": "Proposal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal"
+        ],
+        "title": "HighlightDismiss",
+        "type": "object"
+      },
+      "HighlightEdit": {
+        "properties": {
+          "tag": {
+            "enum": [
+              "funny",
+              "epic",
+              "drama",
+              "fail"
+            ],
+            "title": "Tag",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "tag"
+        ],
+        "title": "HighlightEdit",
+        "type": "object"
+      },
+      "HighlightNew": {
+        "properties": {
+          "at": {
+            "description": "UTC, ISO 8601",
+            "title": "At",
+            "type": "string"
+          },
+          "tag": {
+            "enum": [
+              "funny",
+              "epic",
+              "drama",
+              "fail"
+            ],
+            "title": "Tag",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "tag",
+          "at"
+        ],
+        "title": "HighlightNew",
+        "type": "object"
+      },
+      "HighlightProposal": {
+        "description": "A moment the model proposed with a chronicle (M4-09): not a highlight until accepted.",
+        "properties": {
+          "at": {
+            "description": "UTC with milliseconds: of the first line it cites",
+            "title": "At",
+            "type": "string"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The chronicle whose material the facts belong to",
+            "title": "Draft"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "refs": {
+            "description": "The transcript lines and facts it cites",
+            "items": {
+              "type": "string"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "tag": {
+            "enum": [
+              "funny",
+              "epic",
+              "drama",
+              "fail"
+            ],
+            "title": "Tag",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "tag",
+          "text",
+          "at",
+          "refs",
+          "draft"
+        ],
+        "title": "HighlightProposal",
+        "type": "object"
+      },
+      "Highlights": {
+        "properties": {
+          "highlights": {
+            "description": "By time",
+            "items": {
+              "$ref": "#/components/schemas/Highlight"
+            },
+            "title": "Highlights",
+            "type": "array"
+          },
+          "proposals": {
+            "description": "Of the latest chronicle, to judge",
+            "items": {
+              "$ref": "#/components/schemas/HighlightProposal"
+            },
+            "title": "Proposals",
+            "type": "array"
+          },
+          "start": {
+            "description": "Of the recording, else of the session: the times' zero",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "highlights",
+          "proposals"
+        ],
+        "title": "Highlights",
+        "type": "object"
+      },
       "ImportRequest": {
         "properties": {
           "regenerate": {
@@ -3729,7 +4016,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area",
+            "description": "quest.new, quest.step, quest.done, level.up, party.join, party.leave, approval, death, downed, resurrect, rest.long, roll, combat, kill, crime, area, highlight",
             "title": "Kind",
             "type": "string"
           },
@@ -5355,6 +5642,40 @@
         "title": "Recap",
         "type": "object"
       },
+      "RecapHighlight": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "tag": {
+            "enum": [
+              "funny",
+              "epic",
+              "drama",
+              "fail"
+            ],
+            "title": "Tag",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "tag",
+          "text"
+        ],
+        "title": "RecapHighlight",
+        "type": "object"
+      },
       "RecapPreviously": {
         "properties": {
           "draft": {
@@ -5375,6 +5696,14 @@
               "$ref": "#/components/schemas/CampaignEvent"
             },
             "title": "Events",
+            "type": "array"
+          },
+          "highlights": {
+            "description": "Kept by the user (M4-09)",
+            "items": {
+              "$ref": "#/components/schemas/RecapHighlight"
+            },
+            "title": "Highlights",
             "type": "array"
           },
           "items": {
@@ -5399,7 +5728,8 @@
           "source",
           "items",
           "events",
-          "draft"
+          "draft",
+          "highlights"
         ],
         "title": "RecapPreviously",
         "type": "object"
@@ -10965,6 +11295,445 @@
         "summary": "Write Exports",
         "tags": [
           "journal"
+        ]
+      }
+    },
+    "/api/campaigns/{campaign}/sessions/{session_id}/highlights": {
+      "get": {
+        "operationId": "listing_api_campaigns__campaign__sessions__session_id__highlights_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "campaign",
+            "required": true,
+            "schema": {
+              "title": "Campaign",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Highlights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Listing",
+        "tags": [
+          "highlights"
+        ]
+      },
+      "post": {
+        "description": "A highlight written by the user, at any instant.",
+        "operationId": "add_api_campaigns__campaign__sessions__session_id__highlights_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "campaign",
+            "required": true,
+            "schema": {
+              "title": "Campaign",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightNew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Highlight"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add",
+        "tags": [
+          "highlights"
+        ]
+      }
+    },
+    "/api/campaigns/{campaign}/sessions/{session_id}/highlights/accept": {
+      "post": {
+        "description": "Keep a proposal, with the title, tag and text the user left it with.",
+        "operationId": "accept_api_campaigns__campaign__sessions__session_id__highlights_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "campaign",
+            "required": true,
+            "schema": {
+              "title": "Campaign",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Highlight"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept",
+        "tags": [
+          "highlights"
+        ]
+      }
+    },
+    "/api/campaigns/{campaign}/sessions/{session_id}/highlights/dismiss": {
+      "post": {
+        "operationId": "dismiss_api_campaigns__campaign__sessions__session_id__highlights_dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "campaign",
+            "required": true,
+            "schema": {
+              "title": "Campaign",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightDismiss"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dismiss",
+        "tags": [
+          "highlights"
+        ]
+      }
+    },
+    "/api/campaigns/{campaign}/sessions/{session_id}/highlights/{highlight_id}": {
+      "delete": {
+        "description": "Remove a highlight; if it was a proposal, it can be judged again.",
+        "operationId": "remove_api_campaigns__campaign__sessions__session_id__highlights__highlight_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "highlight_id",
+            "required": true,
+            "schema": {
+              "title": "Highlight Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "campaign",
+            "required": true,
+            "schema": {
+              "title": "Campaign",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove",
+        "tags": [
+          "highlights"
+        ]
+      },
+      "put": {
+        "operationId": "edit_api_campaigns__campaign__sessions__session_id__highlights__highlight_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "highlight_id",
+            "required": true,
+            "schema": {
+              "title": "Highlight Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "campaign",
+            "required": true,
+            "schema": {
+              "title": "Campaign",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Highlight"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit",
+        "tags": [
+          "highlights"
         ]
       }
     },
