@@ -3,6 +3,7 @@
   import logoLight from './assets/logo-light.svg'
   import ErrorBanner from './lib/components/ErrorBanner.svelte'
   import JobsPanel from './lib/components/JobsPanel.svelte'
+  import LoggerNotice from './lib/components/LoggerNotice.svelte'
   import { cid, loadCampaign, openCampaign } from './lib/campaign.svelte'
   import { loadStatus } from './lib/config.svelte'
   import { report } from './lib/errors.svelte'
@@ -159,6 +160,7 @@
 
   <main bind:this={scroller}>
     <ErrorBanner />
+    <LoggerNotice />
     <!-- another campaign opened: every view mounts again and reloads its data. A view waits for
          the open campaign: its routes carry the campaign's id (M3-06) -->
     {#key openCampaign.epoch}{#if openCampaign.loaded}<View />{/if}{/key}

@@ -1516,6 +1516,17 @@
             ],
             "title": "Game Path"
           },
+          "logger_watch": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logger Watch"
+          },
           "ui_language": {
             "anyOf": [
               {
@@ -4333,6 +4344,95 @@
         "title": "LlmStatus",
         "type": "object"
       },
+      "LoggerHealth": {
+        "description": "Whether the logger records while the game runs (M4-04).",
+        "properties": {
+          "bootstrap": {
+            "description": "The line to type in the Script Extender console",
+            "title": "Bootstrap",
+            "type": "string"
+          },
+          "game_running": {
+            "title": "Game Running",
+            "type": "boolean"
+          },
+          "latest": {
+            "description": "The newest logger this app knows",
+            "title": "Latest",
+            "type": "string"
+          },
+          "log": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "missing",
+                  "not_started",
+                  "stopped",
+                  "outdated",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From when nothing is recorded, UTC",
+            "title": "Since"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the sitting being written",
+            "title": "Version"
+          },
+          "watch": {
+            "description": "The user wants to be told",
+            "title": "Watch",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "watch",
+          "game_running",
+          "problem",
+          "since",
+          "version",
+          "latest",
+          "log",
+          "bootstrap"
+        ],
+        "title": "LoggerHealth",
+        "type": "object"
+      },
       "LookupInfo": {
         "properties": {
           "language": {
@@ -6518,6 +6618,11 @@
             "description": "Game folder chosen by hand, if any",
             "title": "Game Path"
           },
+          "logger_watch": {
+            "description": "Say when the logger is not recording (M4-04)",
+            "title": "Logger Watch",
+            "type": "boolean"
+          },
           "lookup": {
             "anyOf": [
               {
@@ -6579,7 +6684,8 @@
           "game_path",
           "game_language",
           "campaign",
-          "ai_enabled"
+          "ai_enabled",
+          "logger_watch"
         ],
         "title": "SetupStatus",
         "type": "object"
@@ -13644,6 +13750,53 @@
         "summary": "Update Settings",
         "tags": [
           "llm"
+        ]
+      }
+    },
+    "/api/logger/health": {
+      "get": {
+        "description": "What keeps the logger from recording while the game runs; ``problem`` is null when all is\nwell, when the game is not running, and when the user turned the notice off.",
+        "operationId": "health_api_logger_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoggerHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Health",
+        "tags": [
+          "logger"
         ]
       }
     },

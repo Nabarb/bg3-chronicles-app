@@ -153,7 +153,9 @@ If the host plays with the Chronicle mod (Script Extender), the game writes down
 kills, level-ups and saves while you play. On the session page, **Chronicle log** imports the
 logs of that evening from the game's folder (it only reads them); the session then shows the
 evening in numbers, and the logs' times tell when it started and ended. While you play, the
-Campaign page shows an **In game** card that follows the log on the PC of whoever hosts.
+Campaign page shows an **In game** card that follows the log on the PC of whoever hosts. If the game is running
+and the logger is not recording, the app says so at the top of every page, with the line to paste;
+the notice can be turned off in **Settings**.
 
 **Do I have to create every session by hand?**
 No. The Sessions page lists the **evenings without a session**: saves and Chronicle logs less

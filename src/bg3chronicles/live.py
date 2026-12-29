@@ -69,11 +69,17 @@ class Tail:
     def ended(self) -> bool:
         return bool(self.rows) and self.rows[max(self.rows)][0].get("k") == "shutdown"
 
+    @property
+    def version(self) -> str | None:
+        """The logger's, from the sitting's first line."""
+        value = self.rows[min(self.rows)][0].get("version") if self.rows else None
+        return value if isinstance(value, str) else None
+
     def poll(self) -> int:
         """Read the parts not read yet; returns how many new lines they had."""
-        parts = _parts(self.folder)
+        found = parts(self.folder)
         before = len(self.rows)
-        for i, (name, mtime) in enumerate(parts):
+        for i, (name, mtime) in enumerate(found):
             if name <= self.part:
                 continue
             try:
@@ -81,7 +87,7 @@ class Tail:
                     text = f.read().decode("utf-8", errors="replace")
             except OSError:
                 break  # still being created: the next poll reads it
-            if i == len(parts) - 1 and not text.endswith("\n"):
+            if i == len(found) - 1 and not text.endswith("\n"):
                 break
             for n, row in chron.parse_lines(text):
                 if n in self.rows:
@@ -94,7 +100,7 @@ class Tail:
         return len(self.rows) - before
 
 
-def _parts(folder: Path) -> list[tuple[str, float]]:
+def parts(folder: Path) -> list[tuple[str, float]]:
     """Names and times of the parts, in order."""
     try:
         with os.scandir(folder) as it:
@@ -162,13 +168,18 @@ class LiveLog:
     def _recent(self, written: float) -> bool:
         return self.clock() - written < ACTIVE
 
-    def current(self) -> Tail | None:
-        """A copy of the sitting written less than :data:`ACTIVE` ago, ended or not."""
+    def following(self) -> Tail | None:
+        """A copy of the sitting being followed, however long it has been quiet."""
         with self._lock:
             tail = self._tail
-            if tail is None or not tail.rows or not self._recent(tail.written):
+            if tail is None or not tail.rows:
                 return None
             return dataclasses.replace(tail, rows=dict(tail.rows))
+
+    def current(self) -> Tail | None:
+        """The same, only if written less than :data:`ACTIVE` ago (ended or not)."""
+        tail = self.following()
+        return tail if tail is not None and self._recent(tail.written) else None
 
     def save_marker(self) -> float | None:
         """When the game last began a save, as the log says (Unix seconds): the capture asks
@@ -187,8 +198,8 @@ class LiveLog:
         if folder is None:
             return
         if self._tail is None:
-            parts = _parts(folder)
-            if not parts or not self._recent(max(m for _, m in parts)):
+            found = parts(folder)
+            if not found or not self._recent(max(m for _, m in found)):
                 return
             tail = Tail(folder)
             tail.poll()

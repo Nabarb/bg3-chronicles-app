@@ -162,7 +162,9 @@ Se l'host gioca con la mod Chronicle (Script Extender), il gioco annota combatti
 uccisioni, livelli e salvataggi mentre giocate. Nella pagina della sessione, **Log di Chronicle**
 importa i log di quella serata dalla cartella del gioco (li legge soltanto); la sessione mostra
 allora la serata in numeri, e gli orari dei log dicono quando è cominciata e finita. Mentre
-giocate, la pagina Campagna mostra una scheda **In gioco** che segue il log, sul PC di chi ospita.
+giocate, la pagina Campagna mostra una scheda **In gioco** che segue il log, sul PC di chi ospita. Se il gioco è aperto e il
+logger non registra, l'app lo dice in cima a ogni pagina, con la riga da incollare; l'avviso si
+spegne in **Impostazioni**.
 
 **Devo creare ogni sessione a mano?**
 No. La pagina Sessioni elenca le **serate senza sessione**: salvataggi e log di Chronicle a meno

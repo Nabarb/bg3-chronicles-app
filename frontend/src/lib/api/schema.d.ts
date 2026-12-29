@@ -1536,6 +1536,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/logger/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health
+         * @description What keeps the logger from recording while the game runs; ``problem`` is null when all is
+         *     well, when the game is not running, and when the user turned the notice off.
+         */
+        get: operations["health_api_logger_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/page-ready": {
         parameters: {
             query?: never;
@@ -2484,6 +2505,8 @@ export interface components {
             game_language?: string | null;
             /** Game Path */
             game_path?: string | null;
+            /** Logger Watch */
+            logger_watch?: boolean | null;
             /** Ui Language */
             ui_language?: ("en" | "it") | null;
         };
@@ -3648,6 +3671,43 @@ export interface components {
             providers: components["schemas"]["LlmProvider"][];
             settings: components["schemas"]["LlmSettings"];
         };
+        /**
+         * LoggerHealth
+         * @description Whether the logger records while the game runs (M4-04).
+         */
+        LoggerHealth: {
+            /**
+             * Bootstrap
+             * @description The line to type in the Script Extender console
+             */
+            bootstrap: string;
+            /** Game Running */
+            game_running: boolean;
+            /**
+             * Latest
+             * @description The newest logger this app knows
+             */
+            latest: string;
+            /** Log */
+            log: string | null;
+            /** Problem */
+            problem: ("missing" | "not_started" | "stopped" | "outdated" | "unknown") | null;
+            /**
+             * Since
+             * @description From when nothing is recorded, UTC
+             */
+            since: string | null;
+            /**
+             * Version
+             * @description Of the sitting being written
+             */
+            version: string | null;
+            /**
+             * Watch
+             * @description The user wants to be told
+             */
+            watch: boolean;
+        };
         /** LookupInfo */
         LookupInfo: {
             /** Language */
@@ -4493,6 +4553,11 @@ export interface components {
              * @description Game folder chosen by hand, if any
              */
             game_path: string | null;
+            /**
+             * Logger Watch
+             * @description Say when the logger is not recording (M4-04)
+             */
+            logger_watch: boolean;
             lookup: components["schemas"]["LookupInfo"] | null;
             /** Savegames Dir */
             savegames_dir: string | null;
@@ -8562,6 +8627,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LlmStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    health_api_logger_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggerHealth"];
                 };
             };
             /** @description Unauthorized */

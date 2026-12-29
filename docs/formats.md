@@ -507,6 +507,16 @@ shared handle (as the capture does); the newest part waits until it ends with a 
   follows, since its key holds the logs' hashes. A sitting in no session stays a proposal: nothing is
   created while playing.
 
+**Is it recording? (`bg3chronicles.health`, M4-04)** Every 10 seconds the page asks
+`GET /api/logger/health`, which looks at the list of processes (`bg3.exe`, `bg3_dx11.exe`: name and
+start time, nothing else) and at the logger's folder. With the game running, `problem` is `missing`
+(nothing written and no `Chronicle.lua`), `not_started` (110 s after the game started, or after the
+logger's `shutdown`, nothing new is written; it may be the main menu), `stopped` (6 minutes without
+a line, 10 for 0.2.0, or a save captured from the slot more than a minute after the last line, which
+the log should have announced), `outdated` (a known version, not the newest) or `unknown`; else
+null. `since` says from when nothing is recorded, `bootstrap` is the console line. With
+`logger_watch = false` in `config.toml` nothing is looked at.
+
 API: `GET /api/campaigns/{c}/live`: null when nothing is being played or when the sitting is another
 campaign's (as for the proposals, M3-07); else `log`, `version`, `started`, `last`, `ended`, `saving`,
 `saves`, `last_save`, `lines`, `session_id`, `combat` (the one under way), `counts` of the party

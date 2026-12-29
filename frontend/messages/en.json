@@ -1081,5 +1081,21 @@
   "recap_level_CRE_Main_A": "Rosymorn Monastery",
   "recap_level_SCL_Main_A": "Shadow-Cursed Lands",
   "recap_level_BGO_Main_A": "Rivington",
-  "recap_level_CTY_Main_A": "Lower City"
+  "recap_level_CTY_Main_A": "Lower City",
+  "logger_missing": "The event logger is not installed",
+  "logger_missing_hint": "The game is running, but Chronicle.lua is not in the Script Extender folder: tonight's fights and events are not being recorded. Saves and recordings work without it.",
+  "logger_not_started": "The event logger is not running",
+  "logger_not_started_hint": "The game is running and nothing has been recorded since {since}. If a save is loaded, start the logger; in the main menu there is nothing to record yet.",
+  "logger_stopped": "The event logger has stopped",
+  "logger_stopped_hint": "Nothing has been recorded since {since}. Loading a save stops the logger: it must be started again after every load.",
+  "logger_outdated": "The event logger is an old version",
+  "logger_outdated_hint": "It is recording with version {version}; the newest is {latest}.",
+  "logger_unknown": "The event logger is a version this app does not know",
+  "logger_unknown_hint": "It is recording with version {version}; this app knows up to {latest}, so some events may be missing.",
+  "logger_how": "In the Script Extender console press Enter, type server and press Enter, then paste this line and press Enter:",
+  "logger_copy": "Copy the line",
+  "logger_copied": "Copied",
+  "logger_hide": "Hide",
+  "logger_never": "Don't tell me again",
+  "settings_logger_watch": "Say when the game is running and the event logger is not recording"
 }

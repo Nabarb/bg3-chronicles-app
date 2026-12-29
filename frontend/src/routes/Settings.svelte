@@ -4,7 +4,7 @@
   import PageHeader from '../lib/components/PageHeader.svelte'
   import LlmSettings from '../lib/components/LlmSettings.svelte'
   import TranscriptionSettings from '../lib/components/TranscriptionSettings.svelte'
-  import { setLanguage } from '../lib/config.svelte'
+  import { setLanguage, setup, updateConfig } from '../lib/config.svelte'
   import { report } from '../lib/errors.svelte'
   import { i18n, t, type Locale } from '../lib/i18n.svelte'
   import { jobs, track } from '../lib/jobs.svelte'
@@ -38,6 +38,14 @@
     const end = await track(view).catch(() => null)
     if (end?.state === 'failed') report(new ApiError('job_failed', { error: end.error }))
     await load()
+  }
+
+  async function setWatch(on: boolean): Promise<void> {
+    try {
+      await updateConfig({ logger_watch: on })
+    } catch (err) {
+      report(err)
+    }
   }
 
   function buildLookup(): void {
@@ -98,6 +106,7 @@
       </div>
     {/if}
     {#if jobs.get(lookupJob)}<JobCard job={jobs.get(lookupJob)!} />{/if}
+    <label class="watch"><input type="checkbox" checked={setup.status?.logger_watch ?? true} onchange={(e) => setWatch(e.currentTarget.checked)} /> {t('settings_logger_watch')}</label>
     <div class="row">
       <span class="label muted">{t('settings_wizard_hint')}</span>
       <a class="button" href={href('setup')}>{t('settings_reopen_wizard')}</a>
@@ -134,6 +143,12 @@
   }
   .label {
     width: 200px;
+  }
+  .watch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--touch);
   }
   .job {
     margin-top: 16px;

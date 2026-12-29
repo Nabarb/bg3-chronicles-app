@@ -1081,5 +1081,21 @@
   "recap_level_CRE_Main_A": "Rosymorn Monastery",
   "recap_level_SCL_Main_A": "Shadow-Cursed Lands",
   "recap_level_BGO_Main_A": "Rivington",
-  "recap_level_CTY_Main_A": "Lower City"
+  "recap_level_CTY_Main_A": "Lower City",
+  "logger_missing": "Il logger degli eventi non è installato",
+  "logger_missing_hint": "Il gioco è aperto, ma Chronicle.lua non è nella cartella di Script Extender: i combattimenti e gli eventi di stasera non vengono registrati. Salvataggi e registrazioni funzionano anche senza.",
+  "logger_not_started": "Il logger degli eventi non è avviato",
+  "logger_not_started_hint": "Il gioco è aperto e non viene registrato nulla dalle {since}. Se hai caricato un salvataggio, avvia il logger; nel menu principale non c'è ancora nulla da registrare.",
+  "logger_stopped": "Il logger degli eventi si è fermato",
+  "logger_stopped_hint": "Non viene registrato nulla dalle {since}. Caricare un salvataggio ferma il logger: va riavviato dopo ogni caricamento.",
+  "logger_outdated": "Il logger degli eventi è una versione vecchia",
+  "logger_outdated_hint": "Sta registrando con la versione {version}; la più recente è la {latest}.",
+  "logger_unknown": "Il logger degli eventi è una versione che l'app non conosce",
+  "logger_unknown_hint": "Sta registrando con la versione {version}; l'app conosce fino alla {latest}, quindi alcuni eventi potrebbero mancare.",
+  "logger_how": "Nella console di Script Extender premi Invio, scrivi server e premi Invio, poi incolla questa riga e premi Invio:",
+  "logger_copy": "Copia la riga",
+  "logger_copied": "Copiata",
+  "logger_hide": "Nascondi",
+  "logger_never": "Non dirmelo più",
+  "settings_logger_watch": "Avvisa quando il gioco è aperto e il logger degli eventi non registra"
 }

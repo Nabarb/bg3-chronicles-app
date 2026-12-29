@@ -141,6 +141,9 @@ All notable changes to BG3 Chronicles. The format follows
   play: the combat under way, kills, downs and deaths, the latest events and the last save. A
   session that already has the evening's log follows it too, without importing it again.
   When the log says that the game is saving, the capture of the Honour Mode slot watches closely.
+- **Is the logger recording?** When the game is running and the event logger is missing, not started
+  or has stopped, the app says so within two minutes on every page, with the console line ready to
+  copy. It can be turned off in Settings.
 
 ### Changed
 
@@ -167,6 +170,11 @@ All notable changes to BG3 Chronicles. The format follows
   finds a transcription still running after you leave the session page and come back, so it can
   be followed and stopped. Stopped, the card is as before: finished tracks are kept and the next
   run does only the rest.
+
+### Fixed
+
+- Two pages asking for the sessions at the same moment could end in an error on Windows, when both
+  rebuilt the index.
 
 ## [0.1.0] - 2026-12-05
 

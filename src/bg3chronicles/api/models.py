@@ -89,6 +89,7 @@ class SetupStatus(BaseModel):
     game_language: str
     campaign: str | None
     ai_enabled: bool = Field(description="The features that use a language model are on")
+    logger_watch: bool = Field(description="Say when the logger is not recording (M4-04)")
 
 
 class ConfigUpdate(BaseModel):
@@ -98,6 +99,7 @@ class ConfigUpdate(BaseModel):
     game_path: str | None = None
     game_language: str | None = None
     ai_enabled: bool | None = None
+    logger_watch: bool | None = None
 
 
 class LookupRequest(BaseModel):
@@ -1091,6 +1093,19 @@ class CampaignEvent(BaseModel):
 class CampaignEvents(BaseModel):
     events: list[CampaignEvent]
     quest_titles: dict[str, str] = Field(description="Titles of the events' quests, when known")
+
+
+class LoggerHealth(BaseModel):
+    """Whether the logger records while the game runs (M4-04)."""
+
+    watch: bool = Field(description="The user wants to be told")
+    game_running: bool
+    problem: Literal["missing", "not_started", "stopped", "outdated", "unknown"] | None
+    since: str | None = Field(description="From when nothing is recorded, UTC")
+    version: str | None = Field(description="Of the sitting being written")
+    latest: str = Field(description="The newest logger this app knows")
+    log: str | None
+    bootstrap: str = Field(description="The line to type in the Script Extender console")
 
 
 class LiveCounts(BaseModel):

@@ -263,6 +263,7 @@ class CaptureService:
         self.marker = marker  # when the game last began a save, from the log (Unix seconds)
         self.wall = wall
         self._served: float | None = None  # the marker whose save was already copied
+        self.unannounced: float | None = None  # when a save the log did not announce was copied
         self.events: deque[dict[str, Any]] = deque(maxlen=20)
         self._watchers: dict[Path, SlotWatcher] = {}
         self._stop = threading.Event()
@@ -341,6 +342,8 @@ class CaptureService:
             if self.expecting:
                 staged = replace(staged, marked=True)
                 self._served = self.marker()
+            else:
+                self.unannounced = self.wall()
             try:
                 result = self.deliver(staged)
             except Exception as err:
