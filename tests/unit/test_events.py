@@ -66,7 +66,8 @@ EVENING = [
     rec(2, "2026-12-03 21:30:05.0000000", "round", combat="c1", round=1),
     rec(3, "2026-12-03 21:30:06.0000000", "round", combat="c1", round=2),
     rec(4, "2026-12-03 21:30:14.0000000", "kill", by=who(ANNIE_GAME, "Annie"), target=GOBLIN),
-    rec(5, "2026-12-03 21:30:15.0000000", "dying", who=who(SHART, "Shadowheart")),
+    rec(5, "2026-12-03 21:30:15.0000000", "status", status="DOWNED",
+        who=who(SHART, "Shadowheart")),
     rec(6, "2026-12-03 21:30:20.0000000", "combat_end", combat="c1"),
     rec(7, "2026-12-03 21:31:00.0000000", "resurrected", who=who(SHART, "Shadowheart")),
     rec(8, "2026-12-03 21:32:00.0000000", "level_up", who=who(ANNIE_GAME, "Annie")),
@@ -86,7 +87,8 @@ EVENING = [
     rec(18, "2026-12-03 21:50:00.0000000", "died", who=who(SHART, "Shadowheart")),
     rec(19, "2026-12-03 22:00:00.0000000", "kill", by=GOBLIN, target=who(SHART, "Shadowheart")),
     rec(20, "2026-12-03 22:01:00.0000000", "combat_start", combat="c2"),
-    rec(21, "2026-12-03 22:02:00.0000000", "dying", who=who(ANNIE_GAME, "Annie")),
+    rec(21, "2026-12-03 22:02:00.0000000", "status", status="DOWNED",
+        who=who(ANNIE_GAME, "Annie")),
     rec(22, "2026-12-03 23:58:00.5000000", "game_state", to="Save"),
 ]  # fmt: skip
 
@@ -192,7 +194,7 @@ def test_cache_key_and_rebuild(store: SessionStore, monkeypatch: pytest.MonkeyPa
     first = E.index(store)
     root = store.root / E.DIR
     meta = json.loads((root / E.META).read_text("utf-8"))
-    assert meta["schema_version"] == 1 and meta["counts"]["quest.done"] == 2
+    assert meta["schema_version"] == 2 and meta["counts"]["quest.done"] == 2
     assert sorted(p.name for p in (root / E.DIFFS).iterdir()) == ["s03__s04.json",
                                                                   "s04__s05.json"]  # fmt: skip
     calls: list[str] = []

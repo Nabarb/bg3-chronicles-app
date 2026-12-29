@@ -28,11 +28,21 @@ luogo: <luogo principale>
 ---
 ## Cronaca della sessione
 <sezioni in ordine di tempo con punti brevi: luoghi, personaggi incontrati, scelte, combattimenti, morti e resurrezioni>
+{% if combats %}
+## Combattimenti
+<un punto per ogni fatto `combat`, in ordine di tempo: contro chi o cosa ha combattuto la compagnia e dove, com'è andata, chi ha fatto le uccisioni, chi è caduto o morto>
+### Statistiche della sessione
+<punti da `session_stats`: MVP, più cadute, colpo più forte, uccisioni per personaggio>
+{% endif %}
 ## Bottino e oggetti chiave
 ## Questioni aperte
 ## Momenti salienti
 ```
 
+{% if combats %}
+Nei combattimenti usa solo i numeri dei fatti: non contare e non stimare. I momenti decisivi prendili dalla trascrizione, in breve: la sezione completa il resoconto sopra, non lo ripete.
+
+{% endif %}
 Nei momenti salienti metti anche le frasi migliori del tavolo, citate tra « » come sono state dette, con la loro fonte. Parafrasa i dialoghi del gioco: al massimo poche parole tra virgolette.
 {% endblock %}
 {% block user %}
@@ -45,7 +55,7 @@ Per i nomi, i compagni, le questioni aperte e i tormentoni; non ripeterne gli ev
 {{ previous }}
 
 {% endif %}
-## Fatti dai salvataggi
+## Fatti dai salvataggi e dal log del gioco
 ```json
 {{ facts_json }}
 ```

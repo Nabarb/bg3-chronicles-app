@@ -2,11 +2,14 @@
 the transcript, each piece with an id the journal can cite (M2-10).
 
 - **Facts** come from the semantic diff of the session's two snapshots and from the "after"
-  state: quests, approval, party, items, deaths, days, dialogs with their rolls. Each has an id,
+  state: quests, approval, party, items, deaths, days, dialogs with their rolls. Those of the
+  fights (one each, then the session's numbers) come from the Chronicle log (M4-06), and their
+  ``path`` names its lines: ``log/<sitting>/<n>``. Each has an id,
   ``F01``, ``F02``... in a fixed order, and keeps the JSON Pointer of the diff entry it comes
   from (``path``), so a citation can be checked against the snapshots.
 - **Transcript** lines keep the ids of the merged transcript (``L0001``); the game's dialogs are
-  placed among them at their estimated time (:mod:`..sessions.timeline`) with their fact id.
+  placed among them at their estimated time (:mod:`..sessions.timeline`) with their fact id, and
+  so are the fights, at their exact one.
 - **Table**: players and the characters they play, from ``campaign.toml``.
 - **Previous chronicle**: the latest chronicle of the session before, for continuity.
 
@@ -16,6 +19,7 @@ Everything is local data; it leaves the PC only inside a prompt the user chose t
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -23,7 +27,7 @@ from bg3chronicles.campaign.config import CampaignConfig
 from bg3chronicles.diff import semantic_diff
 from bg3chronicles.export.markdown import COMMON_ITEMS, HIDDEN, _classes, _sheet
 from bg3chronicles.migrations import upgrade_state_text
-from bg3chronicles.sessions import timeline
+from bg3chronicles.sessions import chronicle, intervals, timeline
 from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.sessions.store import SessionStore
 
@@ -64,6 +68,9 @@ class Material:
             when = _clock(e["offset_s"])
             if e["kind"] == "line":
                 out.append(f"{e['id']} [{when}] {e['who']}: {e['text']}")
+            elif e["kind"] == "combat":
+                foes = ", ".join(e["foes"]) or "?"
+                out.append(f"~ [{when}] combat: {foes} [{e['fact']}]")
             else:
                 where = f", {e['place']}" if e.get("place") else ""
                 out.append(f"~ [{when}] dialog: {e.get('speaker') or '?'}{where} [{e['fact']}]")
@@ -237,8 +244,67 @@ def facts(
             file=d["file"],
             t=d["t"],
         )
+    return _numbered(found)
+
+
+def _numbered(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
     width = max(2, len(str(len(found))))
-    return [{"id": f"F{i:0{width}d}", **f} for i, f in enumerate(found, 1)]
+    return [
+        {"id": f"F{i:0{width}d}", **{k: v for k, v in f.items() if k != "id"}}
+        for i, f in enumerate(found, 1)
+    ]
+
+
+def _times(counts: dict[str, int]) -> list[str]:
+    return [f"{who} ×{n}" if n > 1 else who for who, n in counts.items()]  # noqa: RUF001
+
+
+def _hit(hit: dict[str, Any] | None) -> dict[str, Any] | None:
+    return {"who": hit["who"], "target": hit["target"], "damage": hit["dmg"]} if hit else None
+
+
+def log_facts(numbers: dict[str, Any], start: str | None) -> list[dict[str, Any]]:
+    """The facts of the session's Chronicle log, from :func:`..sessions.combats.summary`: one
+    ``combat`` per fight in time order, with its time from the start of the recording, and one
+    ``session_stats``. A fight the table lived again after a reload is ``reloaded``, and is not in
+    the statistics. Without numbers (no log, nobody fought) none."""
+    began = intervals.parse(start)
+    found: list[dict[str, Any]] = []
+    for f in numbers["combats"]:
+        if not (f["foes"] or f["kills"] or f["downed"] or f["died"]):
+            continue
+        when = intervals.parse(f["start"])
+        fact = {
+            "kind": "combat",
+            "at": _clock((when - began).total_seconds()) if when and began else None,
+            "minutes": max(1, round(f["seconds"] / 60)),
+            "rounds": f["rounds"] or None,
+            "foes": _times(f["foes"]),
+            "kills": f["killers"],
+            "downs": _times(dict(Counter(f["downed"]))),
+            "deaths": _times(dict(Counter(f["died"]))),
+            "damage": f["dealt"],
+            "strongest_hit": _hit(f["strongest"]),
+            "unfinished": f["end"] is None,
+            "reloaded": f["undone"],
+        }
+        found.append({**{k: v for k, v in fact.items() if v},
+                      "path": f"log/{f['log']}/{f['n']}", "t": f["start"]})  # fmt: skip
+    if not found:
+        return []
+    mvp = numbers["mvp"]
+    stats = {
+        "kind": "session_stats",
+        "mvp": {"who": mvp["who"], "kills": mvp["kills"], "damage": mvp["dealt"]} if mvp else None,
+        "most_downs": numbers["most_downed"],
+        "strongest_hit": _hit(numbers["strongest"]),
+        **{key: numbers[source] for key, source in (
+            ("kills", "kills"), ("damage", "dealt"), ("downs", "downed"), ("deaths", "died"),
+            ("friendly_fire", "friendly"))},
+    }  # fmt: skip
+    if len(stats := {k: v for k, v in stats.items() if v}) > 1:
+        found.append({**stats, "path": "log"})
+    return found
 
 
 def previous_chronicle(store: SessionStore, session: dict[str, Any]) -> str | None:
@@ -290,6 +356,9 @@ def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> M
         raise JournalError("snapshot_not_extracted", id=after_id)
     before, before_text = load(before_id)
     found = facts(before, after, after_text, before_text)
+    rec = session.get("recording") or {}
+    numbers = chronicle.summary(chronicle.events(store, session_id))
+    found = _numbered(found + log_facts(numbers, rec.get("start_time")))
     by_dialog = {(f.get("file"), f.get("t")): f["id"] for f in found if f["kind"] == "dialog"}
 
     events: list[dict[str, Any]] = []
@@ -319,7 +388,13 @@ def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> M
                             "place": e.get("place"),
                         }
                     )
-    rec = session.get("recording") or {}
+        began = intervals.parse(data["recording"]["start_time"])
+        for f in found:
+            when = intervals.parse(f["t"]) if f["kind"] == "combat" else None
+            if when and began:
+                events.append({"kind": "combat", "offset_s": (when - began).total_seconds(),
+                               "fact": f["id"], "foes": f.get("foes") or []})  # fmt: skip
+        events.sort(key=lambda e: e["offset_s"])  # stable: lines and dialogs keep their order
     return Material(
         session={
             "campaign": cfg.name if cfg and cfg.name else None,

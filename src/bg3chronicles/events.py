@@ -73,6 +73,8 @@ from bg3chronicles.diff.semantic import semantic_diff
 from bg3chronicles.migrations import upgrade_state_text
 from bg3chronicles.schemas import EVENTS_SCHEMA_VERSION
 from bg3chronicles.sessions import chronicle, intervals
+from bg3chronicles.sessions.combats import Fights, is_down, undone_from
+from bg3chronicles.sessions.combats import party as _party
 from bg3chronicles.sessions.store import SessionStore, _read
 
 DIR = "events"
@@ -242,49 +244,10 @@ def _who(value: Any) -> dict[str, Any] | None:
     )
 
 
-def _party(value: Any) -> bool:
-    return isinstance(value, dict) and value.get("party") is True
-
-
-def _fact(e: dict[str, Any]) -> tuple[str, ...] | None:
-    """What can happen only once in a game's story: a quest step, the death of a character
-    outside the party. Seen again in a later sitting, the game was reloaded from before it."""
-    data = e.get("data") or {}
-    if e["kind"] == "quest" and data.get("quest"):
-        return ("quest", str(data["quest"]), str(data.get("step")))
-    who = data.get("who")
-    if e["kind"] == "died" and isinstance(who, dict) and who.get("id") and not _party(who):
-        return ("died", str(who["id"]))
-    return None
-
-
-def undone_from(evs: list[dict[str, Any]]) -> dict[str, str]:
-    """For each sitting of a session whose story was undone, the time from which its events
-    are: the last save before the first fact that a later sitting lives again (the game was
-    reloaded from that save or an earlier one), the sitting's start without a save before."""
-    logs: dict[str, dict[str, Any]] = {}
-    for e in evs:
-        lg = logs.setdefault(e["log"], {"first": e["at"], "saves": [], "facts": []})
-        lg["first"] = min(lg["first"], e["at"])
-        if e["kind"] == "game_state" and (e.get("data") or {}).get("to") == "Save":
-            lg["saves"].append(e["at"])
-        if (fact := _fact(e)) is not None:
-            lg["facts"].append((e["at"], fact))
-    order = sorted(logs, key=lambda name: logs[name]["first"])
-    out = {}
-    for i, name in enumerate(order):
-        later = {f for other in order[i + 1 :] for _, f in logs[other]["facts"]}
-        again = sorted(at for at, f in logs[name]["facts"] if f in later)
-        if again:
-            saves = [at for at in logs[name]["saves"] if at <= again[0]]
-            out[name] = max(saves) if saves else logs[name]["first"]
-    return out
-
-
 def from_log(evs: list[dict[str, Any]], session_id: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    combats: dict[str, dict[str, Any]] = {}
-    current: dict[str, Any] | None = None
+    fights = Fights()
+    combats: dict[tuple[str, Any], dict[str, Any]] = {}
     levels: dict[str, dict[str, Any]] = {}  # the open burst of each character
 
     def add(kind: str, e: dict[str, Any], data: dict[str, Any],
@@ -298,22 +261,21 @@ def from_log(evs: list[dict[str, Any]], session_id: str) -> list[dict[str, Any]]
 
     for e in evs:
         k, data = e["kind"], e.get("data") or {}
+        fight = fights.feed(e)
+        current = combats.get(fight) if fight else None
         if k == "combat_start":
-            current = add("combat", e, {"combat": data.get("combat"), "end": None, "rounds": 0,
+            started = add("combat", e, {"combat": data.get("combat"), "end": None, "rounds": 0,
                                         "kills": 0, "downed": 0})  # fmt: skip
-            combats[str(data.get("combat"))] = current
+            combats[e["log"], e["n"]] = started
         elif k == "round" and current is not None:
             current["data"]["rounds"] = max(current["data"]["rounds"], int(data.get("round") or 0))
-        elif k == "combat_end":
-            ended = combats.get(str(data.get("combat")))
-            if ended is not None:
-                ended["data"]["end"] = e["at"]
-            current = None
+        elif k == "combat_end" and current is not None:
+            current["data"]["end"] = e["at"]
         elif k == "kill" and _party(data.get("by")):
             add("kill", e, {}, [_who(data.get("by")), _who(data.get("target"))])
             if current is not None:
                 current["data"]["kills"] += 1
-        elif k == "dying" and _party(data.get("who")):
+        elif is_down(e):
             add("downed", e, {}, [_who(data.get("who"))])
             if current is not None:
                 current["data"]["downed"] += 1

@@ -37,7 +37,7 @@ from bg3chronicles import campaign
 from bg3chronicles import events as ev_mod
 from bg3chronicles.diff import semantic_diff
 from bg3chronicles.migrations import UnknownSchemaError, upgrade_state_text
-from bg3chronicles.sessions import SessionError, SessionStore, intervals
+from bg3chronicles.sessions import SessionError, SessionStore, combats, intervals
 from bg3chronicles.sessions import chronicle as chron
 from bg3chronicles.sessions import recording as rec_mod
 from bg3chronicles.sessions import timeline as tl_mod
@@ -188,7 +188,7 @@ def _dialog_name(value: Any) -> str:
 def minor(evs: list[dict[str, Any]], session_id: str, known: Any) -> list[dict[str, Any]]:
     """Salience 1 events of a session's normalized log (see the module's docstring)."""
     out: list[dict[str, Any]] = []
-    undone = ev_mod.undone_from(evs)
+    undone = combats.undone_from(evs)
     open_dialogs: dict[tuple[str, Any], dict[str, Any]] = {}
     last_rest: dict[str, Any] | None = None
 
@@ -225,7 +225,7 @@ def minor(evs: list[dict[str, Any]], session_id: str, known: Any) -> list[dict[s
             last_rest = add("rest.short", e, {}, [who] if who else [])
         elif (
             k == "item"
-            and ev_mod._party(data.get("who"))
+            and combats.party(data.get("who"))
             and data.get("item") not in (None, "Gold")
         ):
             who = ev_mod._who(data.get("who"))
@@ -288,7 +288,7 @@ def _saves(store: SessionStore, log: list[dict[str, Any]], start: datetime.datet
             snaps.append((when, {"snapshot_id": e["snapshot_id"], "label": e.get("session_label"),
                                  "game_day": _clock(store, e["snapshot_id"])[1]}))  # fmt: skip
     none = {"snapshot_id": None, "label": None, "game_day": None}
-    undone = ev_mod.undone_from(log)
+    undone = combats.undone_from(log)
     saves: list[tuple[datetime.datetime, dict[str, Any]]] = []
     for e in log:
         when = intervals.parse(e["at"])

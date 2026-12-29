@@ -2402,22 +2402,78 @@ export interface components {
             /** Value */
             value: number | null;
         };
-        /** ChronicleCombat */
+        /**
+         * ChronicleCombat
+         * @description A fight (M4-06).
+         */
         ChronicleCombat: {
             /** Dealt */
             dealt: {
                 [key: string]: number;
             };
+            /** Died */
+            died: string[];
             /** Downed */
             downed: string[];
-            /** End */
+            /**
+             * End
+             * @description Null when a load of the game cut it short
+             */
             end: string | null;
-            /** Kills */
+            /**
+             * Foes
+             * @description Name and how many
+             */
+            foes: {
+                [key: string]: number;
+            };
+            /** Killers */
+            killers: {
+                [key: string]: number;
+            };
+            /**
+             * Kills
+             * @description By the party
+             */
             kills: number;
+            /** Log */
+            log: string;
+            /**
+             * N
+             * @description Line of its start in the log
+             */
+            n: number;
             /** Rounds */
             rounds: number;
+            /** Seconds */
+            seconds: number;
             /** Start */
             start: string;
+            strongest: components["schemas"]["ChronicleHit"] | null;
+            /**
+             * Undone
+             * @description Fought again after a reload: not in the totals
+             */
+            undone: boolean;
+        };
+        /** ChronicleHit */
+        ChronicleHit: {
+            /** At */
+            at: string;
+            /**
+             * Dmg
+             * @description All the damage types of the hit
+             */
+            dmg: number;
+            /** Target */
+            target: string;
+            /**
+             * Type
+             * @description The damage type that did most
+             */
+            type: string | null;
+            /** Who */
+            who: string;
         };
         /**
          * ChronicleImport
@@ -2482,6 +2538,30 @@ export interface components {
              * @enum {string}
              */
             version_status: "known" | "newer" | "unknown";
+        };
+        /** ChronicleMost */
+        ChronicleMost: {
+            /** Count */
+            count: number;
+            /**
+             * Who
+             * @description More than one on a tie
+             */
+            who: string[];
+        };
+        /** ChronicleMvp */
+        ChronicleMvp: {
+            /** Dealt */
+            dealt: number;
+            /** Kills */
+            kills: number;
+            /**
+             * Share
+             * @description Average share of the party's kills and damage, 0 to 1
+             */
+            share: number;
+            /** Who */
+            who: string;
         };
         /** ChronicleSitting */
         ChronicleSitting: {
@@ -2562,6 +2642,13 @@ export interface components {
             };
             /** Events */
             events: number;
+            /**
+             * Friendly
+             * @description Damage to the party's own
+             */
+            friendly: {
+                [key: string]: number;
+            };
             /** From */
             from: string | null;
             /** Gold */
@@ -2578,10 +2665,13 @@ export interface components {
             misses: {
                 [key: string]: number;
             };
+            most_downed: components["schemas"]["ChronicleMost"] | null;
+            mvp: components["schemas"]["ChronicleMvp"] | null;
             /** Resurrected */
             resurrected: {
                 [key: string]: number;
             };
+            strongest: components["schemas"]["ChronicleHit"] | null;
             /** Taken */
             taken: {
                 [key: string]: number;

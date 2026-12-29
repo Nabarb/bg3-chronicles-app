@@ -7,6 +7,7 @@
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
   import { href } from '../router.svelte'
+  import CombatStats from './CombatStats.svelte'
 
   type Chronicle = Schemas['SessionChronicle']
   type Log = Schemas['ChronicleLog']
@@ -43,12 +44,6 @@
 
   function total(counts: Record<string, number>): number {
     return Object.values(counts).reduce((a, b) => a + b, 0)
-  }
-
-  function list(counts: Record<string, number>): string {
-    return Object.entries(counts)
-      .map(([who, n]) => `${who} ${n}`)
-      .join(', ')
   }
 
   async function run(action: () => Promise<Chronicle>): Promise<void> {
@@ -101,9 +96,9 @@
       </ul>
       {@const s = data.summary}
       <p data-testid="chronicle-summary">
-        {t('chronicle_summary', { combats: s.combats.length, kills: total(s.kills), downed: total(s.downed), died: total(s.died) })}
+        {t('chronicle_summary', { combats: s.combats.filter((f) => !f.undone).length, kills: total(s.kills), downed: total(s.downed), died: total(s.died) })}
       </p>
-      {#if total(s.kills)}<p class="muted small">{t('chronicle_kills_by', { list: list(s.kills) })}</p>{/if}
+      <CombatStats summary={s} />
       {#if s.levels.length}<p class="muted small">{t('chronicle_levels', { list: s.levels.map((l) => l.who).join(', ') })}</p>{/if}
     {:else}
       <p>{t('chronicle_none')}</p>

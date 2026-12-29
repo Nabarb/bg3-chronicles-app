@@ -42,6 +42,7 @@ from bg3chronicles.campaign import CampaignConfig
 from bg3chronicles.fileshare import open_shared
 from bg3chronicles.schemas import CHRONICLE_SCHEMA_VERSION
 from bg3chronicles.sessions import intervals
+from bg3chronicles.sessions.combats import summary as summary  # the log in numbers (M4-06)
 from bg3chronicles.sessions.store import SessionError, SessionStore
 
 DIR = "chronicle"
@@ -380,80 +381,3 @@ def events(store: SessionStore, session_id: str) -> list[dict[str, Any]]:
         if attempt == 0 and not rebuild(store, session_id, None):
             return []
     return []  # pragma: no cover - rebuild writes the current schema
-
-
-# --------------------------------------------------------------------------- summary
-
-
-def _name(w: Any) -> str:
-    if not isinstance(w, dict):
-        return "?"
-    return str(w.get("character") or w.get("name") or str(w.get("id") or "?")[:8])
-
-
-def _party(w: Any) -> bool:
-    return isinstance(w, dict) and bool(w.get("party"))
-
-
-def summary(evs: list[dict[str, Any]]) -> dict[str, Any]:
-    """What the session's log says in numbers, as ``chronicle_events.py`` did: per party member
-    kills, damage dealt and taken, misses, downs, deaths, resurrections; the combats with their
-    times, rounds, kills and downs; the party's level-ups (a respec counts each level again),
-    approval changes and gold."""
-    tot: dict[str, collections.Counter[str]] = {
-        k: collections.Counter()
-        for k in ("kills", "dealt", "taken", "misses", "downed", "died", "resurrected", "gold")
-    }
-    combats: list[dict[str, Any]] = []
-    cur: dict[str, Any] | None = None
-    levels, approval = [], []
-    for e in evs:
-        k, d = e["kind"], e["data"]
-        if k == "combat_start":
-            cur = {"start": e["at"], "end": None, "rounds": 0, "kills": 0, "downed": [],
-                   "dealt": collections.Counter()}  # fmt: skip
-            combats.append(cur)
-        elif k == "combat_end" and cur is not None:
-            cur["end"] = e["at"]
-            cur = None
-        elif k == "round" and cur is not None:
-            cur["rounds"] = max(cur["rounds"], int(d.get("round") or 0))
-        elif k == "hit":
-            dmg = int(d.get("dmg") or 0)
-            if _party(d.get("by")):
-                tot["dealt"][_name(d["by"])] += dmg
-                if cur is not None:
-                    cur["dealt"][_name(d["by"])] += dmg
-            if _party(d.get("target")):
-                tot["taken"][_name(d["target"])] += dmg
-        elif k == "miss" and _party(d.get("by")):
-            tot["misses"][_name(d["by"])] += 1
-        elif k == "kill":
-            if _party(d.get("by")):
-                tot["kills"][_name(d["by"])] += 1
-            if cur is not None:
-                cur["kills"] += 1
-        elif k in ("downed", "died", "resurrected"):
-            if _party(d.get("who")) or k == "resurrected":
-                tot[k][_name(d.get("who"))] += 1
-                if k == "downed" and cur is not None:
-                    cur["downed"].append(_name(d.get("who")))
-        elif k == "level_up" and _party(d.get("who")):  # the game levels NPCs up too
-            levels.append({"at": e["at"], "who": _name(d.get("who"))})
-        elif k == "approval":
-            approval.append({"at": e["at"], "companion": _name(d.get("companion")),
-                             "toward": _name(d.get("toward")),
-                             "value": d.get("value")})  # fmt: skip
-        elif k == "gold" and _party(d.get("who")):
-            tot["gold"][_name(d.get("who"))] += int(d.get("delta") or 0)
-    for c in combats:
-        c["dealt"] = dict(c["dealt"].most_common())
-    return {
-        "events": len(evs),
-        "from": evs[0]["at"] if evs else None,
-        "to": evs[-1]["at"] if evs else None,
-        **{k: dict(v.most_common()) for k, v in tot.items()},
-        "combats": combats,
-        "levels": levels,
-        "approval": approval,
-    }

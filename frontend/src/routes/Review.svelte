@@ -120,8 +120,29 @@
     return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
   }
 
+  // the facts of the log (M4-06) have many numbers: each with its name
+  function numbers(f: Fact): string {
+    const value = (v: unknown): string => {
+      if (Array.isArray(v)) return v.join(', ')
+      if (v && typeof v === 'object') {
+        const r = v as Record<string, unknown>
+        if ('target' in r) return t('combat_hit', { who: String(r.who), dmg: String(r.damage), target: String(r.target) })
+        if ('who' in r) return `${value(r.who)}${'count' in r ? ` (${r.count})` : ''}`
+        return Object.entries(r)
+          .map(([who, n]) => `${who} ${n}`)
+          .join(', ')
+      }
+      return String(v)
+    }
+    return Object.entries(f)
+      .filter(([k]) => k !== 'id' && k !== 'kind')
+      .map(([k, v]) => (v === true ? t(`fact_field_${k}`) : `${t(`fact_field_${k}`)}: ${value(v)}`))
+      .join(' · ')
+  }
+
   // what a fact says, without its id and kind: values only, lists joined
   function describe(f: Fact): string {
+    if (f.kind === 'combat' || f.kind === 'session_stats') return numbers(f)
     const value = (v: unknown): string => {
       if (Array.isArray(v)) return v.map(value).join(' · ')
       if (v && typeof v === 'object') {

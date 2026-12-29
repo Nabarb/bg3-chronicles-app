@@ -157,6 +157,10 @@ All notable changes to BG3 Chronicles. The format follows
   app installs and updates the script and turns the console on, only on a click and with the game
   closed, keeping a copy of any file it replaces. Or choose **I'll do it myself**: the app writes
   nothing, shows what to copy and where, and checks the result. Also `bg3c logger status|install`.
+- **Fights and statistics:** with a Chronicle log, the session page shows the evening's MVP, strongest
+  hit, who went down most, a table per character (kills, damage, misses, downs, deaths, friendly
+  fire) and every fight with its enemies. The chronicle gets a section on the fights, written from
+  those numbers and citing them. Fights replayed after a reload are marked and not counted twice.
 
 ### Changed
 
@@ -186,6 +190,8 @@ All notable changes to BG3 Chronicles. The format follows
 
 ### Fixed
 
+- **Downs** were wrong: always 0 on the session page, and only the deaths on the timeline and the In
+  game card. They now count every time a party member drops to 0 hit points.
 - Two pages asking for the sessions at the same moment could end in an error on Windows, when both
   rebuilt the index.
 

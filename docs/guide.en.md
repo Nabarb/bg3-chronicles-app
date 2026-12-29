@@ -177,10 +177,12 @@ page (it is marked *chosen by hand*); **Automatic** goes back to the rules.
 If the host plays with the [event logger](#6-optional-the-event-logger) (Script Extender), the game writes down combats, hits,
 kills, level-ups and saves while you play. On the session page, **Chronicle log** imports the
 logs of that evening from the game's folder (it only reads them); the session then shows the
-evening in numbers, and the logs' times tell when it started and ended. While you play, the
+evening in numbers (MVP, strongest hit, who went down most, a table per character, every fight),
+and the logs' times tell when it started and ended. While you play, the
 Campaign page shows an **In game** card that follows the log on the PC of whoever hosts. If the game is running
 and the logger is not recording, the app says so at the top of every page, with the line to paste;
-the notice can be turned off in **Settings**.
+the notice can be turned off in **Settings**. The journal gets those numbers too: the chronicle has a
+section on the fights, with their sources.
 
 **The game was updated: does the logger still work?**
 Update the Script Extender, load the campaign and save once, then run

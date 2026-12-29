@@ -39,7 +39,7 @@ from bg3chronicles.write.material import Material
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 # bump when a template changes; the test of the hash below fails until it is bumped
-TEMPLATE_VERSION = 2
+TEMPLATE_VERSION = 3
 Language = Literal["it", "en"]
 LANGUAGES: tuple[Language, ...] = ("it", "en")
 Step = Literal["blocco", "cronaca", "racconto", "sezione"]
@@ -152,6 +152,7 @@ def render(
         "session": material.session,
         "table": material.table,
         "facts_json": material.facts_json(),
+        "combats": any(f["kind"] == "combat" for f in material.facts),
         "previous": material.previous,
         "transcript": transcript,
         "summaries": summaries,

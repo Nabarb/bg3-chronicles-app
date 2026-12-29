@@ -839,13 +839,43 @@ class ChronicleSitting(ChronicleLog):
     proposed: str | None = Field(description="The session it belongs to by time")
 
 
-class ChronicleCombat(BaseModel):
-    start: str
-    end: str | None
-    rounds: int
+class ChronicleHit(BaseModel):
+    at: str
+    who: str
+    target: str
+    dmg: int = Field(description="All the damage types of the hit")
+    type: str | None = Field(description="The damage type that did most")
+
+
+class ChronicleMvp(BaseModel):
+    who: str
+    share: float = Field(description="Average share of the party's kills and damage, 0 to 1")
     kills: int
+    dealt: int
+
+
+class ChronicleMost(BaseModel):
+    who: list[str] = Field(description="More than one on a tie")
+    count: int
+
+
+class ChronicleCombat(BaseModel):
+    """A fight (M4-06)."""
+
+    log: str
+    n: int = Field(description="Line of its start in the log")
+    start: str
+    end: str | None = Field(description="Null when a load of the game cut it short")
+    seconds: int
+    undone: bool = Field(description="Fought again after a reload: not in the totals")
+    rounds: int
+    kills: int = Field(description="By the party")
+    killers: dict[str, int]
+    foes: dict[str, int] = Field(description="Name and how many")
     downed: list[str]
+    died: list[str]
     dealt: dict[str, int]
+    strongest: ChronicleHit | None
 
 
 class ChronicleLevel(BaseModel):
@@ -869,11 +899,15 @@ class ChronicleSummary(BaseModel):
     kills: dict[str, int]
     dealt: dict[str, int]
     taken: dict[str, int]
+    friendly: dict[str, int] = Field(description="Damage to the party's own")
     misses: dict[str, int]
     downed: dict[str, int]
     died: dict[str, int]
     resurrected: dict[str, int]
     gold: dict[str, int]
+    mvp: ChronicleMvp | None
+    strongest: ChronicleHit | None
+    most_downed: ChronicleMost | None
     combats: list[ChronicleCombat]
     levels: list[ChronicleLevel]
     approval: list[ChronicleApproval]

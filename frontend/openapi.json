@@ -1041,6 +1041,7 @@
         "type": "object"
       },
       "ChronicleCombat": {
+        "description": "A fight (M4-06).",
         "properties": {
           "dealt": {
             "additionalProperties": {
@@ -1048,6 +1049,13 @@
             },
             "title": "Dealt",
             "type": "object"
+          },
+          "died": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Died",
+            "type": "array"
           },
           "downed": {
             "items": {
@@ -1065,30 +1073,125 @@
                 "type": "null"
               }
             ],
+            "description": "Null when a load of the game cut it short",
             "title": "End"
           },
+          "foes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Name and how many",
+            "title": "Foes",
+            "type": "object"
+          },
+          "killers": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Killers",
+            "type": "object"
+          },
           "kills": {
+            "description": "By the party",
             "title": "Kills",
+            "type": "integer"
+          },
+          "log": {
+            "title": "Log",
+            "type": "string"
+          },
+          "n": {
+            "description": "Line of its start in the log",
+            "title": "N",
             "type": "integer"
           },
           "rounds": {
             "title": "Rounds",
             "type": "integer"
           },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          },
           "start": {
             "title": "Start",
+            "type": "string"
+          },
+          "strongest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChronicleHit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undone": {
+            "description": "Fought again after a reload: not in the totals",
+            "title": "Undone",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "log",
+          "n",
+          "start",
+          "end",
+          "seconds",
+          "undone",
+          "rounds",
+          "kills",
+          "killers",
+          "foes",
+          "downed",
+          "died",
+          "dealt",
+          "strongest"
+        ],
+        "title": "ChronicleCombat",
+        "type": "object"
+      },
+      "ChronicleHit": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "dmg": {
+            "description": "All the damage types of the hit",
+            "title": "Dmg",
+            "type": "integer"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The damage type that did most",
+            "title": "Type"
+          },
+          "who": {
+            "title": "Who",
             "type": "string"
           }
         },
         "required": [
-          "start",
-          "end",
-          "rounds",
-          "kills",
-          "downed",
-          "dealt"
+          "at",
+          "who",
+          "target",
+          "dmg",
+          "type"
         ],
-        "title": "ChronicleCombat",
+        "title": "ChronicleHit",
         "type": "object"
       },
       "ChronicleImport": {
@@ -1231,6 +1334,57 @@
           "saves"
         ],
         "title": "ChronicleLog",
+        "type": "object"
+      },
+      "ChronicleMost": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "who": {
+            "description": "More than one on a tie",
+            "items": {
+              "type": "string"
+            },
+            "title": "Who",
+            "type": "array"
+          }
+        },
+        "required": [
+          "who",
+          "count"
+        ],
+        "title": "ChronicleMost",
+        "type": "object"
+      },
+      "ChronicleMvp": {
+        "properties": {
+          "dealt": {
+            "title": "Dealt",
+            "type": "integer"
+          },
+          "kills": {
+            "title": "Kills",
+            "type": "integer"
+          },
+          "share": {
+            "description": "Average share of the party's kills and damage, 0 to 1",
+            "title": "Share",
+            "type": "number"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "share",
+          "kills",
+          "dealt"
+        ],
+        "title": "ChronicleMvp",
         "type": "object"
       },
       "ChronicleSitting": {
@@ -1403,6 +1557,14 @@
             "title": "Events",
             "type": "integer"
           },
+          "friendly": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Damage to the party's own",
+            "title": "Friendly",
+            "type": "object"
+          },
           "from": {
             "anyOf": [
               {
@@ -1442,12 +1604,42 @@
             "title": "Misses",
             "type": "object"
           },
+          "most_downed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChronicleMost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mvp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChronicleMvp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "resurrected": {
             "additionalProperties": {
               "type": "integer"
             },
             "title": "Resurrected",
             "type": "object"
+          },
+          "strongest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChronicleHit"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "taken": {
             "additionalProperties": {
@@ -1475,11 +1667,15 @@
           "kills",
           "dealt",
           "taken",
+          "friendly",
           "misses",
           "downed",
           "died",
           "resurrected",
           "gold",
+          "mvp",
+          "strongest",
+          "most_downed",
           "combats",
           "levels",
           "approval"

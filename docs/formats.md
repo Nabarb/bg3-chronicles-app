@@ -464,8 +464,12 @@ played with 0.3.0.
 - `roll` (`event`, `who`, `subject`, `result`, `criticality`) is written at last: 0.1.0 to 0.3.0
   listened to `RollResult` with 4 parameters while the game has 6, so no log of theirs has a
   `roll`. `criticality` is the number of the game's `CRITICALITYTYPE`. Not played yet with 0.4.0.
-- `downed` is gone: the game has no `Downed` event and no logger ever wrote one. A character going
-  down is a `dying` line (party only). Readers still accept `downed`.
+- `downed` is gone: the game has no `Downed` event and no logger ever wrote one.
+
+**Downs (M4-06).** A character dropping to 0 hit points is a `status` line with `DOWNED`, in every
+version of the logger: the game applies it once each time. `dying` (party only) is something else:
+in the real logs it comes 2 or 3 seconds before `died`, when a character is about to die, and never
+when someone goes down and gets up again.
 
 **Versions.** The app knows the versions in `chronicle.KNOWN_VERSIONS` (0.1.0, the first test, has
 the format of 0.2.0). A log from another one is imported all the same, and the session page and
@@ -534,10 +538,26 @@ event per line sorted by time: `at` (UTC with milliseconds), `log`, `n`, `kind` 
 `k`) and `data` (the other fields but `t`, `clock`, `ms`). Every character in `data` (`who`,
 `by`, `target`, `via`, `companion`, `toward`, `victim`, `criminals`) gains `template`,
 `character` and `player` when `campaign.toml` knows it: by template GUID, else by its unique
-name. The summary (`summary`, as the old `chronicle_events.py`) counts per party member kills,
-damage dealt and taken, misses, downs, deaths, resurrections and gold, lists the combats
-(times, rounds, kills, downs, damage), the party's level-ups (a respec counts each level again;
-the game's level-ups of other characters are left out) and the approval changes.
+name.
+
+**The session in numbers (`sessions/combats.py`, M4-06)**, computed from the normalized events and
+never stored. Per party member: `kills`, damage `dealt` to others and `taken`, `friendly` (damage to
+the party's own), `misses`, `downed`, `died`, `resurrected`, `gold`. Then:
+
+- `mvp`: the highest average of two shares, of the party's kills and of its damage (`share`, 0 to 1).
+- `strongest`: the strongest hit on someone outside the party. A hit is all the lines with the same
+  `action`, characters and instant (100 ms), one per damage type; `type` is the one that did most.
+- `most_downed`: who went down most, several on a tie.
+- `combats`: one per `combat_start`, with times, `seconds`, `rounds`, `foes` (name and how many;
+  only who takes turns or dies: weapons on the ground and barrels enter fights too),
+  `killers`, `downed`, `died`, `dealt` and `strongest`. Fights can overlap when the party splits:
+  hits and kills do not name theirs, so a line goes to the open fight its characters entered
+  (`enter_combat`), else to the latest one opened. `end` is null when a load cut the fight short.
+- `levels` (a respec counts each level again; the game's level-ups of other characters are left
+  out) and `approval` changes.
+
+What a reload undid (`undone_from`, as on the timeline) does not count in the totals; its fights stay
+in `combats` with `undone`.
 
 API: `GET /api/campaigns/{c}/sessions/{id}/chronicle` (the session's logs, the summary and every sitting in the
 logger's folder with `session` and `proposed`), `POST` with `{"logs": [...]}` or `null` for the
@@ -644,7 +664,7 @@ What happened in the campaign, from every source, in one small index for the tim
 (ADR-014). Derived and rebuildable: deleting `events/` loses nothing.
 
 ```
-events/meta.json             # schema_version (EVENTS_SCHEMA_VERSION 1), key, sources, counts
+events/meta.json             # schema_version (EVENTS_SCHEMA_VERSION 2), key, sources, counts
 events/index.jsonl           # one event per line, sorted by at, then id
 events/diffs/<a>__<b>.json   # cache: events of the diff between two snapshots, their approval
 ```
@@ -864,7 +884,7 @@ The journal of a session is two notes in the campaign's journal language (`it` o
 chronicle where every bullet cites its sources, and the **racconto**, a prose chapter written
 from the chronicle. The writing instructions are Jinja templates in `write/templates/`
 (`cronaca`, `racconto`, `blocco`, each `.it.md.j2` and `.en.md.j2`, with `common` macros), each
-with a `system` and a `user` block; `TEMPLATE_VERSION` (1) changes whenever their text does, and
+with a `system` and a `user` block; `TEMPLATE_VERSION` (3) changes whenever their text does, and
 every draft records it.
 
 **Material** (`write/material.py`) is what a run writes from:
@@ -876,8 +896,14 @@ every draft records it.
   `waypoint`, `dialog` (speaker, place, day, rolls). Without a "before" snapshot only the
   dialogs. The prompt gets them as a JSON block, one fact per line, without `path` and the
   dialog's file and time.
+- With a Chronicle log (M4-06), after those: one `combat` per fight (`at` from the start of the
+  recording, minutes, rounds, foes, kills, downs, deaths, damage, strongest hit; `unfinished`;
+  `reloaded` when it was fought again after a load) and one `session_stats` (MVP, most downs,
+  strongest hit, kills, damage, downs, deaths, friendly fire). Their `path` names the log lines
+  (`log/<sitting>/<n>`). The chronicle then has a section for the fights and the statistics.
 - `events`: the merged transcript lines with their ids (`L0001 [0:03:41] Nick (Character):
-  text`) and the game's dialogs at their estimated time with their fact id (M2-07).
+  text`), the game's dialogs at their estimated time with their fact id (M2-07) and the fights at
+  their exact one.
 - `table`: players and the characters they play, from `campaign.toml`; `state`: place, game
   day, Honour Mode and party after the session; `previous`: the latest chronicle of the session
   before, for continuity.

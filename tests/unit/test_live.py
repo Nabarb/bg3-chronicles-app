@@ -232,7 +232,7 @@ def test_view(store: SessionStore, root: Path, clock: Clock) -> None:
     tail.poll()
     v = live.view(store, tail, cfg, [])
     assert v is not None and v["combat"] is None and v["saving"] and v["saves"] == 2
-    assert v["counts"] == {"combats": 1, "kills": 1, "downed": 0, "deaths": 1}
+    assert v["counts"] == {"combats": 1, "kills": 1, "downed": 1, "deaths": 1}
     kinds = [e["kind"] for e in v["events"]]
     assert "item" not in kinds and kinds[:2] == ["quest.step", "approval"]
     assert kinds.count("approval") == 1  # not the first total, nor one that did not change

@@ -15,7 +15,7 @@ import pytest
 
 from bg3chronicles import atlas, events, live
 from bg3chronicles.campaign import config as cc
-from bg3chronicles.sessions import SessionStore
+from bg3chronicles.sessions import SessionStore, combats
 from bg3chronicles.sessions import chronicle as C
 from bg3chronicles.snapshots import SnapshotStore
 from tests.unit.test_api import AUTH, make
@@ -53,7 +53,7 @@ LINES: list[tuple[str, dict[str, Any]]] = [
     ("miss", {"target": HERO, "by": FOE, "action": 2}),
     ("turn_end", {"who": HERO, "hp": [10, 12]}),
     ("kill", {"target": FOE, "by": HERO, "action": 1}),
-    ("downed", {"who": FRIEND}),
+    ("status", {"who": FRIEND, "status": "DOWNED"}),
     ("dying", {"who": FRIEND}),
     ("died", {"who": FRIEND}),
     ("resurrected", {"who": FRIEND, "hp": [1, 9]}),
@@ -74,7 +74,7 @@ def sitting_of(version: str) -> list[dict[str, Any]]:
     """A sitting with every kind that version can write."""
     number = tuple(int(n) for n in version.split("."))
     start: dict[str, Any] = {"version": version, "session": "20261203212848"}
-    lines = [(k, dict(d)) for k, d in LINES if k != "downed" or number < (0, 4)]
+    lines = [(k, dict(d)) for k, d in LINES]
     if number >= (0, 3):
         lines = [(k, {**d, **CLOCK} if k == "game_state" else d) for k, d in lines]
         lines.append(("game_clock", {**CLOCK, "state": "Running"}))
@@ -94,7 +94,16 @@ def emitted() -> set[str]:
 def consumed() -> set[str]:
     """The kinds of line the app looks for: what ``k`` is compared with where logs are read."""
     out: set[str] = set()
-    for part in (C.describe, C.summary, events.from_log, atlas.minor, atlas, live):
+    for part in (
+        C.describe,
+        combats.summary,
+        combats.Fights,
+        combats.is_down,
+        events.from_log,
+        atlas.minor,
+        atlas,
+        live,
+    ):
         for node in ast.walk(ast.parse(inspect.getsource(part))):  # type: ignore[arg-type]
             if not isinstance(node, ast.Compare):
                 continue
@@ -112,9 +121,8 @@ def test_script_writes_what_the_app_reads() -> None:
     latest = {r["k"] for r in sitting_of(C.KNOWN_VERSIONS[-1])}
     assert latest == emitted()  # the synthetic log has every kind of the script, and no other
     reads = consumed()
-    assert {"session_start", "game_state", "hit", "dying", "dialog_start", "shutdown"} <= reads
-    # the summary still counts "downed", which no logger ever managed to write (M4-06)
-    assert reads - emitted() <= {"downed"}
+    assert {"session_start", "game_state", "hit", "status", "dialog_start", "shutdown"} <= reads
+    assert reads <= emitted()
 
 
 @pytest.mark.parametrize("version", C.KNOWN_VERSIONS)

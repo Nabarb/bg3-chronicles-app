@@ -28,11 +28,21 @@ place: <main place>
 ---
 ## The session
 <sections in time order with short bullets: places, characters met, choices, fights, deaths and revivals>
+{% if combats %}
+## Combats
+<one bullet per `combat` fact, in time order: who or what the party fought and where, how it went, who made the kills, who went down or died>
+### Session statistics
+<bullets from `session_stats`: MVP, most downs, strongest hit, kills per character>
+{% endif %}
 ## Loot and key items
 ## Open threads
 ## Highlights
 ```
 
+{% if combats %}
+In the combats use only the numbers in the facts: never count or estimate your own. Tell the turning points from the transcript, briefly: the section completes the account above, it doesn't repeat it.
+
+{% endif %}
 In the highlights also put the table's best lines, quoted as they were said, with their source. Paraphrase the game's dialogs: a few words in quotes at most.
 {% endblock %}
 {% block user %}
@@ -45,7 +55,7 @@ For names, companions, open threads and running gags; don't repeat its events.
 {{ previous }}
 
 {% endif %}
-## Facts from the saves
+## Facts from the saves and the game's log
 ```json
 {{ facts_json }}
 ```

@@ -43,7 +43,8 @@ EVENING = [
     rec(5, "2026-12-03 21:30:13.0000000", "miss", by=who(SHART, "Shadowheart")),
     rec(6, "2026-12-03 21:30:14.0000000", "kill", by=who(ANNIE_GAME, "Annie"),
         target=who("ffff0000-0000-0000-0000-000000000001", "Goblin", None)),
-    rec(7, "2026-12-03 21:30:15.0000000", "downed", who=who(SHART, "Shadowheart")),
+    rec(7, "2026-12-03 21:30:15.0000000", "status", status="DOWNED",
+        who=who(SHART, "Shadowheart")),
     rec(8, "2026-12-03 21:30:20.0000000", "combat_end", combat="c1"),
     rec(9, "2026-12-03 21:31:00.0000000", "resurrected", who=who(SHART, "Shadowheart")),
     rec(10, "2026-12-03 21:32:00.0000000", "level_up", who=who(ANNIE_GAME, "Annie")),
@@ -186,9 +187,17 @@ def test_import_normalize_and_summary(store: SessionStore, logs: Path) -> None:
     assert summ["resurrected"] == {"Shadowheart": 1} and summ["gold"] == {"Annie": 50}
     assert summ["levels"] == [{"at": "2026-12-03T21:32:00.000Z", "who": "Annie"}]  # no NPCs
     assert summ["approval"][0]["value"] == 2
-    assert summ["combats"] == [{"start": "2026-12-03T21:30:00.000Z",
-                                "end": "2026-12-03T21:30:20.000Z", "rounds": 1, "kills": 1,
-                                "downed": ["Shadowheart"], "dealt": {"Annie": 7}}]  # fmt: skip
+    hit = {"at": "2026-12-03T21:30:10.123Z", "who": "Annie", "target": "Goblin", "dmg": 7,
+           "type": None}  # fmt: skip
+    assert summ["combats"] == [{
+        "log": "20261203212848", "n": 1, "start": "2026-12-03T21:30:00.000Z",
+        "end": "2026-12-03T21:30:20.000Z", "seconds": 20, "undone": False, "rounds": 1,
+        "kills": 1, "killers": {"Annie": 1}, "foes": {"Goblin": 1}, "downed": ["Shadowheart"],
+        "died": [], "dealt": {"Annie": 7}, "strongest": hit,
+    }]  # fmt: skip
+    assert summ["strongest"] == hit and summ["friendly"] == {}
+    assert summ["mvp"] == {"who": "Annie", "share": 1.0, "kills": 1, "dealt": 7}
+    assert summ["most_downed"] == {"who": ["Shadowheart"], "count": 1}
     assert C.summary([])["from"] is None
 
     # by name, into the other session
