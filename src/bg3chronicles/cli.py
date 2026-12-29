@@ -17,7 +17,7 @@ import json
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
 
 from bg3chronicles import campaign as campaign_cfg
 from bg3chronicles import config as config_mod
@@ -45,6 +45,9 @@ from bg3chronicles.snapshots.store import iso_utc
 from bg3chronicles.transcribe import DownloadError, TranscribeError, WhisperTranscriber, runtime
 from bg3chronicles.transcribe.engine import DEVICES
 from bg3chronicles.transcribe.models import DEFAULT_MODEL, MODELS, model_installed
+
+if TYPE_CHECKING:
+    from bg3chronicles.write import styles
 
 DEV_PORT = 8765  # same as bg3chronicles.api.gui.DEV_PORT (not imported: the API loads lazily)
 COMMANDS = (
@@ -242,6 +245,7 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     swr = command(sactions, "write", "cli_session_write")
     swr.add_argument("id", metavar=t("cli_session_id", loc))
     swr.add_argument("--only", choices=["cronaca", "racconto"], help=t("cli_write_only", loc))
+    swr.add_argument("--style", help=t("cli_write_style", loc))
     swr.add_argument("--yes", action="store_true", help=t("cli_write_yes", loc))
     campaign_option(swr)
     sdr = command(sactions, "drafts", "cli_session_drafts")
@@ -266,6 +270,7 @@ def parser(locale: Locale | None = None) -> argparse.ArgumentParser:
     spk = command(sactions, "package", "cli_session_package")
     spk.add_argument("id", metavar=t("cli_session_id", loc))
     spk.add_argument("kind", choices=["cronaca", "racconto"])
+    spk.add_argument("--style", help=t("cli_write_style", loc))
     campaign_option(spk)
     sim = command(sactions, "import", "cli_session_import")
     sim.add_argument("id", metavar=t("cli_session_id", loc))
@@ -956,7 +961,7 @@ def _require_ai(env: Env) -> None:
 def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
     """``session write|drafts|sources|package|import`` (M2-09, M2-10); the SDKs load only
     here."""
-    from bg3chronicles.write import drafts, journal, keys, llm, material
+    from bg3chronicles.write import drafts, journal, keys, llm, material, styles
 
     store.get(args.id)  # session_not_found before anything else
     if args.action == "drafts":
@@ -998,17 +1003,18 @@ def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
         if args.action == "rewrite":
             _rewrite(env, store, args, cfg)
             return
+        style = _style(env, store, args.style)
         m = material.build(store, args.id, cfg)
         provider, model, _ = llm.chosen(env.config)
         if args.action == "package" or provider == "export":
             wanted = getattr(args, "kind", None) or args.only
             kind: drafts.Kind = "racconto" if wanted == "racconto" else "cronaca"
-            pkg = journal.write_package(store, args.id, m, kind, language, env.locale)
+            pkg = journal.write_package(store, args.id, m, kind, language, env.locale, style)
             env.say("cli_journal_package", folder=pkg["folder"], kind=kind)
             return
         kinds = (args.only,) if args.only else drafts.KINDS
         chronicle = None if "cronaca" in kinds else drafts.latest_text(store, args.id, "cronaca")
-        plan = journal.plan(m, provider, model, language, kinds, chronicle)
+        plan = journal.plan(m, provider, model, language, kinds, chronicle, style)
         cost = "?" if plan.cost_usd is None else f"{plan.cost_usd:.2f} $"
         env.say("cli_journal_plan", provider=provider, model=model or "-",
                 steps=len(plan.steps), blocks=len(plan.blocks),
@@ -1028,8 +1034,22 @@ def _journal(env: Env, store: SessionStore, args: argparse.Namespace) -> None:
         print(file=env.out)
         for entry in written:
             env.say("cli_draft_saved", file=entry["file"])
-    except (journal.JournalError, llm.LLMError, keys.SecretError) as err:
+    except (journal.JournalError, styles.StyleError, llm.LLMError, keys.SecretError) as err:
         raise CliError(err.code, **err.params) from err
+
+
+def _style(env: Env, store: SessionStore, wanted: str | None) -> styles.Style:
+    """``--style``: an id or a name, the campaign's style when left out (M4-11)."""
+    from bg3chronicles.write import styles
+
+    if wanted is None:
+        return styles.default(store.root)
+    found = styles.styles(store.root)
+    names = {s.id: s.name or t(f"cli_style_{s.id}", env.locale) for s in found}
+    for s in found:
+        if wanted == s.id or wanted.casefold() == names[s.id].casefold():
+            return s
+    raise CliError("style_unknown", style=wanted, names=", ".join(names.values()))
 
 
 def _export(
@@ -1086,7 +1106,7 @@ def _rewrite(
     env: Env, store: SessionStore, args: argparse.Namespace, cfg: campaign_cfg.CampaignConfig | None
 ) -> None:
     """``session rewrite``: the sections of a draft, or one of them rewritten (M2-11)."""
-    from bg3chronicles.write import drafts, llm, material, review
+    from bg3chronicles.write import drafts, llm, material, review, styles
 
     try:
         note = drafts.read(store, args.id, args.file)
@@ -1104,7 +1124,7 @@ def _rewrite(
     chronicle = drafts.latest_text(store, args.id, "cronaca") if kind == "racconto" else None
     try:
         plan = review.plan(m, provider, model, entry["language"], kind, note, args.section,
-                           args.note, chronicle)  # fmt: skip
+                           args.note, chronicle, styles.recorded(entry.get("style")))  # fmt: skip
     except review.ReviewError as err:
         raise CliError(err.code, **err.params) from err
     cost = "?" if plan.cost_usd is None else f"{plan.cost_usd:.2f} $"

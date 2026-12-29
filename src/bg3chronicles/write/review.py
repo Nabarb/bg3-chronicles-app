@@ -5,8 +5,8 @@ A draft is never changed in place. Saving an edited text adds a version of the s
 (``provider`` ``edit``) that keeps the run and material of the version it was edited from
 (``based_on``), so its citations are checked against the same ids. Rewriting a section sends
 the note's own system instructions, the whole note, the section and what to change in it
-(``sezione`` templates); the reply replaces that section only and becomes a new version with a
-material file of its own, like any run.
+(``sezione`` templates), in the style that wrote it (M4-11); the reply replaces that section only
+and becomes a new version with a material file of its own, like any run.
 
 A **section** starts at a ``##`` or ``###`` heading and ends before the next heading, a rule
 (``---``, which keeps a chapter's closing link out) or the end of the note, without its trailing
@@ -21,7 +21,7 @@ from typing import Any
 
 from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
 from bg3chronicles.sessions.store import SessionStore
-from bg3chronicles.write import drafts, journal, pricing, sources
+from bg3chronicles.write import drafts, journal, pricing, sources, styles
 from bg3chronicles.write.drafts import Kind
 from bg3chronicles.write.llm import LLMBackend, Prompt
 from bg3chronicles.write.material import Material
@@ -142,7 +142,7 @@ def save_edit(store: SessionStore, session_id: str, base: str, text: str) -> dic
     if text.rstrip() == drafts.read(store, session_id, base).rstrip():
         raise ReviewError("review_unchanged", file=base)
     kind: Kind = entry["kind"]
-    kept = {k: entry[k] for k in ("summaries",) if entry.get(k)}
+    kept = {k: entry[k] for k in ("summaries", "style") if entry.get(k)}
     return drafts.add(
         store,
         session_id,
@@ -203,6 +203,7 @@ def prompt(
     index: int,
     instruction: str | None,
     chronicle: str | None,
+    style: styles.Style = styles.BUILTIN[styles.DEFAULT],
 ) -> Prompt:
     s = section(note, index)
     body = section_text(note, s)
@@ -222,6 +223,7 @@ def prompt(
             heading=s.heading,
             instruction=(instruction or "").strip() or None,
             excerpt=excerpt,
+            style=style,
         )
 
     room = journal.BUDGET[provider] - pricing.tokens(render(None, False).text())
@@ -238,13 +240,15 @@ def plan(
     index: int,
     instruction: str | None,
     chronicle: str | None,
+    style: styles.Style = styles.BUILTIN[styles.DEFAULT],
 ) -> journal.Plan:
     """What rewriting one section sends and the most it can cost; the prompt package cannot
     rewrite a section (its notes are edited by hand or written again whole)."""
     if provider == "export":
         raise ReviewError("review_section_export")
-    p = prompt(material, provider, language, kind, note, index, instruction, chronicle)
-    out = journal.Plan(provider, model, language, (kind,), [])
+    p = prompt(material, provider, language, kind, note, index, instruction, chronicle,
+               style)  # fmt: skip
+    out = journal.Plan(provider, model, language, (kind,), [], style=style)
     out.steps.append(journal.StepPlan("sezione", pricing.tokens(p.text()), p.max_output))
     return out
 
@@ -269,8 +273,9 @@ def regenerate(
     note = drafts.read(store, session_id, base)
     chronicle = drafts.latest_text(store, session_id, "cronaca") if kind == "racconto" else None
     p = prompt(
-        material, the_plan.provider, the_plan.language, kind, note, index, instruction, chronicle
-    )
+        material, the_plan.provider, the_plan.language, kind, note, index, instruction, chronicle,
+        the_plan.style,
+    )  # fmt: skip
     heading = section(note, index).heading
     progress("sezione", 0, 1)
     key = journal.partial_key(store, session_id)
@@ -309,6 +314,7 @@ def regenerate(
         seconds=round(reply.seconds, 1),
         based_on=base,
         section=heading.lstrip("#").strip(),
+        style=the_plan.style.record(),
         **journal._checked(kind, text, data),
     )
 

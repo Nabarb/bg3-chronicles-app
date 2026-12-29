@@ -37,6 +37,7 @@ from bg3chronicles.api.routers import (
     sessions,
     setup,
     snapshots,
+    styles,
     transcription,
 )
 
@@ -92,6 +93,7 @@ def create_app(ctx: AppContext) -> FastAPI:
         sessions.router,
         journal.router,
         highlights.router,
+        styles.router,
         diff.router,
         events.router,
         live.router,

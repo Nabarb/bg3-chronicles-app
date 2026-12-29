@@ -975,6 +975,56 @@ class DraftSources(BaseModel):
     unknown: int = Field(description="Cited ids the material does not have")
 
 
+class StyleOptions(BaseModel):
+    """The tone of the journal (M4-11); the structure and the sources are not options."""
+
+    model_config = ConfigDict(protected_namespaces=())
+
+    register_: Literal["ironic", "epic", "dry"] = Field(alias="register")
+    voice: Literal["narrator", "witness"]
+    length: Literal["short", "medium", "long"] = Field(description="Of the chapter")
+    quotes: bool = Field(description="Short real quotes from the table")
+    swearing: bool = Field(description="As spoken; false: none in the notes")
+    callbacks: bool = Field(description="Running gags from the sessions before")
+    avoid_spoilers: bool
+    extra: str = Field(max_length=2000, description="The user's own instructions")
+
+
+class DraftStyle(BaseModel):
+    """The style that wrote a draft, as it was then."""
+
+    id: str
+    name: str | None = Field(description="null: built in, named by the interface")
+    fingerprint: str = Field(description="Of the options")
+    options: StyleOptions
+
+
+class JournalStyle(DraftStyle):
+    builtin: bool = Field(description="Fixed: duplicate it to change it")
+
+
+class JournalStyles(BaseModel):
+    default: str = Field(description="The campaign's style")
+    styles: list[JournalStyle]
+
+
+StyleName = Field(min_length=1, max_length=60)
+
+
+class StyleCopy(BaseModel):
+    source: str = Field(description="The id of the style to start from")
+    name: str = StyleName
+
+
+class StyleEdit(BaseModel):
+    name: str = StyleName
+    options: StyleOptions
+
+
+class StyleChoice(BaseModel):
+    style: str
+
+
 class Draft(BaseModel):
     kind: DraftKind
     version: int
@@ -996,6 +1046,7 @@ class Draft(BaseModel):
     sources: DraftSources | None = Field(None, description="Chronicles only")
     based_on: str | None = Field(None, description="The draft this version was edited from")
     section: str | None = Field(None, description="The section rewritten by the model")
+    style: DraftStyle | None = Field(None, description="null: written before the styles (M4-11)")
 
 
 HighlightTag = Literal["funny", "epic", "drama", "fail"]
@@ -1077,6 +1128,7 @@ class JournalPlan(BaseModel):
     provider: str
     model: str | None
     language: JournalLanguage
+    style: str
     kinds: list[DraftKind]
     blocks: int = Field(description="Transcript blocks summarised first; 0 when it fits")
     steps: list[JournalStep]
@@ -1105,6 +1157,20 @@ class JournalRequest(BaseModel):
     kinds: list[DraftKind] = ["cronaca", "racconto"]
     confirmed_cost: float | None = Field(
         default=None, description="The estimate the user accepted, needed for a paid run"
+    )
+    style: str | None = Field(default=None, description="null: the campaign's")
+
+
+class JournalPrompt(BaseModel):
+    """What writing a note would send, whole (M4-11)."""
+
+    kind: DraftKind
+    style: str
+    system: str
+    user: str
+    input_tokens: int
+    pending: list[Literal["chronicle", "summaries"]] = Field(
+        description="Only written during the run: the text has a placeholder in their place"
     )
 
 
@@ -1136,6 +1202,10 @@ class SectionRequest(BaseModel):
 
 class JournalKind(BaseModel):
     kind: DraftKind
+
+
+class JournalPackageRequest(JournalKind):
+    style: str | None = Field(default=None, description="null: the campaign's")
 
 
 class JournalPackage(BaseModel):

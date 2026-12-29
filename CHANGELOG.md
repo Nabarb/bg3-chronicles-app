@@ -168,6 +168,11 @@ All notable changes to BG3 Chronicles. The format follows
   discard them; or add your own on any instant of the session timeline, even with the AI off. Those
   you keep are stars on the campaign timeline, with a filter by tag, and appear in the recap and in
   the next session's prompt. Rewriting the journal never changes them.
+- **Journal styles:** choose the tone the journal is written in. The ironic chronicler is the one from
+  before; there are also a sober one and a serious epic one. Duplicate any of them to make your own:
+  tone, narrator, chapter length, quotes, swearing, running gags, spoilers and your own instructions.
+  Each campaign has its style, a single draft can use another, and every draft says which one wrote
+  it. The whole prompt can be read and copied before sending it.
 
 ### Changed
 

@@ -17,6 +17,7 @@ The prompt package backend cannot chain steps: it writes one package per note
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import os
 import re
@@ -32,14 +33,14 @@ from bg3chronicles.campaign.config import CampaignConfig
 from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
 from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.sessions.store import SessionStore
-from bg3chronicles.write import drafts, moments, package, pricing, sources
+from bg3chronicles.write import drafts, moments, package, pricing, sources, styles
 from bg3chronicles.write.drafts import Kind
 from bg3chronicles.write.llm import LLMBackend, Prompt, Reply
 from bg3chronicles.write.material import Material
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 # bump when a template changes; the test of the hash below fails until it is bumped
-TEMPLATE_VERSION = 4
+TEMPLATE_VERSION = 5
 Language = Literal["it", "en"]
 LANGUAGES: tuple[Language, ...] = ("it", "en")
 Step = Literal["blocco", "cronaca", "racconto", "sezione"]
@@ -82,7 +83,9 @@ def template_hash() -> str:
     return h.hexdigest()
 
 
+@functools.cache
 def _env() -> jinja2.Environment:
+    """One for the app: it keeps the compiled templates."""
     return jinja2.Environment(
         loader=jinja2.FileSystemLoader(TEMPLATES),
         autoescape=False,  # Markdown, not HTML
@@ -142,10 +145,11 @@ def render(
     summaries: list[str] | None = None,
     chronicle: str | None = None,
     block: tuple[int, int] | None = None,
+    style: styles.Style = styles.BUILTIN[styles.DEFAULT],
     **extra: Any,
 ) -> Prompt:
     """The prompt of one step. ``sezione`` (one section of a note, M2-11) has no system block of
-    its own: it takes the one of its note, ``extra["kind"]``."""
+    its own: it takes the one of its note, ``extra["kind"]``. ``style`` sets the tone (M4-11)."""
     env = _env()
     tpl = env.get_template(f"{step}.{language}.md.j2")
     values = {
@@ -154,7 +158,8 @@ def render(
         "facts_json": material.facts_json(),
         "combats": any(f["kind"] == "combat" for f in material.facts),
         "previous": material.previous,
-        "previous_highlights": material.previous_highlights,
+        "previous_highlights": material.previous_highlights if style.options.callbacks else [],
+        "style": style.options,
         "moments": step == "cronaca",  # not when one section is written again (M4-09)
         "transcript": transcript,
         "summaries": summaries,
@@ -193,6 +198,7 @@ class Plan:
     kinds: tuple[Kind, ...]
     blocks: list[list[dict[str, Any]]]  # transcript events per block; empty if it fits
     steps: list[StepPlan] = field(default_factory=list)
+    style: styles.Style = styles.BUILTIN[styles.DEFAULT]
 
     @property
     def input_tokens(self) -> int:
@@ -220,6 +226,7 @@ class Plan:
             "provider": self.provider,
             "model": self.model,
             "language": self.language,
+            "style": self.style.id,
             "kinds": list(self.kinds),
             "blocks": len(self.blocks),
             "steps": [
@@ -255,19 +262,20 @@ def plan(
     language: Language,
     kinds: tuple[Kind, ...] = drafts.KINDS,
     chronicle: str | None = None,
+    style: styles.Style = styles.BUILTIN[styles.DEFAULT],
 ) -> Plan:
     """What a run sends. ``chronicle`` is the existing chronicle when only the chapter is
     written."""
     budget = BUDGET[provider]
     transcript = material.transcript_text() if material.has_transcript else None
-    whole = render("cronaca", language, material, transcript=transcript)
+    whole = render("cronaca", language, material, transcript=transcript, style=style)
     blocks: list[list[dict[str, Any]]] = []
     if transcript and provider != "export" and pricing.tokens(whole.text()) > budget:
         empty = pricing.tokens(
             render("blocco", language, material, transcript="", block=(1, 1)).text()
         )
         blocks = split(material, max(1_000, budget - empty - MAX_REPLY["blocco"]))
-    out = Plan(provider, model, language, kinds, blocks)
+    out = Plan(provider, model, language, kinds, blocks, style=style)
     summaries: list[str] | None = None
     if blocks:
         for i, b in enumerate(blocks, 1):
@@ -283,7 +291,8 @@ def plan(
         summaries = ["x" * int(MAX_REPLY["blocco"] * pricing.CHARS_PER_TOKEN)] * len(blocks)
         transcript = None
     if "cronaca" in kinds:
-        p = render("cronaca", language, material, transcript=transcript, summaries=summaries)
+        p = render("cronaca", language, material, transcript=transcript, summaries=summaries,
+                   style=style)  # fmt: skip
         out.steps.append(StepPlan("cronaca", pricing.tokens(p.text()), p.max_output))
     if "racconto" in kinds:
         guess = chronicle or "x" * int(TYPICAL_CHRONICLE * pricing.CHARS_PER_TOKEN)
@@ -294,9 +303,59 @@ def plan(
             transcript=transcript,
             summaries=summaries,
             chronicle=guess,
+            style=style,
         )
         out.steps.append(StepPlan("racconto", pricing.tokens(p.text()), p.max_output))
     return out
+
+
+# shown in a preview in place of what is only written during the run
+PENDING = {
+    "it": {
+        "chronicle": "(qui andrà la cronaca di questa sessione, appena scritta)",
+        "summary": "(qui andrà il riassunto di questo blocco della trascrizione)",
+    },
+    "en": {
+        "chronicle": "(this session's chronicle will go here, once written)",
+        "summary": "(this transcript block's summary will go here)",
+    },
+}
+
+
+def preview(
+    material: Material,
+    provider: pricing.Provider,
+    model: str | None,
+    language: Language,
+    kind: Kind,
+    chronicle: str | None,
+    style: styles.Style,
+) -> dict[str, Any]:
+    """The whole prompt of one note, before spending anything (M4-11). ``pending`` says what is
+    only known during the run and has a placeholder in its place."""
+    blocks = plan(material, provider, model, language, (kind,), chronicle, style).blocks
+    words, pending = PENDING[language], []
+    if blocks:
+        pending.append("summaries")
+    if kind == "racconto" and chronicle is None:
+        pending.append("chronicle")
+    p = render(
+        kind,
+        language,
+        material,
+        transcript=material.transcript_text() if material.has_transcript and not blocks else None,
+        summaries=[words["summary"]] * len(blocks) or None,
+        chronicle=chronicle or words["chronicle"],
+        style=style,
+    )
+    return {
+        "kind": kind,
+        "style": style.id,
+        "system": p.system,
+        "user": p.user,
+        "input_tokens": pricing.tokens(p.text()),
+        "pending": pending,
+    }
 
 
 # ----------------------------------------------------------------------------- run
@@ -373,6 +432,7 @@ def run(
         "language": lang,
         "provider": the_plan.provider,
         "material": material_file,
+        "style": the_plan.style.record(),
     }
     entries: list[dict[str, Any]] = []
     try:
@@ -421,7 +481,8 @@ def run(
             )
 
         if "cronaca" in the_plan.kinds:
-            prompt = render("cronaca", lang, material, transcript=transcript, summaries=summaries)
+            prompt = render("cronaca", lang, material, transcript=transcript, summaries=summaries,
+                            style=the_plan.style)  # fmt: skip
             reply = ask("cronaca", prompt)
             entries.append(save("cronaca", [*used, reply]))  # block summaries count here
             chronicle = moments.split(reply.text)[0]
@@ -433,6 +494,7 @@ def run(
                 transcript=transcript,
                 summaries=summaries,
                 chronicle=chronicle,
+                style=the_plan.style,
             )
             reply = ask("racconto", prompt)
             entries.append(
@@ -472,6 +534,7 @@ def write_package(
     kind: Kind,
     language: Language,
     ui: Language,
+    style: styles.Style = styles.BUILTIN[styles.DEFAULT],
 ) -> dict[str, Any]:
     """Write the prompt package of one note; the chapter needs a chronicle first."""
     chronicle = None
@@ -480,9 +543,12 @@ def write_package(
         if chronicle is None:
             raise JournalError("journal_no_chronicle")
     transcript = material.transcript_text() if material.has_transcript else None
-    prompt = render(kind, language, material, transcript=transcript, chronicle=chronicle)
+    prompt = render(kind, language, material, transcript=transcript, chronicle=chronicle,
+                    style=style)  # fmt: skip
     number = drafts.next_run(store, session_id)
-    drafts.write_material(store, session_id, number, material.to_json())
+    # the style too: the reply comes back later, maybe after the campaign changed its own
+    data = {**material.to_json(), "style": style.record()}
+    drafts.write_material(store, session_id, number, data)
     folder = drafts.folder(store, session_id) / _package_name(kind, number)
     files = package.write(prompt, folder, ui)
     return {
@@ -524,6 +590,7 @@ def import_reply(
         output_tokens=None,
         cost_usd=None,
         truncated=False,
+        style=styles.recorded((data or {}).get("style")).record(),
         **_checked(kind, text, data),
         **proposed,
     )

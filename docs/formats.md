@@ -963,6 +963,21 @@ those counts, `target`, `unknown_refs` and `items` (every claim with `line`, `se
 
 ### Review (`bg3chronicles.write.review`, M2-11)
 
+**Styles (M4-11, ADR-021).** `journal/styles.json` of the campaign folder (`STYLES_SCHEMA_VERSION` 1)
+has the campaign's `default` style and the user's `styles` (`id`, `name`, `options`); the built-in
+`ironic`, `sober` and `epic` are in the app and not in the file. Options: `register` (`ironic`,
+`epic`, `dry`), `voice` (`narrator`, `witness`), `length` (`short`, `medium`, `long`), `quotes`,
+`swearing`, `callbacks`, `avoid_spoilers` (booleans) and `extra` (at most 2000 characters). They change
+the parts of the prompts about tone (`style.*.md.j2`), never the structure, the citations or the rules
+of fidelity. The app does not write over a file it cannot read. Each entry of `drafts.json` keeps
+`style`: `id`, `name` (null when built in), `fingerprint` (of the options) and `options`, the style as
+it was then, used again when one of its sections is rewritten; entries without it were written before
+the styles, in `ironic`. The material file of a prompt package has the same `style`.
+
+API, under `/api/campaigns/{c}`: `GET`/`POST /journal-styles`, `PUT`/`DELETE /journal-styles/{id}`,
+`PUT /journal-style` (the campaign's); `style` in the requests that write, and
+`GET /sessions/{id}/journal/prompt?kind=&style=` for the whole prompt. They need the AI on.
+
 **Highlights (M4-09).** In the same reply, after the note, the model proposes three to five moments as
 JSON between `<highlights>` and `</highlights>`: `title`, `tag` (`funny`, `epic`, `drama`, `fail`),
 `text` and `sources`. They are taken out of the draft and checked: at most 5; one that cites nothing

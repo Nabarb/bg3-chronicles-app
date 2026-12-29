@@ -203,6 +203,13 @@ l'IA: clicca su un istante della linea del tempo della sessione, poi **Aggiungi 
 qui**. Quelli che tieni sono stelle sulla linea del tempo e tornano nel riepilogo e nel diario della
 sessione successiva.
 
+**Posso cambiare il modo in cui è scritto il diario?**
+Sì. In **Stili del diario**, nella pagina della campagna, scegli uno degli stili dell'app, oppure
+duplicane uno e cambialo: tono, narratore, lunghezza, citazioni, parolacce, tormentoni, anticipazioni
+e istruzioni con parole tue. Nella pagina di una sessione puoi scegliere un altro stile per la
+prossima bozza e leggere tutto il prompt in anteprima. Uno stile cambia solo il tono: le fonti e la
+struttura delle note restano le stesse.
+
 **Il gioco è stato aggiornato: il logger funziona ancora?**
 Aggiorna lo Script Extender, carica la campagna e salva una volta, poi lancia
 `bg3c logger check-signatures` con il nome della cartella di quel salvataggio (`bg3c saves` li

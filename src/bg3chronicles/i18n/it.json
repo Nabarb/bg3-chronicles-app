@@ -524,5 +524,11 @@
   "cli_error_logger_game_running": "Il gioco è in esecuzione: prima chiudilo. Non è stato cambiato niente.",
   "cli_error_logger_no_folder": "La cartella del gioco in %LOCALAPPDATA% non è stata trovata.",
   "cli_error_logger_settings_broken": "{path} non si legge ({detail}). Non è stato cambiato niente: correggilo o eliminalo, oppure usa --script-only.",
-  "cli_error_logger_write_failed": "Impossibile scrivere {path}: {detail}"
+  "cli_error_logger_write_failed": "Impossibile scrivere {path}: {detail}",
+  "cli_write_style": "lo stile in cui scrivere: id o nome (predefinito: quello della campagna)",
+  "cli_style_ironic": "Cronista ironico",
+  "cli_style_sober": "Sobrio",
+  "cli_style_epic": "Epico serio",
+  "cli_error_style_unknown": "Non c'è nessuno stile \"{style}\". Gli stili sono: {names}.",
+  "cli_error_styles_unreadable": "L'app non riesce a leggere gli stili del diario della campagna ({file}). Il file è danneggiato o viene da una versione più nuova dell'app."
 }

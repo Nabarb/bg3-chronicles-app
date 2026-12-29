@@ -11,8 +11,10 @@
   import { i18n, t } from '../i18n.svelte'
   import { jobs, track } from '../jobs.svelte'
   import { href } from '../router.svelte'
+  import { styleName } from '../styles'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import JobCard from './JobCard.svelte'
+  import PromptPreview from './PromptPreview.svelte'
 
   type Status = Schemas['JournalStatus']
   type Kind = Schemas['Draft']['kind']
@@ -22,6 +24,9 @@
   let status = $state<Status | null>(null)
   let job = $state<string>()
   let ask = $state(false)
+  let styles = $state<Schemas['JournalStyles'] | null>(null)
+  let style = $state<string | null>(null) // for what is written next; null: the campaign's (M4-11)
+  let preview = $state(false)
   let only = $state<Kind | null>(null)
   let live = $state<Schemas['JournalPartial'] | null>(null)
   let open = $state<string | null>(null)
@@ -31,7 +36,8 @@
 
   async function load(id: string): Promise<void> {
     try {
-      status = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/journal', { params: { path: { campaign: cid(), session_id: id } } }))
+      status = await call(api.GET('/api/campaigns/{campaign}/sessions/{session_id}/journal', { params: { path: { campaign: cid(), session_id: id }, query: { style: style ?? undefined } } }))
+      if (ai.on && !styles) styles = await call(api.GET('/api/campaigns/{campaign}/journal-styles', { params: { path: { campaign: cid() } } }))
     } catch (err) {
       report(err)
     }
@@ -84,7 +90,7 @@
       view = await call(
         api.POST('/api/campaigns/{campaign}/sessions/{session_id}/journal', {
           params: { path: { campaign: cid(), session_id: session.session_id } },
-          body: { kinds, confirmed_cost: plan?.needs_confirmation ? (plan.cost_usd ?? 0) : null },
+          body: { kinds, confirmed_cost: plan?.needs_confirmation ? (plan.cost_usd ?? 0) : null, style },
         }),
       )
     } catch (err) {
@@ -120,7 +126,7 @@
 
   async function makePackage(kind: Kind): Promise<void> {
     try {
-      const pkg = await call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/journal/package', { params: { path: { campaign: cid(), session_id: session.session_id } }, body: { kind } }))
+      const pkg = await call(api.POST('/api/campaigns/{campaign}/sessions/{session_id}/journal/package', { params: { path: { campaign: cid(), session_id: session.session_id } }, body: { kind, style } }))
       packaged = { ...packaged, [kind]: pkg.folder }
       await openPackage(kind)
       await load(session.session_id)
@@ -179,6 +185,16 @@
         </select>
         <span class="muted small">{t('journal_language_campaign')}</span>
       </div>
+      {#if styles}
+        <div class="row">
+          <label class="label" for="journal-style">{t('journal_style')}</label>
+          <select id="journal-style" value={style ?? styles.default} onchange={(e) => ((style = e.currentTarget.value), void load(session.session_id))}>
+            {#each styles.styles as s (s.id)}<option value={s.id}>{styleName(s)}</option>{/each}
+          </select>
+          <button onclick={() => (preview = true)}>{t('prompt_open')}</button>
+          <span class="muted small">{t('journal_style_draft')} <a href={href('campaign')}>{t('journal_style_edit')}</a></span>
+        </div>
+      {/if}
       <p class="muted">
         {exporting ? t('journal_with_package') : t('journal_with', { provider: t(`llm_provider_${plan.provider}`), model: plan.model ?? '—' })}
         · <a href={href('settings')}>{t('journal_change_settings')}</a>
@@ -243,7 +259,7 @@
               <td>{t(`journal_kind_${d.kind}`)}{#if d.truncated} <span class="pill bad">{t('journal_truncated')}</span>{/if}</td>
               <td class="num">{d.version}</td>
               <td>{new Date(d.created_at).toLocaleString(i18n.locale, { dateStyle: 'medium', timeStyle: 'short' })}</td>
-              <td>{d.model ?? t(`llm_provider_${d.provider}`)}</td>
+              <td>{d.model ?? t(`llm_provider_${d.provider}`)}{#if d.style}<br /><span class="muted small">{styleName(d.style)}</span>{/if}</td>
               <td class="num">{d.cost_usd === null ? '—' : `${money(d.cost_usd)} $`}</td>
               <td class="num">
                 {#if d.sources}
@@ -284,6 +300,8 @@
     {/if}
     {#if ai.on}<p class="muted small">{t(exporting || plan?.provider === 'ollama' ? 'journal_local' : 'journal_online')}</p>{/if}
   </section>
+
+  <PromptPreview bind:open={preview} sessionId={session.session_id} {style} />
 
   <ConfirmDialog bind:open={ask} title={t('journal_confirm_title')} confirmLabel={t('journal_confirm_ok')} onconfirm={start}>
     {#if plan}

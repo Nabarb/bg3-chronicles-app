@@ -18,14 +18,17 @@ from bg3chronicles.api.errors import ApiError
 from bg3chronicles.api.models import (
     Draft,
     DraftEdit,
+    DraftKind,
     DraftSection,
     DraftText,
     JobView,
     JournalKind,
     JournalLanguageUpdate,
     JournalPackage,
+    JournalPackageRequest,
     JournalPartial,
     JournalPlan,
+    JournalPrompt,
     JournalRequest,
     JournalStatus,
     SectionRequest,
@@ -40,7 +43,7 @@ from bg3chronicles.export import ExportError
 from bg3chronicles.export import session as session_export
 from bg3chronicles.i18n import normalize
 from bg3chronicles.sessions import SessionError, SessionStore
-from bg3chronicles.write import ai, drafts, journal, llm, material, review
+from bg3chronicles.write import ai, drafts, journal, llm, material, review, styles
 
 router = APIRouter(tags=["journal"])
 
@@ -57,8 +60,20 @@ _STATUS = {
 }
 
 
+def style_error(err: styles.StyleError) -> ApiError:
+    status = {"style_not_found": 404, "styles_unreadable": 409, "style_builtin": 409}
+    return ApiError(status.get(err.code, 422), err.code, **err.params)
+
+
 def _journal_error(err: journal.JournalError | review.ReviewError) -> ApiError:
     return ApiError(_STATUS.get(err.code, 409), err.code, **err.params)
+
+
+def _style(store: SessionStore, style_id: str | None) -> styles.Style:
+    try:
+        return styles.get(store.root, style_id)
+    except styles.StyleError as err:
+        raise style_error(err) from err
 
 
 def _campaign(store: SessionStore) -> campaign_cfg.CampaignConfig | None:
@@ -94,7 +109,7 @@ def running(ctx: Ctx, scope: Scope, session_id: str) -> bool:
                and j.session == session_id for j in ctx.jobs.all())  # fmt: skip
 
 
-def _status(ctx: Ctx, scope: Scope, session_id: str) -> dict[str, Any]:
+def _status(ctx: Ctx, scope: Scope, session_id: str, style_id: str | None) -> dict[str, Any]:
     store, _ = _session(scope, session_id)
     cfg = _campaign(store)
     language = _language(ctx, cfg)
@@ -115,22 +130,44 @@ def _status(ctx: Ctx, scope: Scope, session_id: str) -> dict[str, Any]:
     if not ai.enabled(ctx.config):  # only the drafts already written (M4-10)
         return out
     try:
+        style = styles.get(store.root, style_id)
         m = material.build(store, session_id, cfg)
-    except journal.JournalError as err:
+    except (journal.JournalError, styles.StyleError) as err:
         out["plan_error"] = {"code": err.code, "params": err.params}
         return out
     out.update(has_transcript=m.has_transcript, facts=len(m.facts), previous=m.previous is not None)
     provider, model, _ = llm.chosen(ctx.config)
-    out["plan"] = journal.plan(m, provider, model, language).to_json()
+    out["plan"] = journal.plan(m, provider, model, language, style=style).to_json()
     return out
 
 
 @router.get("/sessions/{session_id}/journal", response_model=JournalStatus)
-async def status(session_id: str, ctx: Ctx, scope: CampaignScope) -> dict[str, Any]:
+async def status(
+    session_id: str, ctx: Ctx, scope: CampaignScope, style: str | None = None
+) -> dict[str, Any]:
     """The drafts and what writing both notes now would send and cost (an estimate: the
-    tokens are counted from the characters). With the AI features off (M4-10), the drafts
-    only."""
-    return await run_in_threadpool(_status, ctx, scope, session_id)
+    tokens are counted from the characters), in ``style`` or else the campaign's. With the AI
+    features off (M4-10), the drafts only."""
+    return await run_in_threadpool(_status, ctx, scope, session_id, style)
+
+
+@router.get("/sessions/{session_id}/journal/prompt", response_model=JournalPrompt, dependencies=AI)
+async def prompt(
+    session_id: str, kind: DraftKind, ctx: Ctx, scope: CampaignScope, style: str | None = None
+) -> dict[str, Any]:
+    """The whole prompt writing a note would send, to read or copy before spending (M4-11). The
+    chapter's has the latest chronicle, which a new one would replace."""
+    store, _ = _session(scope, session_id)
+    cfg = _campaign(store)
+
+    def run() -> dict[str, Any]:
+        chosen = _style(store, style)
+        m = _material(store, session_id, cfg)
+        provider, model, _ = llm.chosen(ctx.config)
+        chronicle = drafts.latest_text(store, session_id, "cronaca") if kind == "racconto" else None
+        return journal.preview(m, provider, model, _language(ctx, cfg), kind, chronicle, chosen)
+
+    return await run_in_threadpool(run)
 
 
 @router.post(
@@ -148,6 +185,7 @@ async def write(
     cfg = _campaign(store)
 
     def prepare() -> tuple[material.Material, journal.Plan, llm.LLMBackend]:
+        style = _style(store, req.style)
         m = _material(store, session_id, cfg)
         provider, model, _ = llm.chosen(ctx.config)
         kinds = tuple(k for k in drafts.KINDS if k in req.kinds)
@@ -155,7 +193,8 @@ async def write(
                                                                        "cronaca")  # fmt: skip
         if not kinds or ("cronaca" not in kinds and chronicle is None):
             raise ApiError(409, "journal_no_chronicle")
-        p = journal.plan(m, provider, model, _language(ctx, cfg), kinds, chronicle)
+        p = journal.plan(m, provider, model, _language(ctx, cfg), kinds, chronicle,
+                         style)  # fmt: skip
         cost = p.cost_usd
         if p.needs_confirmation and (
             req.confirmed_cost is None or (cost is not None and req.confirmed_cost < cost)
@@ -205,7 +244,7 @@ def draft_sources(session_id: str, file: str, ctx: Ctx, scope: CampaignScope) ->
     "/sessions/{session_id}/journal/package", response_model=JournalPackage, dependencies=AI
 )
 async def write_package(
-    session_id: str, req: JournalKind, ctx: Ctx, scope: CampaignScope
+    session_id: str, req: JournalPackageRequest, ctx: Ctx, scope: CampaignScope
 ) -> dict[str, Any]:
     """Write the prompt package of one note into ``drafts/``, to paste into any chat; the
     chapter needs a chronicle first."""
@@ -213,10 +252,12 @@ async def write_package(
     cfg = _campaign(store)
 
     def run() -> dict[str, Any]:
+        style = _style(store, req.style)
         m = _material(store, session_id, cfg)
         ui = journal.language_for(None, normalize(ctx.config.ui_language))
         try:
-            return journal.write_package(store, session_id, m, req.kind, _language(ctx, cfg), ui)
+            return journal.write_package(store, session_id, m, req.kind, _language(ctx, cfg), ui,
+                                         style)  # fmt: skip
         except journal.JournalError as err:
             raise _journal_error(err) from err
 
@@ -320,7 +361,7 @@ def _section_plan(
         chronicle = drafts.latest_text(store, session_id, "cronaca") if kind == "racconto" else None
         provider, model, _ = llm.chosen(ctx.config)
         p = review.plan(m, provider, model, entry["language"], kind, note, index, instruction,
-                        chronicle)  # fmt: skip
+                        chronicle, styles.recorded(entry.get("style")))  # fmt: skip
     except review.ReviewError as err:
         raise _journal_error(err) from err
     except FileNotFoundError as err:

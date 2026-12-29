@@ -524,5 +524,11 @@
   "cli_error_logger_game_running": "The game is running: close it first. Nothing was changed.",
   "cli_error_logger_no_folder": "The game's folder in %LOCALAPPDATA% was not found.",
   "cli_error_logger_settings_broken": "{path} cannot be read ({detail}). Nothing was changed: correct it or delete it, or use --script-only.",
-  "cli_error_logger_write_failed": "{path} could not be written: {detail}"
+  "cli_error_logger_write_failed": "{path} could not be written: {detail}",
+  "cli_write_style": "the style to write in: its id or name (default: the campaign's)",
+  "cli_style_ironic": "Ironic chronicler",
+  "cli_style_sober": "Sober",
+  "cli_style_epic": "Serious epic",
+  "cli_error_style_unknown": "There is no style \"{style}\". The styles are: {names}.",
+  "cli_error_styles_unreadable": "The app can't read the campaign's journal styles ({file}). The file is damaged or comes from a newer version of the app."
 }

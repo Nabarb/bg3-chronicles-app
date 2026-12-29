@@ -14,6 +14,7 @@
   import { api, call } from '../api/client'
   import { report } from '../errors.svelte'
   import { i18n, t } from '../i18n.svelte'
+  import { styleName } from '../styles'
   import { blocks, type Inline } from '../markdown'
 
   type Draft = Schemas['Draft']
@@ -97,7 +98,7 @@
   function origin(e: Draft): string {
     if (e.provider === 'edit') return t('review_edited_from', { version: version(e.based_on) })
     if (e.section) return t('review_section_from', { section: e.section, model: who(e), version: version(e.based_on) })
-    return t('review_written_by', { model: who(e) })
+    return e.style ? t('review_written_style', { model: who(e), style: styleName(e.style) }) : t('review_written_by', { model: who(e) })
   }
 
   function percent(n: number): string {

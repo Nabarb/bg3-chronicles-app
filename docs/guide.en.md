@@ -191,6 +191,12 @@ keep, retitle or discard them. You can also add your own, even without the AI: c
 the session timeline, then **Add a highlight here**. Those you keep are stars on the timeline and
 come back in the recap and in the next session's journal.
 
+**Can I change how the journal is written?**
+Yes. Under **Journal styles** on the campaign page, pick one of the app's styles or duplicate one and
+change it: tone, narrator, length, quotes, swearing, running gags, spoilers, and instructions in your
+own words. On a session's page you can choose another style for the next draft and preview the whole
+prompt. A style changes the tone only: the citations and the structure of the notes stay the same.
+
 **The game was updated: does the logger still work?**
 Update the Script Extender, load the campaign and save once, then run
 `bg3c logger check-signatures` with that save's folder name (`bg3c saves` lists them). It says

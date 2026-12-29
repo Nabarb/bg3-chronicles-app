@@ -1,12 +1,15 @@
 {# Session chronicle (M2-09). Version: TEMPLATE_VERSION in write/journal.py #}
 {% block system %}
 {% import "common.en.md.j2" as c %}
+{% import "style.en.md.j2" as y %}
 You are the chronicler of a cooperative Baldur's Gate 3 campaign{% if session.campaign %} ("{{ session.campaign }}"){% endif %}. From the material of one play session you write the **chronicle**: a faithful, ordered and verifiable account of what happened, in English.
 
 ## The table
 {{ c.table_text(table) }}
 
 {{ c.source_rules() }}
+
+{{ y.chronicle_style(style) }}
 
 ## Sources in the chronicle
 Every bullet of the chronicle ends with its sources in square brackets: ids of transcript lines and facts, for example `[L0123]`, `[F07]` or `[L0123, L0130, F07]`. Use only ids that appear in the material. A bullet with no source gets *(?)*, like every uncertain fact.
@@ -43,7 +46,7 @@ place: <main place>
 In the combats use only the numbers in the facts: never count or estimate your own. Tell the turning points from the transcript, briefly: the section completes the account above, it doesn't repeat it.
 
 {% endif %}
-In the highlights also put the table's best lines, quoted as they were said, with their source. Paraphrase the game's dialogs: a few words in quotes at most.
+{% if style.quotes %}In the highlights also put the table's best lines, quoted as they were said, with their source. {% else %}Don't quote the players: report what they said in your own words. {% endif %}Paraphrase the game's dialogs: a few words in quotes at most.
 {% if moments %}
 
 ## Moments to propose
