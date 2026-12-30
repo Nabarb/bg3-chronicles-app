@@ -166,10 +166,10 @@ gioco. Chiudi il client prima di aggiornare l'app.
 
 **Come viene scritto il diario?**
 Nella pagina della sessione, **Diario** mostra che cosa riceverà il modello (i fatti della
-sessione presi dai salvataggi, la trascrizione, la cronaca della sessione prima), con chi verrà
+sessione presi dai salvataggi e dal log del gioco, la trascrizione, la cronaca della sessione prima), con chi verrà
 scritto e quanto può costare al massimo; un modello a pagamento chiede conferma prima di inviare.
 Scrive prima la **cronaca**, un resoconto dei fatti in cui ogni punto cita la riga della
-trascrizione o il fatto del salvataggio da cui viene, poi il **racconto**, la sessione narrata
+trascrizione, il fatto del salvataggio o la riga del log da cui viene, poi il **racconto**, la sessione narrata
 in prosa, scritto a partire dalla cronaca. Ogni scrittura tiene una nuova versione: niente viene
 sovrascritto. Leggendo una cronaca vedi quanti dei suoi punti citano le fonti (l'obiettivo è il
 90 %), i punti che non ne hanno e gli id inventati dal modello. La lingua del diario è un'impostazione della campagna, separata da quella
@@ -180,9 +180,9 @@ chat, incolla la risposta in `risposta.md` e scegli **Importa la risposta**.
 **Come rivedo il diario?**
 **Rivedi e modifica**, sotto le bozze, mostra la cronaca e il racconto affiancati, in qualsiasi
 versione. Fai clic sul segno di un punto della cronaca (● con fonti, ○ senza) o su un id come
-`L0123` o `F07`: il pannello a destra mostra la riga della trascrizione, chi l'ha detta e
+`L0123`, `F07` o `E042`: il pannello a destra mostra la riga della trascrizione, chi l'ha detta e
 quando, con un pulsante per ascoltarla e un link alla trascrizione, oppure il fatto dei
-salvataggi. **Riscrivi**, accanto al titolo di una sezione, fa riscrivere al modello solo
+salvataggi o del log del gioco. **Riscrivi**, accanto al titolo di una sezione, fa riscrivere al modello solo
 quella sezione, se vuoi con cosa cambiare, dopo averne mostrato il costo; **Modifica** apre il
 Markdown della nota. In entrambi i casi il risultato è una nuova versione: nulla viene
 sovrascritto e le fonti della cronaca si ricontrollano. Con il pacchetto prompt le note si

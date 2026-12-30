@@ -34,9 +34,8 @@ def custom(**changes: Any) -> Style:
 
 
 def test_the_default_writes_as_before_the_styles(tmp_path: Path) -> None:
-    """The system prompts of template version 4, to the letter, but for the English chronicle: its
-    link says "Narrative" since version 6 (M4-17). A deliberate change to the
-    ironic style changes these."""
+    """The system prompts of template version 7, to the letter (up to 6 they were those from before
+    the styles). A deliberate change to the ironic style changes these."""
     store, sid = TJ.session(tmp_path)
     m = material.build(store, sid, None)
     got = {
@@ -45,10 +44,10 @@ def test_the_default_writes_as_before_the_styles(tmp_path: Path) -> None:
         for lang in ("en", "it")
     }
     assert got == {
-        ("cronaca", "en"): "1a6aea2d55551769",
-        ("cronaca", "it"): "cb5e0113c7326781",
-        ("racconto", "en"): "55f7406cb4eb7ba5",
-        ("racconto", "it"): "076d300d687cd811",
+        ("cronaca", "en"): "2f382495ccd73fa9",
+        ("cronaca", "it"): "c9d1d9ddcee6586f",
+        ("racconto", "en"): "7e44485cf52d7804",
+        ("racconto", "it"): "e68446f72c68be7b",
     }
 
 

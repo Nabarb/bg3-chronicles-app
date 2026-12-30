@@ -948,29 +948,48 @@ keys and drafts stay; reading, editing and exporting drafts keep working.
 The journal of a session is two notes in the campaign's journal language (`it` or `en`,
 `journal_language` in `campaign.toml`, independent of the interface): the **cronaca**, a factual
 chronicle where every bullet cites its sources, and the **racconto**, the session told in
-prose, written from the chronicle ("Narrative" in the English interface; one narrative is still a
+prose, written from the chronicle, the facts and the log ("Narrative" in the English interface; one narrative is still a
 chapter, as in its file name `… Chapter IV - …`). The writing instructions are Jinja templates in `write/templates/`
 (`cronaca`, `racconto`, `blocco`, each `.it.md.j2` and `.en.md.j2`, with `common` macros), each
-with a `system` and a `user` block; `TEMPLATE_VERSION` (6) changes whenever their text does, and
+with a `system` and a `user` block; `TEMPLATE_VERSION` (7) changes whenever their text does, and
 every draft records it.
 
 **Material** (`write/material.py`) is what a run writes from:
 
-- `facts`: the session's facts from the semantic diff of its two snapshots, each with an id
+- `facts`: the session's facts from the semantic diff of its snapshots, each with an id
   (`F01`, `F02`...) and the JSON Pointer of its diff entry (`path`). Kinds: `quest_new`,
   `quest_update`, `quest_completed`, `party_joined`, `party_left`, `level_up`, `approval`,
   `item_gained` (named items only, at most 60), `death`, `days_passed`, `camp_supplies`,
   `waypoint`, `dialog` (speaker, place, day, rolls). Without a "before" snapshot only the
-  dialogs. The prompt gets them as a JSON block, one fact per line, without `path` and the
-  dialog's file and time.
+  dialogs. The prompt gets them as a JSON block, one fact per line, without `path`, `snapshot`,
+  `step_ids` and the dialog's file and time.
+- **Saves in the middle of the evening** (M4-16): each snapshot of `snapshots_inside` is compared with
+  the next, and a fact says `between` which two moments it happened (`["0:41:10", "1:32:05"]` from the
+  start of the recording; `start` for the save before the evening) and in which `snapshot`. Items and
+  supplies are what the whole evening left. A save with quest steps or a game time that the last one
+  does not have was undone by a reload and is skipped. With one save there is no `between`.
+- **Deaths** (M4-16): a save also marks as dead characters nobody met. A `death` is a fact only if the
+  log saw it, and no reload undid it (`at`), or a transcript line tells it by name (`lines`); the other
+  names stay in `sources.deaths_unconfirmed` of the material file and never reach the model.
+- **Dialogs** without a speaker take it from who said their lines (`dialogs_text.json`; only the names
+  are used, never the lines); `players` are the party members who spoke. When nothing names anybody
+  `speaker` is `unknown` and `scene` has the words of the file name. With a log, `at` is their exact
+  time.
 - With a Chronicle log (M4-06), after those: one `combat` per fight (`at` from the start of the
   recording, minutes, rounds, foes, kills, downs, deaths, damage, healing, strongest hit; `unfinished`;
   `reloaded` when it was fought again after a load) and one `session_stats` (MVP, most downs,
   strongest hit, kills, damage, healing, downs, deaths, friendly fire). Their `path` names the log lines
   (`log/<sitting>/<n>`). The chronicle then has a section for the fights and the statistics.
+- `log` (M4-16, `sessions/condensed.py`): the Chronicle log in short rows, `E001`, `E002`..., in time
+  order: an action with all its hits, kills and effects, who goes down and gets up, reactions, fights,
+  loot, rests, quests, dialogs, approval, rolls. Each has `at`, `offset_s`, `kind`, `text`, `weight`,
+  `round` in a fight, `undone` when a reload undid it (`(reloaded)` in the prompt), and `log` and
+  `lines`, the lines it comes from. The heaviest that fit are sent: about 6500 tokens for the
+  chronicle, 4000 for the narrative, 1500 for Ollama, which also gets only the main facts with the
+  narrative. Block summaries do not get the log.
 - `events`: the merged transcript lines with their ids (`L0001 [0:03:41] Nick (Character):
-  text`), the game's dialogs at their estimated time with their fact id (M2-07) and the fights at
-  their exact one.
+  text`), the game's dialogs with their fact id, at the time in the log or else estimated (M2-07), and
+  the fights at their exact one.
 - `table`: players and the characters they play, from `campaign.toml`; `state`: place, game
   day, Honour Mode and party after the session; `previous`: the latest chronicle of the session
   before, for continuity.
@@ -1005,7 +1024,7 @@ The validator splits a chronicle into **claims**: list items, paragraphs and tab
 excluded) from its first `##` section on. Headings, rules, quotes, code blocks,
 `**Label:** [[link]]` lines and items that only introduce sub-items (ending with `:`) are not
 claims. Ids are read in square brackets or
-parentheses (`[L0123, F07]`, `(L0123)`, `[L0123-L0130]` cites both ends) and compared by number,
+parentheses (`[L0123, F07, E042]`, `(L0123)`, `[L0123-L0130]` cites both ends) and compared by number,
 so `L123` is `L0123`. A claim is **sourced** when it cites at least one id of its run's material;
 ids the material lacks are **unknown**; `(?)` marks a claim as **uncertain**. The target is 90 %
 of claims sourced.

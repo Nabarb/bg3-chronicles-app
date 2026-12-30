@@ -24,7 +24,7 @@ from bg3chronicles.sessions.store import SessionStore
 from bg3chronicles.write import drafts, journal, pricing, sources, styles
 from bg3chronicles.write.drafts import Kind
 from bg3chronicles.write.llm import LLMBackend, Prompt
-from bg3chronicles.write.material import Material
+from bg3chronicles.write.material import PROMPT_SKIP, Material, _clock
 
 _HEADING = re.compile(r"^(#{2,3})\s+\S")
 _RULE = re.compile(r"^\s*(-{3,}|\*{3,}|_{3,})\s*$")
@@ -224,6 +224,7 @@ def prompt(
             instruction=(instruction or "").strip() or None,
             excerpt=excerpt,
             style=style,
+            provider=provider,
         )
 
     room = journal.BUDGET[provider] - pricing.tokens(render(None, False).text())
@@ -340,10 +341,15 @@ def job(
 
 def facts(store: SessionStore, session_id: str, file: str) -> list[dict[str, Any]]:
     """The facts a draft could cite (those of its run's material), without the fields only the
-    validator needs."""
+    validator needs; then the rows of the condensed log, as facts of kind ``log``."""
     entry = entry_of(store, session_id, file)
     material = drafts.read_material(store, session_id, entry["material"]) or {}
-    return [
-        {k: v for k, v in f.items() if k not in ("path", "file", "t")}
-        for f in material.get("facts") or []
+    found = [
+        {k: v for k, v in f.items() if k not in PROMPT_SKIP} for f in material.get("facts") or []
     ]
+    rows = [
+        {"id": r["id"], "kind": "log", "at": _clock(r["offset_s"]), "text": r["text"]}
+        | ({"reloaded": True} if r["undone"] else {})
+        for r in material.get("log") or []
+    ]
+    return found + rows

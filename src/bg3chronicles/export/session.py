@@ -38,7 +38,7 @@ from bg3chronicles.write import drafts, journal, material, sources
 Item = Literal["transcript", "cronaca", "racconto", "saves", "html", "registro"]
 ITEMS: tuple[Item, ...] = ("transcript", "cronaca", "racconto", "saves", "html", "registro")
 DISCORD_LIMIT = 2000
-_CITATION = re.compile(r"[\[(]\s*((?:[LF]\d+(?:\s*[-–]\s*[LF]?\d+)?\s*[,;]?\s*)+)[\])]")  # noqa: RUF001
+_CITATION = re.compile(r"[\[(]\s*((?:[LFE]\d+(?:\s*[-–]\s*[LFE]?\d+)?\s*[,;]?\s*)+)[\])]")  # noqa: RUF001
 _LINE_ID = re.compile(r"\b(L)0*(\d+)\b")
 _WIKILINK = re.compile(r"\[\[([^\]|]*\|)?([^\]]*)\]\]")
 

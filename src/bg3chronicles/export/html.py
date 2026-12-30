@@ -45,7 +45,7 @@ def inline(text: str) -> str:
     out = re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"<em>\1</em>", out)
     # the chronicle's citations, quieter than the text
     return re.sub(
-        r"\[((?:[LF]\d+(?:\s*[-–]\s*[LF]?\d+)?\s*[,;]?\s*)+)\]",  # noqa: RUF001
+        r"\[((?:[LFE]\d+(?:\s*[-–]\s*[LFE]?\d+)?\s*[,;]?\s*)+)\]",  # noqa: RUF001
         r'<span class="ref">[\1]</span>',
         out,
     )

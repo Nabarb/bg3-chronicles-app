@@ -22,7 +22,7 @@ from tests.synth.transcriber import FakeTranscriber
 from tests.unit import test_timeline as TT
 
 # the template set of TEMPLATE_VERSION: change both when a template changes
-TEMPLATE_HASH = "3c9e6c686f8abb974fc3b2771c529dc24bbe83b299d0bbb536541b74382acb9d"
+TEMPLATE_HASH = "17a9cfb405d2f7713bd09e839b2db358d569cd3cb9c13cf0354825de37f526f6"
 
 BEFORE: dict[str, Any] = {
     "game_time_s": 1000,
@@ -132,7 +132,7 @@ def test_material(tmp_path: Path) -> None:
     by_kind = {f["kind"]: f for f in m.facts}
     assert [f["id"] for f in m.facts] == [f"F{i:02d}" for i in range(1, len(m.facts) + 1)]
     assert set(by_kind) == {"quest_new", "quest_update", "quest_completed", "party_joined",
-                            "level_up", "approval", "item_gained", "death", "days_passed",
+                            "level_up", "approval", "item_gained", "days_passed",
                             "camp_supplies", "waypoint", "dialog"}  # fmt: skip
     assert by_kind["quest_new"]["steps"] == ["Someone hid the relic."]
     assert "steps" not in by_kind["quest_update"]  # a step without text
@@ -140,7 +140,10 @@ def test_material(tmp_path: Path) -> None:
     assert by_kind["item_gained"] == {"id": by_kind["item_gained"]["id"], "kind": "item_gained",
                                       "item": "Sword of Justice", "count": 2, "owner": "o1",
                                       "path": "/inventory/o1/1"}  # fmt: skip
-    assert by_kind["approval"]["delta"] == 5 and by_kind["death"]["name"] == "Gnome"
+    assert by_kind["approval"]["delta"] == 5
+    # the save calls the gnome dead, nobody saw it (M4-16)
+    assert m.sources["deaths_unconfirmed"] == ["Gnome"]
+    assert "Gnome" not in m.facts_json()
     halsin = next(f for f in m.facts if f.get("speaker") == "Halsin")
     assert halsin["rolls"] == [{"who": "Nab", "skill": "Persuasion", "success": True}]
     assert m.table == [
@@ -205,7 +208,7 @@ def test_previous_chronicle(tmp_path: Path) -> None:
 def test_templates_are_versioned() -> None:
     """Changing a template changes what the drafts were written with: bump TEMPLATE_VERSION
     in write/journal.py and update TEMPLATE_HASH here."""
-    assert journal.TEMPLATE_VERSION == 6  # 6: the note is a "Narrative" (M4-17)
+    assert journal.TEMPLATE_VERSION == 7  # 7: the log, and the facts for the chapter (M4-16)
     assert journal.template_hash() == TEMPLATE_HASH, journal.template_hash()
 
 

@@ -28,7 +28,7 @@ from bg3chronicles.write import drafts, sources
 
 MOST = 5
 _BLOCK = re.compile(r"\s*(?:```\w*\s*)?<highlights>(.*?)(?:</highlights>\s*(?:```)?|\Z)", re.DOTALL)
-_ID = re.compile(r"\b[LF]\d+\b")
+_ID = re.compile(r"\b[LFE]\d+\b")
 
 
 def split(reply: str) -> tuple[str, list[dict[str, Any]]]:
@@ -51,8 +51,10 @@ def split(reply: str) -> tuple[str, list[dict[str, Any]]]:
     return note, moments
 
 
-def times(store: SessionStore, session_id: str, facts: list[dict[str, Any]]) -> dict[Any, str]:
-    """When each transcript line and fact happened, by :func:`.sources.key`, in UTC."""
+def times(store: SessionStore, session_id: str, material: dict[str, Any]) -> dict[Any, str]:
+    """When each transcript line, fact and row of the log happened, by :func:`.sources.key`, in
+    UTC."""
+    facts = material.get("facts") or []
     dialogs = {(f.get("file"), f.get("t")): f["id"] for f in facts if f["kind"] == "dialog"}
     out: dict[Any, str] = {}
     try:
@@ -68,6 +70,7 @@ def times(store: SessionStore, session_id: str, facts: list[dict[str, Any]]) -> 
         when = intervals.parse(f["t"]) if f["kind"] == "combat" and f.get("t") else None
         if when:
             out[sources.key(f["id"])] = intervals.iso_ms(when)
+    out |= {sources.key(r["id"]): r["at"] for r in material.get("log") or []}
     return out
 
 
@@ -98,7 +101,7 @@ def extract(store: SessionStore, session_id: str, reply: str,
     note, moments = split(reply)
     if not moments or material is None:
         return note, {}
-    when = times(store, session_id, material.get("facts") or [])
+    when = times(store, session_id, material)
     found = check(moments, material, when)
     return note, {"highlights": found} if found else {}
 

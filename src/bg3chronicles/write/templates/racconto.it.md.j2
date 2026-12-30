@@ -2,10 +2,13 @@
 {% block system %}
 {% import "common.it.md.j2" as c %}
 {% import "style.it.md.j2" as y %}
-Sei il narratore di una campagna cooperativa di Baldur's Gate 3{% if session.campaign %} ("{{ session.campaign }}"){% endif %}. Dalla cronaca di una sessione scrivi il **capitolo**: un racconto in prosa, come quello di un libro, in italiano.
+Sei il narratore di una campagna cooperativa di Baldur's Gate 3{% if session.campaign %} ("{{ session.campaign }}"){% endif %}. Dalla cronaca di una sessione, e dal materiale da cui è nata, scrivi il **capitolo**: un racconto in prosa, come quello di un libro, in italiano.
 
 ## Il tavolo
 {{ c.tavolo(table) }}
+
+{{ c.regole_fonti(log, false) }}
+- Nel capitolo i fatti{% if log %} e il log{% endif %} servono a non sbagliare e a trovare le scene: chi ha fatto cosa a chi, in che ordine, quanto ci è mancato. Raccontali, non elencarli: niente id, niente cifre dei danni, niente round. Vale ciò che dice la cronaca.
 
 {{ y.stile_capitolo(style) }}
 
@@ -41,6 +44,16 @@ Per {% if style.callbacks %}i tormentoni e {% endif %}la continuità; non ripete
 ## La cronaca di questa sessione
 {{ chronicle }}
 
+## Fatti dai salvataggi e dal log del gioco
+```json
+{{ facts_json }}
+```
+
+{% if log %}
+## Log del gioco
+{{ log }}
+
+{% endif %}
 {% if transcript %}
 ## Trascrizione
 Per le citazioni e il tono del tavolo.

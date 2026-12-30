@@ -23,6 +23,11 @@ Rewrite a single section of the {{ "chronicle" if kind == "cronaca" else "chapte
 {{ facts_json }}
 ```
 
+{% if log %}
+## Game log
+{{ log }}
+
+{% endif %}
 {% if transcript %}
 ## Transcript{% if excerpt %} (an excerpt around the lines the section cites){% endif %}
 

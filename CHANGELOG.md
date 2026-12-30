@@ -168,6 +168,13 @@ All notable changes to BG3 Chronicles. The format follows
   discard them; or add your own on any instant of the session timeline, even with the AI off. Those
   you keep are stars on the campaign timeline, with a filter by tag, and appear in the recap and in
   the next session's prompt. Rewriting the journal never changes them.
+- **More for the journal to write from:** the chronicle and the narrative now also receive the game's
+  log in short rows, who did what to whom in every fight, who went down and who got them up, loot,
+  rests and quests, each row citable (`E042`) and shown on the review page. With more than one save in
+  an evening, every change says between which moments it happened. Only deaths that the log or the
+  table confirms reach the model, and dialogs without a speaker get their name from who spoke in them,
+  or say it is unknown. Models on your PC get a shorter version. A run costs a little more; the
+  estimate includes it.
 - **Journal styles:** choose the tone the journal is written in. The ironic chronicler is the one from
   before; there are also a sober one and a serious epic one. Duplicate any of them to make your own:
   tone, narrator, narrative length, quotes, swearing, running gags, spoilers and your own instructions.

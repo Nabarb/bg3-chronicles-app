@@ -40,7 +40,7 @@ from bg3chronicles.write.material import Material
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 # bump when a template changes; the test of the hash below fails until it is bumped
-TEMPLATE_VERSION = 6
+TEMPLATE_VERSION = 7
 Language = Literal["it", "en"]
 LANGUAGES: tuple[Language, ...] = ("it", "en")
 Step = Literal["blocco", "cronaca", "racconto", "sezione"]
@@ -52,6 +52,10 @@ BUDGET: dict[pricing.Provider, int] = {
     "ollama": 16_000,  # within llm.OLLAMA_CONTEXT, with room for the reply
     "export": 150_000,
 }
+# most tokens of the condensed log in a prompt (M4-16): every row of most evenings for the
+# chronicle, the scenes for the chapter, the main ones for a small local model
+LOG_BUDGET: dict[Kind, int] = {"cronaca": 6_500, "racconto": 4_000}
+LOG_BUDGET_LOCAL = 1_500
 # reply token limits per step, and what a reply usually takes (for the chapter's estimate)
 MAX_REPLY: dict[Step, int] = {
     "blocco": 3_000,
@@ -146,16 +150,22 @@ def render(
     chronicle: str | None = None,
     block: tuple[int, int] | None = None,
     style: styles.Style = styles.BUILTIN[styles.DEFAULT],
+    provider: pricing.Provider = "anthropic",
     **extra: Any,
 ) -> Prompt:
     """The prompt of one step. ``sezione`` (one section of a note, M2-11) has no system block of
-    its own: it takes the one of its note, ``extra["kind"]``. ``style`` sets the tone (M4-11)."""
+    its own: it takes the one of its note, ``extra["kind"]``. ``style`` sets the tone (M4-11),
+    ``provider`` how much of the log and, for the chapter, of the facts there is room for."""
     env = _env()
+    kind: Kind = "racconto" if "racconto" in (step, extra.get("kind")) else "cronaca"
+    local = provider == "ollama"
+    room = LOG_BUDGET_LOCAL if local else LOG_BUDGET[kind]
     tpl = env.get_template(f"{step}.{language}.md.j2")
     values = {
         "session": material.session,
         "table": material.table,
-        "facts_json": material.facts_json(),
+        "facts_json": material.facts_json(brief=local and (step == "blocco" or kind == "racconto")),
+        "log": material.log_text(room) if step != "blocco" else None,
         "combats": any(f["kind"] == "combat" for f in material.facts),
         "previous": material.previous,
         "previous_highlights": material.previous_highlights if style.options.callbacks else [],
@@ -268,11 +278,14 @@ def plan(
     written."""
     budget = BUDGET[provider]
     transcript = material.transcript_text() if material.has_transcript else None
-    whole = render("cronaca", language, material, transcript=transcript, style=style)
+    whole = render("cronaca", language, material, transcript=transcript, style=style,
+                   provider=provider)  # fmt: skip
     blocks: list[list[dict[str, Any]]] = []
     if transcript and provider != "export" and pricing.tokens(whole.text()) > budget:
         empty = pricing.tokens(
-            render("blocco", language, material, transcript="", block=(1, 1)).text()
+            render(
+                "blocco", language, material, transcript="", block=(1, 1), provider=provider
+            ).text()
         )
         blocks = split(material, max(1_000, budget - empty - MAX_REPLY["blocco"]))
     out = Plan(provider, model, language, kinds, blocks, style=style)
@@ -285,6 +298,7 @@ def plan(
                 material,
                 transcript=material.transcript_text(b),
                 block=(i, len(blocks)),
+                provider=provider,
             )
             out.steps.append(StepPlan("blocco", pricing.tokens(p.text()), p.max_output))
         # a summary is as long as its reply at most
@@ -292,7 +306,7 @@ def plan(
         transcript = None
     if "cronaca" in kinds:
         p = render("cronaca", language, material, transcript=transcript, summaries=summaries,
-                   style=style)  # fmt: skip
+                   style=style, provider=provider)  # fmt: skip
         out.steps.append(StepPlan("cronaca", pricing.tokens(p.text()), p.max_output))
     if "racconto" in kinds:
         guess = chronicle or "x" * int(TYPICAL_CHRONICLE * pricing.CHARS_PER_TOKEN)
@@ -304,6 +318,7 @@ def plan(
             summaries=summaries,
             chronicle=guess,
             style=style,
+            provider=provider,
         )
         out.steps.append(StepPlan("racconto", pricing.tokens(p.text()), p.max_output))
     return out
@@ -347,6 +362,7 @@ def preview(
         summaries=[words["summary"]] * len(blocks) or None,
         chronicle=chronicle or words["chronicle"],
         style=style,
+        provider=provider,
     )
     return {
         "kind": kind,
@@ -447,6 +463,7 @@ def run(
                     material,
                     transcript=material.transcript_text(b),
                     block=(i, len(the_plan.blocks)),
+                    provider=the_plan.provider,
                 )
                 reply = ask("blocco", prompt)
                 used.append(reply)
@@ -481,7 +498,7 @@ def run(
 
         if "cronaca" in the_plan.kinds:
             prompt = render("cronaca", lang, material, transcript=transcript, summaries=summaries,
-                            style=the_plan.style)  # fmt: skip
+                            style=the_plan.style, provider=the_plan.provider)  # fmt: skip
             reply = ask("cronaca", prompt)
             entries.append(save("cronaca", [*used, reply]))  # block summaries count here
             chronicle = moments.split(reply.text)[0]
@@ -494,6 +511,7 @@ def run(
                 summaries=summaries,
                 chronicle=chronicle,
                 style=the_plan.style,
+                provider=the_plan.provider,
             )
             reply = ask("racconto", prompt)
             entries.append(

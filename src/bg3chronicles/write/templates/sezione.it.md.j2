@@ -23,6 +23,11 @@ Riscrivi una sola sezione {{ "della cronaca" if kind == "cronaca" else "del capi
 {{ facts_json }}
 ```
 
+{% if log %}
+## Log del gioco
+{{ log }}
+
+{% endif %}
 {% if transcript %}
 ## Trascrizione{% if excerpt %} (estratto attorno alle righe citate nella sezione){% endif %}
 

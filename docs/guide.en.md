@@ -158,9 +158,9 @@ Close the client before updating the app.
 
 **How is the journal written?**
 On the session page, **Journal** shows what the model will receive (the session's facts from
-the saves, the transcript, the previous session's chronicle), with whom it will be written and
+the saves and the game's log, the transcript, the previous session's chronicle), with whom it will be written and
 the most it may cost; a paid model asks before sending. It writes the **chronicle** first, a
-factual account where each point cites the transcript line or the save fact it comes from, then
+factual account where each point cites the transcript line, the save fact or the log row it comes from, then
 the **narrative**, the session told in prose, written from the chronicle. Every run keeps a new
 version: nothing is overwritten. Reading a chronicle shows how many of its points cite their
 sources (the goal is 90 %), the points without any and the ids the model made up. The journal's language is a campaign setting, separate from the
@@ -171,8 +171,8 @@ into `risposta.md` and choose **Import the reply**.
 **How do I review the journal?**
 **Review and edit**, under the drafts, shows the chronicle and the narrative side by side, any
 version of each. Click the marker of a chronicle point (● with sources, ○ without) or an id
-such as `L0123` or `F07`: the panel on the right shows the transcript line, who said it and
-when, with a button to hear it and a link to the transcript, or the fact from the saves.
+such as `L0123`, `F07` or `E042`: the panel on the right shows the transcript line, who said it and
+when, with a button to hear it and a link to the transcript, or the fact from the saves or the game's log.
 **Rewrite**, beside a section's heading, has the model write that section again, optionally with
 what to change, after showing the cost; **Edit** opens the note's Markdown. Either way the
 result is a new version: nothing is overwritten, and the chronicle's sources are checked again.

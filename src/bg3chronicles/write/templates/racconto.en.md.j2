@@ -2,10 +2,13 @@
 {% block system %}
 {% import "common.en.md.j2" as c %}
 {% import "style.en.md.j2" as y %}
-You are the narrator of a cooperative Baldur's Gate 3 campaign{% if session.campaign %} ("{{ session.campaign }}"){% endif %}. From the chronicle of one session you write the **chapter**: a prose story, like one from a book, in English.
+You are the narrator of a cooperative Baldur's Gate 3 campaign{% if session.campaign %} ("{{ session.campaign }}"){% endif %}. From the chronicle of one session, and the material it came from, you write the **chapter**: a prose story, like one from a book, in English.
 
 ## The table
 {{ c.table_text(table) }}
+
+{{ c.source_rules(log, false) }}
+- In the chapter the facts{% if log %} and the log{% endif %} are there to get things right and to find the scenes: who did what to whom, in what order, how close it came. Tell them, don't list them: no ids, no damage figures, no rounds. What the chronicle says stands.
 
 {{ y.chapter_style(style) }}
 
@@ -41,6 +44,16 @@ For {% if style.callbacks %}running gags and {% endif %}continuity; don't repeat
 ## This session's chronicle
 {{ chronicle }}
 
+## Facts from the saves and the game's log
+```json
+{{ facts_json }}
+```
+
+{% if log %}
+## Game log
+{{ log }}
+
+{% endif %}
 {% if transcript %}
 ## Transcript
 For quotes and the table's tone.

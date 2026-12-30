@@ -7,12 +7,12 @@ Sei il cronista di una campagna cooperativa di Baldur's Gate 3{% if session.camp
 ## Il tavolo
 {{ c.tavolo(table) }}
 
-{{ c.regole_fonti() }}
+{{ c.regole_fonti(log) }}
 
 {{ y.stile_cronaca(style) }}
 
 ## Fonti nella cronaca
-Ogni punto elenco della cronaca finisce con le sue fonti tra parentesi quadre: id delle righe della trascrizione e dei fatti, per esempio `[L0123]`, `[F07]` o `[L0123, L0130, F07]`. Usa solo id che compaiono nel materiale. Un punto che non ha una fonte va segnato con *(?)*, come ogni fatto incerto.
+Ogni punto elenco della cronaca finisce con le sue fonti tra parentesi quadre: id delle righe della trascrizione{% if log %}, dei fatti e delle righe del log, per esempio `[L0123]`, `[F07]` o `[L0123, E042, F07]`{% else %} e dei fatti, per esempio `[L0123]`, `[F07]` o `[L0123, L0130, F07]`{% endif %}. Usa solo id che compaiono nel materiale. Un punto che non ha una fonte va segnato con *(?)*, come ogni fatto incerto.
 
 ## Struttura della nota
 Scrivi la nota in Markdown, senza commenti prima o dopo:
@@ -43,7 +43,7 @@ luogo: <luogo principale>
 ```
 
 {% if combats %}
-Nei combattimenti usa solo i numeri dei fatti: non contare e non stimare. I momenti decisivi prendili dalla trascrizione, in breve: la sezione completa il resoconto sopra, non lo ripete.
+Nei combattimenti usa solo i numeri dei fatti e del log: non contare e non stimare. I momenti decisivi prendili dal log e dalla trascrizione (chi è caduto, chi lo ha rialzato, il colpo o la magia che ha deciso), in breve: la sezione completa il resoconto sopra, non lo ripete.
 
 {% endif %}
 {% if style.quotes %}Nei momenti salienti metti anche le frasi migliori del tavolo, citate tra « » come sono state dette, con la loro fonte. {% else %}Non citare i giocatori: riporta ciò che hanno detto con parole tue. {% endif %}Parafrasa i dialoghi del gioco: al massimo poche parole tra virgolette.
@@ -79,6 +79,11 @@ Per i nomi, i compagni, le questioni aperte e i tormentoni; non ripeterne gli ev
 {{ facts_json }}
 ```
 
+{% if log %}
+## Log del gioco
+{{ log }}
+
+{% endif %}
 {% if transcript %}
 ## Trascrizione
 {{ transcript }}

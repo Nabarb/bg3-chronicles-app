@@ -7,7 +7,7 @@ export type BlockKind = 'front' | 'h1' | 'h2' | 'h3' | 'item' | 'quote' | 'rule'
 export type Block = { line: number; kind: BlockKind; depth: number; inline: Inline[]; raw: string }
 
 // **bold**, *italic*, [[wikilink]] or [[target|label]], and source ids such as L0123 or F07
-const TOKEN = /(\*\*[^*]+\*\*|\*[^*\s][^*]*?\*|\[\[[^\]]+\]\]|\b[LF]\d{2,}\b)/g
+const TOKEN = /(\*\*[^*]+\*\*|\*[^*\s][^*]*?\*|\[\[[^\]]+\]\]|\b[LFE]\d{2,}\b)/g
 
 export function inline(text: string): Inline[] {
   const out: Inline[] = []
@@ -55,6 +55,6 @@ export function blocks(text: string): Block[] {
 
 /** The number of a source id, to compare `L123` with `L0123`. */
 export function refKey(ref: string): string {
-  const m = ref.match(/^([LF])0*(\d+)$/)
+  const m = ref.match(/^([LFE])0*(\d+)$/)
   return m ? `${m[1]}${m[2]}` : ref
 }

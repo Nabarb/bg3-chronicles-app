@@ -29,7 +29,7 @@ _H2 = re.compile(r"^##\s+(?!#)")
 _H3 = re.compile(r"^###\s+(.*)$")
 _NUMBER = re.compile(r"^\s*\d+[.)]\s*")  # "3. " or "3) "
 _TIMES = re.compile(r"\s*\(\d{1,2}:\d{2}\s*[\u2013-]\s*\d{1,2}:\d{2}\)\s*$")  # "(00:21-00:44)"
-_REFS = re.compile(r"\s*\[(?:[LF]\d+[^\]]*)\]")  # "[L0001, F01]"
+_REFS = re.compile(r"\s*\[(?:[LFE]\d+[^\]]*)\]")  # "[L0001, F01]"
 
 
 def headings(markdown: str) -> list[str]:

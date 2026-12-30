@@ -1,12 +1,17 @@
 """What the language model writes the journal from (M2-09): the session's facts, the table and
 the transcript, each piece with an id the journal can cite (M2-10).
 
-- **Facts** come from the semantic diff of the session's two snapshots and from the "after"
+- **Facts** come from the semantic diff of the session's snapshots, each with the next one (M4-16;
+  ``between`` says which part of the evening), and from the "after"
   state: quests, approval, party, items, deaths, days, dialogs with their rolls. Those of the
   fights (one each, then the session's numbers) come from the Chronicle log (M4-06), and their
   ``path`` names its lines: ``log/<sitting>/<n>``. Each has an id,
   ``F01``, ``F02``... in a fixed order, and keeps the JSON Pointer of the diff entry it comes
   from (``path``), so a citation can be checked against the snapshots.
+- **Deaths** are facts only when the log or the table says so (:func:`confirmed_deaths`): the game
+  also marks as dead characters the evening never met, and their names would be a spoiler.
+- **Log**: the evening's Chronicle log in short rows (:mod:`..sessions.condensed`), with ids
+  ``E001``.
 - **Transcript** lines keep the ids of the merged transcript (``L0001``); the game's dialogs are
   placed among them at their estimated time (:mod:`..sessions.timeline`) with their fact id, and
   so are the fights, at their exact one.
@@ -19,7 +24,10 @@ Everything is local data; it leaves the PC only inside a prompt the user chose t
 
 from __future__ import annotations
 
+import datetime
+import itertools
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
@@ -28,12 +36,23 @@ from bg3chronicles.campaign.config import CampaignConfig
 from bg3chronicles.diff import semantic_diff
 from bg3chronicles.export.markdown import COMMON_ITEMS, HIDDEN, _classes, _sheet
 from bg3chronicles.migrations import upgrade_state_text
-from bg3chronicles.sessions import chronicle, highlights, intervals, timeline
+from bg3chronicles.sessions import chronicle, combats, condensed, highlights, intervals, timeline
 from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.sessions.store import SessionStore
+from bg3chronicles.write import pricing
 
 MAX_ITEMS = 60  # named items gained; the rest is counted
-PROMPT_SKIP = ("path", "file", "t")  # fact fields kept for the validator, not sent
+# fact fields kept for the validator, not sent
+PROMPT_SKIP = ("path", "snapshot", "file", "t", "step_ids")
+UNKNOWN = "unknown"  # the speaker of a dialog nobody can name
+# what a small local model gets with the chronicle, to write the narrative
+BRIEF = ("quest_new", "quest_completed", "party_joined", "party_left", "level_up", "death",
+         "combat", "session_stats")  # fmt: skip
+# the table telling a death, in the languages of the journal
+_DEATH = re.compile(
+    r"\b(?:mort[oiae]|muor\w+|uccis\w+|uccid\w+|ammazza\w*|dead|died|dies|killed)\b", re.IGNORECASE
+)
+_HANDLE = re.compile(r"^h[0-9a-f]{8}g")  # a name the game's texts do not have
 
 
 @dataclass
@@ -43,6 +62,7 @@ class Material:
     state: dict[str, Any]  # where the party is after the session
     facts: list[dict[str, Any]]  # each with "id" and "path"
     events: list[dict[str, Any]]  # transcript lines and dialogs, in time order
+    log: list[dict[str, Any]] = field(default_factory=list)  # the condensed log (M4-16)
     previous: str | None = None  # the chronicle of the session before
     previous_highlights: list[dict[str, Any]] = field(default_factory=list)  # kept from it (M4-09)
     sources: dict[str, Any] = field(default_factory=dict)  # what it was built from
@@ -51,16 +71,34 @@ class Material:
     def has_transcript(self) -> bool:
         return any(e["kind"] == "line" for e in self.events)
 
-    def facts_json(self) -> str:
+    def facts_json(self, brief: bool = False) -> str:
         """The facts as a JSON block, the structured part of the prompt: one fact per line,
-        without the pointers and file names only the validator needs."""
+        without the pointers and file names only the validator needs. ``brief``: the main ones."""
 
         def dumps(value: Any) -> str:
             return json.dumps(value, ensure_ascii=False, separators=(",", ": "))
 
-        facts = [dumps({k: v for k, v in f.items() if k not in PROMPT_SKIP}) for f in self.facts]
+        skip = (*PROMPT_SKIP, "steps") if brief else PROMPT_SKIP
+        facts = [dumps({k: v for k, v in f.items() if k not in skip})
+                 for f in self.facts if not brief or f["kind"] in BRIEF]  # fmt: skip
         head = [f'"session": {dumps(self.session)},', f'"state": {dumps(self.state)},']
         return "\n".join(["{", *head, '"facts": [', ",\n".join(facts), "]", "}"])
+
+    def log_text(self, budget: int) -> str | None:
+        """The condensed log in at most about ``budget`` tokens: ``E012 [0:21:58] r2 Annie: Fireball
+        -> Kansif 33``. The least important rows go first."""
+
+        def line(r: dict[str, Any]) -> str:
+            turn = f" r{r['round']}" if r.get("round") else ""
+            undone = " (reloaded)" if r["undone"] else ""
+            return f"{r['id']} [{_clock(r['offset_s'])}]{turn} {r['text']}{undone}"
+
+        kept = condensed.fit(self.log, lambda r: pricing.tokens(line(r) + "\n"), budget)
+        if not kept:
+            return None
+        cut = len(self.log) - len(kept)
+        more = [f"({cut} less important rows left out)"] if cut else []
+        return "\n".join([line(r) for r in kept] + more)
 
     def transcript_text(self, events: list[dict[str, Any]] | None = None) -> str:
         """One line per event: ``L0012 [0:03:41] Nick (Character): text`` for speech,
@@ -75,7 +113,7 @@ class Material:
                 out.append(f"~ [{when}] combat: {foes} [{e['fact']}]")
             else:
                 where = f", {e['place']}" if e.get("place") else ""
-                out.append(f"~ [{when}] dialog: {e.get('speaker') or '?'}{where} [{e['fact']}]")
+                out.append(f"~ [{when}] dialog: {e.get('speaker') or UNKNOWN}{where} [{e['fact']}]")
         return "\n".join(out)
 
     def to_json(self) -> dict[str, Any]:
@@ -85,6 +123,7 @@ class Material:
             "state": self.state,
             "facts": self.facts,
             "lines": [e["id"] for e in self.events if e["kind"] == "line"],  # citable (M2-10)
+            "log": self.log,
             "previous": self.previous is not None,
             "sources": self.sources,
         }
@@ -94,6 +133,12 @@ def _clock(seconds: float) -> str:
     sign = "-" if seconds < 0 else ""
     s = int(abs(seconds))
     return f"{sign}{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}"
+
+
+def _seconds(at: str | None, began: datetime.datetime | None) -> float | None:
+    """The time of a log line from the start of the recording."""
+    when = intervals.parse(at)
+    return (when - began).total_seconds() if when and began else None
 
 
 def _read(path: Any) -> dict[str, Any] | None:
@@ -172,6 +217,7 @@ def facts(
                 q["path"],
                 quest=q["title"] or q["id"],
                 steps=[s["text"] for s in q["steps"] if s.get("text")] or None,
+                step_ids=[s["id"] for s in q["steps"]],
             )
     for q in diff["quests"]["updated"]:
         if not q["id"].startswith(HIDDEN):
@@ -180,6 +226,7 @@ def facts(
                 q["path"],
                 quest=q["title"] or q["id"],
                 steps=[s["text"] for s in q["steps_new"] if s.get("text")] or None,
+                step_ids=[s["id"] for s in q["steps_new"]],
             )
     for q in diff["quests"]["completed"]:
         if not q["id"].startswith(HIDDEN):
@@ -311,6 +358,223 @@ def log_facts(numbers: dict[str, Any], start: str | None) -> list[dict[str, Any]
     return found
 
 
+# ------------------------------------------------------------------ the session's saves (M4-16)
+
+
+@dataclass
+class _Save:
+    id: str
+    state: dict[str, Any]
+    text: dict[str, Any] | None
+    time: Any  # when it was saved
+
+
+def _load(store: SessionStore, sid: str) -> _Save | None:
+    folder = store.snapshots.path(sid)
+    state, text = _read(folder / "state.json"), _read(folder / "state_text.json")
+    if state is None:
+        return None
+    when = intervals.parse(store.snapshots.meta(sid).get("save_time"))
+    return _Save(sid, state, upgrade_state_text(text) if text else None, when)
+
+
+def _between(store: SessionStore, session: dict[str, Any], after: _Save) -> list[_Save]:
+    """The saves made during the session before its last one, oldest first. One whose story the
+    last save does not have (a quest step it lacks, a later game time) was undone by a reload."""
+    inside = list(session.get("snapshots_inside") or [])
+    if after.id not in inside:  # chosen by hand, outside the evening
+        return []
+    first = session.get("snapshot_before")
+    inside = inside[inside.index(first) + 1 if first in inside else 0 : inside.index(after.id)]
+
+    def story(state: dict[str, Any]) -> set[tuple[str, str]]:
+        return {
+            (q, s) for q, v in (state.get("quests") or {}).items() for s in v.get("steps") or []
+        }
+
+    final, top = story(after.state), after.state.get("game_time_s")
+    out = []
+    for sid in inside:
+        save = _load(store, sid)
+        if save is None or not story(save.state) <= final:
+            continue
+        t = save.state.get("game_time_s")
+        if isinstance(t, int) and isinstance(top, int) and t > top:
+            continue
+        out.append(save)
+    return out
+
+
+NET = ("item_gained", "camp_supplies")  # what comes and goes: only what the evening left
+
+
+def _all_facts(
+    before: _Save | None, saves: list[_Save], began: datetime.datetime | None
+) -> list[dict[str, Any]]:
+    """The facts between each save and the next. With more than two, each says ``between`` which
+    moments of the evening it happened."""
+
+    def between(a: _Save | None, b: _Save) -> list[dict[str, Any]]:
+        return facts(a.state if a else None, b.state, b.text, a.text if a else None)
+
+    chain = [before, *saves]
+    pairs = [(a, b) for a, b in itertools.pairwise(chain) if b is not None]
+    if len(pairs) == 1:
+        return between(*pairs[0])
+
+    def clock(save: _Save | None, edge: str) -> str:
+        known = save is not None and save.time and began and save.time >= began
+        return _clock((save.time - began).total_seconds()) if save and known else edge
+
+    def what(f: dict[str, Any]) -> tuple[Any, ...]:
+        return (f["kind"], f.get("item"), f.get("owner"))
+
+    found: list[dict[str, Any]] = []
+    first: dict[tuple[Any, ...], list[str]] = {}
+    seen: set[tuple[Any, Any]] = set()
+    for a, b in pairs:
+        window = [clock(a, "start"), clock(b, "start")]
+        for f in between(a, b):
+            if f["kind"] == "dialog":
+                if (f["file"], f["t"]) in seen:  # the last 100 of a save hold older ones
+                    continue
+                seen.add((f["file"], f["t"]))
+            if f["kind"] in NET:
+                first.setdefault(what(f), window)
+                continue
+            found.append({**f, "between": window, "snapshot": b.id})
+    for f in between(before, saves[-1]):
+        if f["kind"] in NET:
+            when = first.get(what(f)) if f["kind"] == "item_gained" else None
+            found.append({**f, **({"between": when} if when else {})})
+    return found
+
+
+def _speakers(store: SessionStore, saves: list[_Save]) -> dict[tuple[Any, Any], dict[str, Any]]:
+    """Who took part in each dialog, by its file and game time, from the names of who said its
+    lines (never the lines): ``speaker``, the character spoken to, and ``players``."""
+    out: dict[tuple[Any, Any], dict[str, Any]] = {}
+    for save in saves:
+        players = {p.get("name") for p in (save.state.get("ecs") or {}).get("players") or []}
+        data = _read(store.snapshots.path(save.id) / "dialogs_text.json") or {}
+        for d in data.get("dialogs") or []:
+            names = Counter(ln.get("who") for ln in d.get("lines") or [])
+            others = [
+                w
+                for w, _ in names.most_common()
+                if w and w != "Narrator" and w not in players and not _HANDLE.match(w)
+            ]
+            out[d.get("file"), d.get("t")] = {
+                "speaker": d.get("speaker") or (others[0] if others else None),
+                "players": [w for w in names if w in players],
+            }  # fmt: skip
+    return out
+
+
+def _name_dialogs(found: list[dict[str, Any]], who: dict[Any, Any]) -> list[dict[str, Any]]:
+    """The facts with a speaker on every dialog, ``unknown`` when nothing names them, and one fact
+    for a scene that the game lists once per player."""
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[Any, Any]] = set()
+    for f in found:
+        if f["kind"] == "dialog":
+            key = (f.get("file"), f.get("t"))
+            if key in seen:
+                continue
+            seen.add(key)
+            known = who.get(key) or {}
+            f = {**f, "speaker": f.get("speaker") or known.get("speaker") or UNKNOWN}
+            if f["speaker"] == UNKNOWN and (scene := condensed.scene(f.get("file"))):
+                f["scene"] = scene
+            if known.get("players"):
+                f["players"] = known["players"]
+        out.append(f)
+    return out
+
+
+def confirmed_deaths(
+    names: list[str], evs: list[dict[str, Any]], lines: list[dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """Which of the characters that a save calls dead the evening saw die: ``at``, the time in the
+    log, or ``lines``, the transcript lines that tell it by name."""
+    undone = combats.undone_from(evs)
+    died: dict[str, str] = {}
+    for e in condensed.deaths(evs):
+        if e["log"] not in undone or e["at"] <= undone[e["log"]]:
+            died[combats.name(e["data"].get("target") or e["data"].get("who"))] = e["at"]
+    told = [e for e in lines if _DEATH.search(e["text"])]
+    out: dict[str, dict[str, Any]] = {}
+    for n in names:
+        if n in died:
+            out[n] = {"when": died[n]}
+            continue
+        last = n.split()[-1] if n.split() else ""
+        said = "|".join(re.escape(w) for w in (n, last) if len(w) > 3)
+        ids = [e["id"] for e in told if re.search(rf"\b(?:{said})\b", e["text"], re.IGNORECASE)]
+        if said and ids:
+            out[n] = {"lines": ids[:5]}
+    return out
+
+
+def _dialog_times(
+    found: list[dict[str, Any]], evs: list[dict[str, Any]], until: Any
+) -> dict[tuple[str, Any], dict[str, Any]]:
+    """The dialogs of the log, by log line, with their fact. Both list the dialogs of a file in the
+    order they happened; the log may miss the first ones, a save those after it."""
+    undone = combats.undone_from(evs)
+    limit = intervals.iso_ms(until) if until else None
+    logged: dict[str, list[dict[str, Any]]] = {}
+    for e in evs:
+        if e["kind"] != "dialog_start" or (limit and e["at"] > limit):
+            continue
+        if e["log"] in undone and e["at"] > undone[e["log"]]:
+            continue
+        rows = logged.setdefault(condensed.dialog_file(e["data"].get("dialog")), [])
+        if rows and (_seconds(e["at"], intervals.parse(rows[-1]["at"])) or 0) < 3:
+            continue  # a scene, once per player
+        rows.append(e)
+    mine: dict[str, list[dict[str, Any]]] = {}
+    for f in found:
+        if f["kind"] == "dialog":
+            mine.setdefault(condensed.dialog_file(f.get("file")), []).append(f)
+    out = {}
+    for file, fs in mine.items():
+        rows = logged.get(file, [])
+        fs = sorted(fs, key=lambda f: f.get("t") or 0)
+        for f, e in zip(reversed(fs), reversed(rows), strict=False):
+            out[e["log"], e["n"]] = {"fact": f, "at": e["at"]}
+    return out
+
+
+def _log_rows(
+    evs: list[dict[str, Any]], found: list[dict[str, Any]], titles: dict[str, str], began: Any,
+    dialogs: dict[tuple[str, Any], dict[str, Any]],
+) -> list[dict[str, Any]]:  # fmt: skip
+    """The condensed log, its rows pointing at the facts they are about."""
+    fights = {}
+    steps: dict[tuple[str, str], str] = {}
+    for f in found:
+        if f["kind"] == "combat":
+            _, log, n = f["path"].split("/")
+            fights[log, int(n)] = {"fact": f["id"], "foes": f.get("foes") or []}
+        for step in f.get("step_ids") or []:
+            quest = f["path"].split("/")[2].replace("~1", "/").replace("~0", "~")
+            steps[quest, step] = f["id"]
+
+    def quest_text(quest: str, step: str) -> tuple[str, str | None] | None:
+        title = str(titles.get(quest) or "")
+        if quest.startswith(HIDDEN) or not title or title.startswith("%%%"):
+            return None
+        return title, steps.get((quest, step))
+
+    words = {k: f"{d['fact'].get('scene') or d['fact']['speaker']} [{d['fact']['id']}]"
+             for k, d in dialogs.items()}  # fmt: skip
+    rows = condensed.rows(evs, fights, quest_text, words)
+    for r in rows:
+        r["offset_s"] = round(_seconds(r["at"], began) or 0.0, 1)
+    return rows
+
+
 def previous_session(store: SessionStore, session: dict[str, Any]) -> str | None:
     """The id of the session with the number just below."""
     earlier = [s for s in store.sessions() if s["number"] < session["number"]]
@@ -333,6 +597,8 @@ def after_place(store: SessionStore, session: dict[str, Any]) -> str | None:
 
 def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> Material:
     """The material of a session; works without a transcript or a "before" snapshot."""
+    from bg3chronicles.write import drafts
+
     session = store.get(session_id)
     snaps = store.snapshots
     after_id, before_id = session.get("snapshot_after"), session.get("snapshot_before")
@@ -340,31 +606,42 @@ def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> M
         from bg3chronicles.write.journal import JournalError
 
         raise JournalError("journal_no_snapshot")
-
-    def load(sid: str | None) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-        if not sid:
-            return None, None
-        folder = snaps.path(sid)
-        text = _read(folder / "state_text.json")
-        return _read(folder / "state.json"), upgrade_state_text(text) if text else None
-
-    after, after_text = load(after_id)
-    if after is None:
+    last_save = _load(store, after_id)
+    if last_save is None:
         from bg3chronicles.write.journal import JournalError
 
         raise JournalError("snapshot_not_extracted", id=after_id)
-    before, before_text = load(before_id)
-    from bg3chronicles.write import drafts
+    after = last_save.state
+    saves = [*_between(store, session, last_save), last_save]
 
     last = previous_session(store, session)
-    found = facts(before, after, after_text, before_text)
     rec = session.get("recording") or {}
-    numbers = chronicle.summary(chronicle.events(store, session_id))
-    found = _numbered(found + log_facts(numbers, rec.get("start_time")))
-    by_dialog = {(f.get("file"), f.get("t")): f["id"] for f in found if f["kind"] == "dialog"}
+    # the times count from the recording, or from the start of the evening without one
+    start = rec.get("start_time") or (session.get("interval") or {}).get("start")
+    began = intervals.parse(start)
+    evs = chronicle.events(store, session_id)
+    merged = tr_mod.read_merged(store, session_id)
+    spoken = [{"id": ln["id"], "text": ln["text"]} for ln in (merged or {}).get("lines") or []]
+    found = _all_facts(_load(store, before_id) if before_id else None, saves, began)
+    found = _name_dialogs(found, _speakers(store, saves))
+    dead = [f["name"] for f in found if f["kind"] == "death"]
+    sure = confirmed_deaths(dead, evs, spoken)
+    found = [f | sure.get(f["name"], {}) if f["kind"] == "death" else f
+             for f in found if f["kind"] != "death" or f["name"] in sure]  # fmt: skip
+    dialogs = _dialog_times(found, evs, last_save.time)
+    exact = {id(d["fact"]): d["at"] for d in dialogs.values()}
+    for f in found:
+        offset = _seconds(f.pop("when", None) or exact.get(id(f)), began)
+        if offset is not None:
+            f["at"] = _clock(offset)
+    facts_of = {id(f): n for n, f in enumerate(found)}
+    order = {k: facts_of[id(d["fact"])] for k, d in dialogs.items()}
+    found = _numbered(found + log_facts(chronicle.summary(evs), start))
+    dialogs = {k: {"fact": found[n], "at": dialogs[k]["at"]} for k, n in order.items()}
+    offsets = {d["fact"]["id"]: _seconds(d["at"], began) for d in dialogs.values()}
+    by_dialog = {(f.get("file"), f.get("t")): f for f in found if f["kind"] == "dialog"}
 
     events: list[dict[str, Any]] = []
-    merged = tr_mod.read_merged(store, session_id)
     if merged is not None:
         data = timeline.build(store, session_id)
         for e in data["events"]:
@@ -384,13 +661,12 @@ def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> M
                     events.append(
                         {
                             "kind": "dialog",
-                            "offset_s": e["offset_s"],
-                            "fact": fact,
-                            "speaker": e.get("speaker"),
+                            "offset_s": offsets.get(fact["id"], e["offset_s"]),
+                            "fact": fact["id"],
+                            "speaker": fact["speaker"],
                             "place": e.get("place"),
                         }
                     )
-        began = intervals.parse(data["recording"]["start_time"])
         for f in found:
             when = intervals.parse(f["t"]) if f["kind"] == "combat" else None
             if when and began:
@@ -414,11 +690,14 @@ def build(store: SessionStore, session_id: str, cfg: CampaignConfig | None) -> M
         },
         facts=found,
         events=events,
+        log=_log_rows(evs, found, after.get("quest_titles") or {}, began, dialogs),
         previous=drafts.latest_text(store, last, "cronaca") if last else None,
         previous_highlights=highlights.read(store, last) if last else [],
         sources={
             "snapshot_before": before_id,
             "snapshot_after": after_id,
+            "snapshots_between": [s.id for s in saves[:-1]],
+            "deaths_unconfirmed": [n for n in dead if n not in sure],
             "recording_sha256": (merged or {}).get("source", {}).get("recording_sha256"),
             "transcript_lines": sum(1 for e in events if e["kind"] == "line"),
         },

@@ -261,7 +261,7 @@ def compare(
         a, b, ids = b, a, ids[::-1]
     (old, old_text), (new, new_text) = _states(store, ids[0]), _states(store, ids[1])
     changes = [
-        {k: v for k, v in f.items() if k not in ("id", "path", "file", "t")}
+        {k: v for k, v in f.items() if k not in ("id", *material.PROMPT_SKIP)}
         | {"sources": [{"diff": ids, "path": f["path"]}]}
         for f in material.facts(old, new, new_text, old_text)
     ]

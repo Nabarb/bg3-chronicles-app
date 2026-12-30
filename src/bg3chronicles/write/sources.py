@@ -1,7 +1,8 @@
 """Sources of a chronicle (M2-10): which claims cite the material they come from.
 
 The chronicle's template asks every point to end with its sources in square brackets, ids of
-transcript lines and of facts: ``[L0123]``, ``[F07]``, ``[L0123, L0130, F07]``. The validator
+transcript lines, of facts and of rows of the condensed log (M4-16): ``[L0123]``, ``[F07]``,
+``[L0123, E042, F07]``. The validator
 splits a chronicle into claims and checks each one:
 
 - a **claim** is a list item or a paragraph of the note's body, from its first ``##`` section
@@ -26,7 +27,7 @@ from typing import Any
 TARGET = 90.0  # percent of sourced claims a chronicle should reach (M2-10)
 
 _BRACKETS = re.compile(r"\[([^\[\]]*)\]|\(([^()]*)\)")
-_ID = re.compile(r"\b([LF])0*(\d+)\b")
+_ID = re.compile(r"\b([LFE])0*(\d+)\b")
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 _UNCERTAIN = re.compile(r"\(\s*\?\s*\)")
 _WIKILINK = re.compile(r"\[\[[^\]]*\]\]")
@@ -184,5 +185,6 @@ def check(text: str, lines: set[str] | list[str], facts: set[str] | list[str]) -
 
 
 def material_ids(material: dict[str, Any]) -> tuple[list[str], list[str]]:
-    """The transcript line ids and fact ids of a saved material file."""
-    return list(material.get("lines") or []), [f["id"] for f in material.get("facts") or []]
+    """The transcript line ids, and those of the facts and the log, of a saved material file."""
+    rows = [*(material.get("facts") or []), *(material.get("log") or [])]
+    return list(material.get("lines") or []), [r["id"] for r in rows]

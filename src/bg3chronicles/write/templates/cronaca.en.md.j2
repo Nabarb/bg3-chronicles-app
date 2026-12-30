@@ -7,12 +7,12 @@ You are the chronicler of a cooperative Baldur's Gate 3 campaign{% if session.ca
 ## The table
 {{ c.table_text(table) }}
 
-{{ c.source_rules() }}
+{{ c.source_rules(log) }}
 
 {{ y.chronicle_style(style) }}
 
 ## Sources in the chronicle
-Every bullet of the chronicle ends with its sources in square brackets: ids of transcript lines and facts, for example `[L0123]`, `[F07]` or `[L0123, L0130, F07]`. Use only ids that appear in the material. A bullet with no source gets *(?)*, like every uncertain fact.
+Every bullet of the chronicle ends with its sources in square brackets: ids of transcript lines, facts{% if log %} and rows of the game log, for example `[L0123]`, `[F07]` or `[L0123, E042, F07]`{% else %}, for example `[L0123]`, `[F07]` or `[L0123, L0130, F07]`{% endif %}. Use only ids that appear in the material. A bullet with no source gets *(?)*, like every uncertain fact.
 
 ## Structure of the note
 Write the note in Markdown, with no comments before or after:
@@ -43,7 +43,7 @@ place: <main place>
 ```
 
 {% if combats %}
-In the combats use only the numbers in the facts: never count or estimate your own. Tell the turning points from the transcript, briefly: the section completes the account above, it doesn't repeat it.
+In the combats use only the numbers in the facts and the game log: never count or estimate your own. Take the turning points from the log and the transcript (who went down, who got them up, the blow or the spell that decided it), briefly: the section completes the account above, it doesn't repeat it.
 
 {% endif %}
 {% if style.quotes %}In the highlights also put the table's best lines, quoted as they were said, with their source. {% else %}Don't quote the players: report what they said in your own words. {% endif %}Paraphrase the game's dialogs: a few words in quotes at most.
@@ -79,6 +79,11 @@ For names, companions, open threads and running gags; don't repeat its events.
 {{ facts_json }}
 ```
 
+{% if log %}
+## Game log
+{{ log }}
+
+{% endif %}
 {% if transcript %}
 ## Transcript
 {{ transcript }}

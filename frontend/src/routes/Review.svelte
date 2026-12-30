@@ -150,6 +150,7 @@
   // what a fact says, without its id and kind: values only, lists joined
   function describe(f: Fact): string {
     if (f.kind === 'combat' || f.kind === 'session_stats') return numbers(f)
+    if (f.kind === 'log') return [f.at, f.text, ...(f.reloaded ? [t('fact_field_reloaded')] : [])].join(' · ')
     const value = (v: unknown): string => {
       if (Array.isArray(v)) return v.map(value).join(' · ')
       if (v && typeof v === 'object') {
@@ -161,7 +162,7 @@
     }
     return Object.entries(f)
       .filter(([k]) => k !== 'id' && k !== 'kind')
-      .map(([, v]) => value(v))
+      .map(([k, v]) => (k === 'between' ? (v as string[]).join('–') : value(v)))
       .join(' · ')
   }
 
@@ -303,7 +304,7 @@
           <ul class="refs">
             {#each pick.refs as ref (ref)}
               {@const line = ref.startsWith('L') ? lines.get(refKey(ref)) : undefined}
-              {@const fact = ref.startsWith('F') ? factMap.get(refKey(ref)) : undefined}
+              {@const fact = !ref.startsWith('L') ? factMap.get(refKey(ref)) : undefined}
               <li>
                 {#if line}
                   <div class="refhead">

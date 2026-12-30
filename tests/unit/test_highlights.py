@@ -139,9 +139,12 @@ def test_times_without_a_recording(tmp_path: Path) -> None:
     """The fights of the log have their own time; other facts have none."""
     store, _ = TJ.session(tmp_path)
     bare = store.create(number=9, played_on="2026-12-20")["session_id"]
-    facts = [{"id": "F01", "kind": "combat", "t": "2026-12-20T21:00:00.000Z"},
-             {"id": "F02", "kind": "level_up"}]  # fmt: skip
-    assert moments.times(store, bare, facts) == {("F", 1): "2026-12-20T21:00:00.000Z"}
+    found = {"facts": [{"id": "F01", "kind": "combat", "t": "2026-12-20T21:00:00.000Z"},
+                       {"id": "F02", "kind": "level_up"}],
+             "log": [{"id": "E001", "at": "2026-12-20T21:00:05.000Z"}]}  # fmt: skip
+    assert moments.times(store, bare, found) == {
+        ("F", 1): "2026-12-20T21:00:00.000Z", ("E", 1): "2026-12-20T21:00:05.000Z",
+    }  # fmt: skip
     assert moments.extract(store, bare, reply(moment("A", "F01")), None) == (NOTE, {})
 
 
