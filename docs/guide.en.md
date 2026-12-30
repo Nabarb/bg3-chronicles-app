@@ -159,7 +159,7 @@ On the session page, **Journal** shows what the model will receive (the session'
 the saves, the transcript, the previous session's chronicle), with whom it will be written and
 the most it may cost; a paid model asks before sending. It writes the **chronicle** first, a
 factual account where each point cites the transcript line or the save fact it comes from, then
-the **chapter**, a comic prose retelling written from the chronicle. Every run keeps a new
+the **narrative**, the session told in prose, written from the chronicle. Every run keeps a new
 version: nothing is overwritten. Reading a chronicle shows how many of its points cite their
 sources (the goal is 90 %), the points without any and the ids the model made up. The journal's language is a campaign setting, separate from the
 interface's. A long session on a local model is summarised in blocks first. With the prompt
@@ -167,7 +167,7 @@ package, **Prepare the package** opens a folder: paste its files into any chat, 
 into `risposta.md` and choose **Import the reply**.
 
 **How do I review the journal?**
-**Review and edit**, under the drafts, shows the chronicle and the chapter side by side, any
+**Review and edit**, under the drafts, shows the chronicle and the narrative side by side, any
 version of each. Click the marker of a chronicle point (● with sources, ○ without) or an id
 such as `L0123` or `F07`: the panel on the right shows the transcript line, who said it and
 when, with a button to hear it and a link to the transcript, or the fact from the saves.
@@ -224,10 +224,10 @@ splitting at a time makes a new session with what came after.
 **Export**, at the top of the session page, lists what can go into the campaign's export folder
 (set it in **Campaign**; an Obsidian vault works well): the corrected transcript as a note and as
 subtitles, even before the journal is written; the chronicle, whose sources become links to the
-transcript lines; the chapter; the save note; one HTML page with chronicle and chapter for
+transcript lines; the narrative; the save note; one HTML page with chronicle and narrative for
 whoever wasn't there; the session's row in the campaign log's Sessions table, which leaves
 the rest of the log as you wrote it. Each shows its files and a preview before you export; existing files are
-replaced only if you say so. **For Discord** cuts the chapter (or the chronicle, without its
+replaced only if you say so. **For Discord** cuts the narrative (or the chronicle, without its
 source ids) into posts of at most 2000 characters, each with a copy button.
 
 **How do I transcribe a session?**

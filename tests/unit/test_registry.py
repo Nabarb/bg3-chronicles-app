@@ -61,7 +61,7 @@ def test_new_log_and_missing_section() -> None:
     fresh, change = R.update(None, VALUES, "en")
     assert change == "created"
     assert fresh.startswith("---\ntags: [bg3, campaign, log]\n---\n# Campaign log\n\n## Sessions\n")
-    assert "| # | Date | Place | Chronicle | Chapter | Save |" in fresh
+    assert "| # | Date | Place | Chronicle | Narrative | Save |" in fresh
     assert "| 02 | 2026-11-22 | Forgia \\| Adamantina | [[S02]] | n/a | [[Stato 02\\|s]] |" in fresh
     bare, change = R.update("# Log\n\ntext\n\n\n", VALUES, "it")
     assert change == "added"
@@ -70,6 +70,16 @@ def test_new_log_and_missing_section() -> None:
     empty, _ = R.update("## Sessions\nWe play on Fridays.\n## Other\n", VALUES, "en")
     assert empty.startswith("## Sessions\n\n| # | Date |")
     assert "| 02 |" in empty and "We play on Fridays.\n## Other" in empty
+
+
+def test_a_log_from_before_the_narrative() -> None:
+    """The English column was "Chapter" until v0.3 (M4-17): the same column, its header kept."""
+    fresh, _ = R.update(None, VALUES, "en")
+    for header in ("Chapter", "Narrative"):
+        log = fresh.replace("| Narrative |", f"| {header} |")
+        new, change = R.update(log, {**VALUES, "racconto": "[[Chapter II]]"}, "en")
+        assert change == "updated"
+        assert new == log.replace("[[S02]] | n/a |", "[[S02]] | [[Chapter II]] |")
 
 
 def test_odd_tables() -> None:

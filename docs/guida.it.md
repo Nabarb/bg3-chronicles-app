@@ -167,8 +167,8 @@ Nella pagina della sessione, **Diario** mostra che cosa riceverà il modello (i 
 sessione presi dai salvataggi, la trascrizione, la cronaca della sessione prima), con chi verrà
 scritto e quanto può costare al massimo; un modello a pagamento chiede conferma prima di inviare.
 Scrive prima la **cronaca**, un resoconto dei fatti in cui ogni punto cita la riga della
-trascrizione o il fatto del salvataggio da cui viene, poi il **capitolo**, un racconto comico in
-prosa scritto a partire dalla cronaca. Ogni scrittura tiene una nuova versione: niente viene
+trascrizione o il fatto del salvataggio da cui viene, poi il **racconto**, la sessione narrata
+in prosa, scritto a partire dalla cronaca. Ogni scrittura tiene una nuova versione: niente viene
 sovrascritto. Leggendo una cronaca vedi quanti dei suoi punti citano le fonti (l'obiettivo è il
 90 %), i punti che non ne hanno e gli id inventati dal modello. La lingua del diario è un'impostazione della campagna, separata da quella
 dell'interfaccia. Una sessione lunga con un modello locale viene prima riassunta a blocchi. Con il

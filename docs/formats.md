@@ -947,10 +947,11 @@ keys and drafts stay; reading, editing and exporting drafts keep working.
 
 The journal of a session is two notes in the campaign's journal language (`it` or `en`,
 `journal_language` in `campaign.toml`, independent of the interface): the **cronaca**, a factual
-chronicle where every bullet cites its sources, and the **racconto**, a prose chapter written
-from the chronicle. The writing instructions are Jinja templates in `write/templates/`
+chronicle where every bullet cites its sources, and the **racconto**, the session told in
+prose, written from the chronicle ("Narrative" in the English interface; one narrative is still a
+chapter, as in its file name `… Chapter IV - …`). The writing instructions are Jinja templates in `write/templates/`
 (`cronaca`, `racconto`, `blocco`, each `.it.md.j2` and `.en.md.j2`, with `common` macros), each
-with a `system` and a `user` block; `TEMPLATE_VERSION` (3) changes whenever their text does, and
+with a `system` and a `user` block; `TEMPLATE_VERSION` (6) changes whenever their text does, and
 every draft records it.
 
 **Material** (`write/material.py`) is what a run writes from:
@@ -1359,7 +1360,8 @@ language (`Diario campagna/Trascrizioni`, `Cronache`, `Racconto`, `Salvataggi` i
 - **Campaign log** (`bg3chronicles.export.registry`, M2-13; `Registro della campagna.md` in
   Italian): the session's row in the first table under the heading `Sessions`/`Sessioni`
   (levels 1–3). Columns are matched by header in either language (`#`, `Date`/`Data`,
-  `Place`/`Luogo`, `Transcript`/`Trascrizione`, `Chronicle`/`Cronaca`, `Chapter`/`Racconto`,
+  `Place`/`Luogo`, `Transcript`/`Trascrizione`, `Chronicle`/`Cronaca`, `Narrative`/`Racconto` (or `Chapter`,
+  as the app wrote until v0.3),
   `Save`/`Salvataggio`, …); others keep their cells. The row with the session's number is
   updated, else a row is inserted in number order. A cell the app has no value for keeps what it
   had (`n.d.`/`n/a` in a new row). Links go to the notes this export makes when they can be

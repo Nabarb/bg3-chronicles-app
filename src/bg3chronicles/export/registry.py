@@ -22,8 +22,8 @@ HEADERS: dict[str, Column] = {
     "session": "number", "data": "date", "date": "date", "luogo": "place", "place": "place",
     "trascrizione": "transcript", "transcript": "transcript", "cronaca": "cronaca",
     "chronicle": "cronaca", "racconto": "racconto", "capitolo": "racconto", "chapter": "racconto",
-    "story": "racconto", "salvataggio": "saves", "salvataggi": "saves", "save": "saves",
-    "saves": "saves", "save state": "saves",
+    "narrative": "racconto", "story": "racconto", "salvataggio": "saves",
+    "salvataggi": "saves", "save": "saves", "saves": "saves", "save state": "saves",
 }  # fmt: skip
 SECTIONS = ("sessioni", "sessions")
 _ROW = re.compile(r"^\s*\|.*\|\s*$")

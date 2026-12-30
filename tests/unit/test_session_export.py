@@ -270,7 +270,7 @@ def test_cli_without_drafts(tmp_path: Path) -> None:
     run("setup", "--ui-language", "en")
     code, out, err = run("session", "export", sid, "--campaign", str(store.root))
     assert code == 0, err
-    assert out.count("Skipped") == 3 and "There is no chapter yet." in out
+    assert out.count("Skipped") == 3 and "There is no narrative yet." in out
     _cfg(store, None)
     code, _, err = run("session", "export", sid, "--campaign", str(store.root))
     assert code == 1 and "export folder" in err.lower()

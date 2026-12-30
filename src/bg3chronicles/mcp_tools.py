@@ -351,7 +351,7 @@ _CAMPAIGN = facts._text("A campaign's id or name, from campaigns. Leave out for 
 _KIND = {
     "type": "string", "enum": list(drafts.KINDS),
     "description": "cronaca: the chronicle, every point with its sources (default). racconto: "
-    "the chapter, a story written from the chronicle.",
+    "the narrative, the session told as a story, written from the chronicle.",
 }  # fmt: skip
 
 

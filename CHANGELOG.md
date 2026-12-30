@@ -170,7 +170,7 @@ All notable changes to BG3 Chronicles. The format follows
   the next session's prompt. Rewriting the journal never changes them.
 - **Journal styles:** choose the tone the journal is written in. The ironic chronicler is the one from
   before; there are also a sober one and a serious epic one. Duplicate any of them to make your own:
-  tone, narrator, chapter length, quotes, swearing, running gags, spoilers and your own instructions.
+  tone, narrator, narrative length, quotes, swearing, running gags, spoilers and your own instructions.
   Each campaign has its style, a single draft can use another, and every draft says which one wrote
   it. The whole prompt can be read and copied before sending it.
 - **Facts on demand:** `bg3c facts` answers from the saves and the logs, without AI: approval and since
@@ -184,6 +184,9 @@ All notable changes to BG3 Chronicles. The format follows
 
 ### Changed
 
+- **"Chapter" is now "Narrative"** where the app names the kind of note written from the chronicle.
+  A single one is still a chapter: file names, properties and links stay, and notes and campaign
+  logs exported before are updated in place.
 - **AI switch:** the features that use a language model are behind one switch in Settings → AI
   features (`bg3c llm on|off`), off on a new install and on for whoever already used one. Off,
   nothing calls a model or offers to; settings, keys and journals stay.
