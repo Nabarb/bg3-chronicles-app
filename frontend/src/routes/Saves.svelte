@@ -1,7 +1,7 @@
 <script lang="ts">
   // Save browser (M1-16): the game's saves as a grid, Honour Mode filter, which ones the open
   // campaign already holds, one-click import with a session label. Grid or compact list (M1-24),
-  // the choice kept in localStorage. Zips dropped on the window
+  // the choice kept in config.toml. Zips dropped on the window
   // are handled by App (see imports.svelte.ts) and show up in the list of imports here.
   // A save already imported can be imported again: that regenerates its snapshot (M1-27).
   import { api, call, type Schemas } from '../lib/api/client'
@@ -9,6 +9,7 @@
   import JobCard from '../lib/components/JobCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import Thumbnail from '../lib/components/Thumbnail.svelte'
+  import { setup, updateConfig } from '../lib/config.svelte'
   import { report } from '../lib/errors.svelte'
   import { i18n, t } from '../lib/i18n.svelte'
   import { importSave, imports } from '../lib/imports.svelte'
@@ -24,11 +25,9 @@
 
   type Layout = 'grid' | 'list'
   const layouts: Layout[] = ['grid', 'list']
-  const LAYOUT_KEY = 'bg3c.saves.layout'
-  let layout = $state<Layout>(localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'grid')
+  const layout = $derived<Layout>(setup.status?.saves_layout ?? 'grid')
   function setLayout(value: Layout): void {
-    layout = value
-    localStorage.setItem(LAYOUT_KEY, value)
+    updateConfig({ saves_layout: value }).catch(report)
   }
 
   const shown = $derived(

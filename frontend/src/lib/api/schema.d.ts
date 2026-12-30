@@ -2900,6 +2900,12 @@ export interface components {
             logger_watch?: boolean | null;
             /** Mcp Enabled */
             mcp_enabled?: boolean | null;
+            /** Recording Consent */
+            recording_consent?: boolean | null;
+            /** Saves Layout */
+            saves_layout?: ("grid" | "list") | null;
+            /** Theme */
+            theme?: ("light" | "dark") | null;
             /** Ui Language */
             ui_language?: ("en" | "it") | null;
         };
@@ -5349,8 +5355,18 @@ export interface components {
              * @description An AI client may read the campaigns (M4-13)
              */
             mcp_enabled: boolean;
+            /**
+             * Recording Consent
+             * @description The recording reminder was accepted once
+             */
+            recording_consent: boolean;
             /** Savegames Dir */
             savegames_dir: string | null;
+            /**
+             * Saves Layout
+             * @enum {string}
+             */
+            saves_layout: "grid" | "list";
             /** Setup Done */
             setup_done: boolean;
             /**
@@ -5358,6 +5374,11 @@ export interface components {
              * @enum {string}
              */
             system_language: "en" | "it";
+            /**
+             * Theme
+             * @description None: follow Windows
+             */
+            theme: ("light" | "dark") | null;
             /**
              * Ui Language
              * @description None: follow Windows

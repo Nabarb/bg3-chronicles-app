@@ -1824,6 +1824,47 @@
             ],
             "title": "Mcp Enabled"
           },
+          "recording_consent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Consent"
+          },
+          "saves_layout": {
+            "anyOf": [
+              {
+                "enum": [
+                  "grid",
+                  "list"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saves Layout"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "enum": [
+                  "light",
+                  "dark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
           "ui_language": {
             "anyOf": [
               {
@@ -7744,6 +7785,11 @@
             "title": "Mcp Enabled",
             "type": "boolean"
           },
+          "recording_consent": {
+            "description": "The recording reminder was accepted once",
+            "title": "Recording Consent",
+            "type": "boolean"
+          },
           "savegames_dir": {
             "anyOf": [
               {
@@ -7754,6 +7800,14 @@
               }
             ],
             "title": "Savegames Dir"
+          },
+          "saves_layout": {
+            "enum": [
+              "grid",
+              "list"
+            ],
+            "title": "Saves Layout",
+            "type": "string"
           },
           "setup_done": {
             "title": "Setup Done",
@@ -7766,6 +7820,22 @@
             ],
             "title": "System Language",
             "type": "string"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "enum": [
+                  "light",
+                  "dark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: follow Windows",
+            "title": "Theme"
           },
           "ui_language": {
             "anyOf": [
@@ -7799,7 +7869,10 @@
           "mcp_enabled",
           "logger_watch",
           "logger_manual",
-          "compare_sync"
+          "compare_sync",
+          "theme",
+          "saves_layout",
+          "recording_consent"
         ],
         "title": "SetupStatus",
         "type": "object"

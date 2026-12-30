@@ -4,6 +4,7 @@
 import { api, call, type Schemas } from './api/client'
 import { report } from './errors.svelte'
 import { i18n, type Locale } from './i18n.svelte'
+import { theme, type ThemeMode } from './theme.svelte'
 
 export type SetupStatus = Schemas['SetupStatus']
 export type ConfigUpdate = Schemas['ConfigUpdate']
@@ -27,6 +28,8 @@ function apply(status: SetupStatus): SetupStatus {
   current = status
   const lang = status.ui_language ?? status.system_language
   if (lang !== i18n.locale) i18n.locale = lang
+  const mode = status.theme ?? 'system'
+  if (mode !== theme.mode) theme.mode = mode
   return status
 }
 
@@ -50,6 +53,16 @@ export async function setLanguage(locale: Locale): Promise<void> {
   i18n.locale = locale
   try {
     await updateConfig({ ui_language: locale })
+  } catch (err) {
+    report(err)
+  }
+}
+
+/** Change the theme at once and remember it in the configuration. */
+export async function setTheme(mode: ThemeMode): Promise<void> {
+  theme.mode = mode
+  try {
+    await updateConfig({ theme: mode === 'system' ? null : mode })
   } catch (err) {
     report(err)
   }

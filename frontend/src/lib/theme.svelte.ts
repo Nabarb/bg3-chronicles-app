@@ -1,15 +1,10 @@
-// Light and dark theme: `system` follows Windows; the choice is kept in localStorage.
+// Light and dark theme: `system` follows Windows; the choice is kept in
+// config.toml (see config.svelte.ts), because the app window forgets localStorage when it closes.
 export type ThemeMode = 'system' | 'light' | 'dark'
 
-const STORAGE = 'bg3c.theme'
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 
-function initial(): ThemeMode {
-  const saved = localStorage.getItem(STORAGE)
-  return saved === 'light' || saved === 'dark' ? saved : 'system'
-}
-
-let mode = $state<ThemeMode>(initial())
+let mode = $state<ThemeMode>('system')
 
 function apply(): void {
   const dark = mode === 'dark' || (mode === 'system' && media.matches)
@@ -25,8 +20,6 @@ export const theme = {
   },
   set mode(value: ThemeMode) {
     mode = value
-    if (value === 'system') localStorage.removeItem(STORAGE)
-    else localStorage.setItem(STORAGE, value)
     apply()
   },
 }

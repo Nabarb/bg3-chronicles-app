@@ -1135,6 +1135,9 @@ wizard starts; unknown keys are ignored.
 | `audio_language` | ISO 639-1 code of the recordings; absent: detected per track |
 | `ai_enabled` | the switch of the AI features (M4-10); absent: off, unless a provider, a model or an Anthropic key was already there |
 | `compare_sync` | a comparison's two JSON scroll together (M4-14); absent: yes |
+| `theme` | `light` or `dark`; absent: follow Windows |
+| `saves_layout` | `list`; absent: the saves as a grid |
+| `recording_consent` | the reminder shown before the first recording was accepted; absent: no |
 | `mcp_enabled` | AI clients may read the campaigns through the MCP server (M4-13); absent: no |
 | `llm_provider` | who writes the journal: `anthropic` (absent: default), `openai`, `ollama` or `export` (M2-08) |
 | `llm_model` | model id as the provider spells it; absent: the provider's default (none for Ollama) |

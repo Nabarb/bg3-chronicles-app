@@ -4,7 +4,7 @@
   import PageHeader from '../lib/components/PageHeader.svelte'
   import LlmSettings from '../lib/components/LlmSettings.svelte'
   import TranscriptionSettings from '../lib/components/TranscriptionSettings.svelte'
-  import { setLanguage, setup, updateConfig } from '../lib/config.svelte'
+  import { setLanguage, setTheme, setup, updateConfig } from '../lib/config.svelte'
   import { report } from '../lib/errors.svelte'
   import { i18n, t, type Locale } from '../lib/i18n.svelte'
   import { jobs, track } from '../lib/jobs.svelte'
@@ -68,7 +68,7 @@
   <h2>{t('settings_appearance')}</h2>
   <div class="row">
     <label class="label" for="theme">{t('settings_theme')}</label>
-    <select id="theme" bind:value={theme.mode}>
+    <select id="theme" value={theme.mode} onchange={(e) => setTheme(e.currentTarget.value as ThemeMode)}>
       {#each modes as m (m)}<option value={m}>{t(`theme_${m}`)}</option>{/each}
     </select>
   </div>

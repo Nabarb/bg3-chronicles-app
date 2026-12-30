@@ -93,6 +93,9 @@ class SetupStatus(BaseModel):
     logger_watch: bool = Field(description="Say when the logger is not recording (M4-04)")
     logger_manual: bool = Field(description="The user copies the logger's files by hand (M4-05)")
     compare_sync: bool = Field(description="A comparison's two JSON scroll together (M4-14)")
+    theme: Literal["light", "dark"] | None = Field(description="None: follow Windows")
+    saves_layout: Literal["grid", "list"]
+    recording_consent: bool = Field(description="The recording reminder was accepted once")
 
 
 class ConfigUpdate(BaseModel):
@@ -106,6 +109,9 @@ class ConfigUpdate(BaseModel):
     logger_watch: bool | None = None
     logger_manual: bool | None = None
     compare_sync: bool | None = None
+    theme: Literal["light", "dark"] | None = None
+    saves_layout: Literal["grid", "list"] | None = None
+    recording_consent: bool | None = None
 
 
 class McpSetup(BaseModel):

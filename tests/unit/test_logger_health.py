@@ -148,6 +148,25 @@ def test_scrolling_together_is_kept(tmp_path: Path) -> None:
         assert done["compare_sync"] is True
 
 
+def test_the_window_choices_are_kept(tmp_path: Path) -> None:
+    """Theme, layout of the saves and recording reminder: the window's own storage is lost."""
+    path = tmp_path / "config.toml"
+    c, _ = make(tmp_path, config_path=path)
+    with c:
+        got = c.get("/api/setup/status", headers=AUTH).json()
+        assert got["theme"] is None and got["saves_layout"] == "grid"
+        assert got["recording_consent"] is False
+        sent = {"theme": "dark", "saves_layout": "list", "recording_consent": True}
+        done = c.put("/api/setup/config", headers=AUTH, json=sent).json()
+        assert {k: done[k] for k in sent} == sent
+        kept = config.load(path)
+        assert (kept.theme, kept.saves_layout, kept.recording_consent) == ("dark", "list", True)
+        back = {"theme": None, "saves_layout": "grid"}
+        done = c.put("/api/setup/config", headers=AUTH, json=back).json()
+        assert {k: done[k] for k in back} == back and done["recording_consent"] is True
+        assert c.put("/api/setup/config", headers=AUTH, json={"theme": "x"}).status_code == 422
+
+
 def test_the_switch_is_kept(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
     assert Config().logger_watch

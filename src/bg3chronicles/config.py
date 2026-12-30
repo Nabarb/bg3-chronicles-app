@@ -67,6 +67,10 @@ class Config:
     # the AI features (M4-10); None: never chosen, see write.ai.enabled
     ai_enabled: bool | None = None
     compare_sync: bool = True  # the two JSON of a comparison scroll together (M4-14)
+    # the window forgets its browser storage at every start, so these are kept here
+    theme: str | None = None  # "light" or "dark"; None: follow Windows
+    saves_layout: str | None = None  # "list"; None: the grid
+    recording_consent: bool = False  # the reminder before the first recording was accepted
     mcp_enabled: bool = False  # an AI client may read the campaigns (M4-13, ADR-020)
     # writing (M2-08): None means the defaults (anthropic, its default model, local Ollama)
     llm_provider: str | None = None  # "anthropic", "openai", "ollama" or "export"
@@ -203,6 +207,9 @@ def _load(data: dict[str, Any]) -> Config:
         logger_watch=data.get("logger_watch") is not False,
         ai_enabled=data["ai_enabled"] if isinstance(data.get("ai_enabled"), bool) else None,
         compare_sync=data.get("compare_sync") is not False,
+        theme=data["theme"] if data.get("theme") in ("light", "dark") else None,
+        saves_layout="list" if data.get("saves_layout") == "list" else None,
+        recording_consent=data.get("recording_consent") is True,
         mcp_enabled=data.get("mcp_enabled") is True,
         llm_provider=data["llm_provider"] if data.get("llm_provider") in LLM_PROVIDERS else None,
         llm_model=_str(data.get("llm_model")),

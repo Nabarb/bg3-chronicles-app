@@ -44,6 +44,9 @@ def status(ctx: Ctx) -> dict[str, Any]:
         "logger_watch": cfg.logger_watch,
         "logger_manual": cfg.logger_manual,
         "compare_sync": cfg.compare_sync,
+        "theme": cfg.theme,
+        "saves_layout": cfg.saves_layout or "grid",
+        "recording_consent": cfg.recording_consent,
     }
     if game is not None:
         out["game"] = {
@@ -94,6 +97,12 @@ def update_config(req: ConfigUpdate, ctx: Ctx) -> dict[str, Any]:
         cfg.logger_manual = req.logger_manual is True
     if "compare_sync" in sent:
         cfg.compare_sync = req.compare_sync is not False
+    if "theme" in sent:
+        cfg.theme = req.theme
+    if "saves_layout" in sent:
+        cfg.saves_layout = "list" if req.saves_layout == "list" else None
+    if "recording_consent" in sent:
+        cfg.recording_consent = req.recording_consent is True
     ctx.save_config()
     return status(ctx)
 

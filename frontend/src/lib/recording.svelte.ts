@@ -3,11 +3,11 @@
 // elsewhere until its session page opens. The consent reminder is shown before the first import.
 import { ApiError, authHeaders, errorFromResponse, type JobView } from './api/client'
 import { campaignUrl, onSwitch } from './campaign.svelte'
+import { setup, updateConfig } from './config.svelte'
 import { report } from './errors.svelte'
 import { track } from './jobs.svelte'
 
 const TRACK = /^\d{1,3}-[^/\\:]{1,80}\.(aac|flac|ogg|opus|wav|m4a)$/i
-const CONSENT_KEY = 'bg3c.recording.consent'
 const MAX_CENTRAL = 4 << 20 // a Craig zip lists a handful of files
 
 /** Names of the files inside a zip, read from its central directory (zip64 included). */
@@ -58,10 +58,10 @@ export async function isCraigZip(file: File): Promise<boolean> {
 
 export const consent = {
   get given(): boolean {
-    return localStorage.getItem(CONSENT_KEY) === '1'
+    return setup.status?.recording_consent ?? false
   },
   give(): void {
-    localStorage.setItem(CONSENT_KEY, '1')
+    updateConfig({ recording_consent: true }).catch(report)
   },
 }
 
