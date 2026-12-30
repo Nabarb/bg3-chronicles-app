@@ -135,6 +135,19 @@ def test_route_and_switch(root: Path, tmp_path: Path) -> None:
         assert ctx.config.logger_watch is False
 
 
+def test_scrolling_together_is_kept(tmp_path: Path) -> None:
+    """The compare view's switch (M4-14): on unless turned off, kept in config.toml."""
+    path = tmp_path / "config.toml"
+    c, ctx = make(tmp_path, config_path=path)
+    with c:
+        assert c.get("/api/setup/status", headers=AUTH).json()["compare_sync"] is True
+        done = c.put("/api/setup/config", headers=AUTH, json={"compare_sync": False}).json()
+        assert done["compare_sync"] is False and ctx.config.compare_sync is False
+        assert config.load(path).compare_sync is False
+        done = c.put("/api/setup/config", headers=AUTH, json={"compare_sync": None}).json()
+        assert done["compare_sync"] is True
+
+
 def test_the_switch_is_kept(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
     assert Config().logger_watch

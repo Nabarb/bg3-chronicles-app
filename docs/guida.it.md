@@ -72,7 +72,9 @@ nuovo salvataggio con una nuova etichetta, per esempio `Sessione 02`.
 Apri **Confronto**. Propone gli ultimi due snapshot; cambia **A (prima)** e **B (dopo)** se ne
 vuoi altri, o scambiali con le frecce. In alto c'è il riepilogo (missioni completate, passaggi di
 livello, oggetti, flag, morti, giorni passati), sotto ogni modifica raggruppata per argomento.
-Scrivi nel filtro per trovare una missione, un oggetto o un personaggio.
+Scrivi nel filtro per trovare una missione, un oggetto o un personaggio. In fondo, **JSON
+affiancato** mostra i dati grezzi dei due salvataggi con le righe uguali alla stessa altezza; togli
+la spunta a **Scorri insieme** per muovere ogni lato da solo.
 
 ![Confronto](img/it-compare.jpg)
 

@@ -2888,6 +2888,8 @@ export interface components {
         ConfigUpdate: {
             /** Ai Enabled */
             ai_enabled?: boolean | null;
+            /** Compare Sync */
+            compare_sync?: boolean | null;
             /** Game Language */
             game_language?: string | null;
             /** Game Path */
@@ -5313,6 +5315,11 @@ export interface components {
             ai_enabled: boolean;
             /** Campaign */
             campaign: string | null;
+            /**
+             * Compare Sync
+             * @description A comparison's two JSON scroll together (M4-14)
+             */
+            compare_sync: boolean;
             /**
              * Detected Game
              * @description Game folder found by Steam or GOG

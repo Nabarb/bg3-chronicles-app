@@ -426,6 +426,7 @@
   "compare_json_at": "Section",
   "compare_json_changes": "{count} changed lines",
   "compare_json_same": "Same on both sides.",
+  "compare_json_sync": "Scroll together",
   "compare_json_missing": "Not present.",
   "compare_show_json": "JSON",
   "snapshot_tab_export": "Export",

@@ -1134,6 +1134,7 @@ wizard starts; unknown keys are ignored.
 | `transcription_device` | `cuda` or `cpu`; absent: `auto` (the NVIDIA GPU if ctranslate2 sees one) |
 | `audio_language` | ISO 639-1 code of the recordings; absent: detected per track |
 | `ai_enabled` | the switch of the AI features (M4-10); absent: off, unless a provider, a model or an Anthropic key was already there |
+| `compare_sync` | a comparison's two JSON scroll together (M4-14); absent: yes |
 | `mcp_enabled` | AI clients may read the campaigns through the MCP server (M4-13); absent: no |
 | `llm_provider` | who writes the journal: `anthropic` (absent: default), `openai`, `ollama` or `export` (M2-08) |
 | `llm_model` | model id as the provider spells it; absent: the provider's default (none for Ollama) |

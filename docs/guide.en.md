@@ -69,7 +69,9 @@ new label, for example `Session 02`.
 Open **Compare**. It proposes the last two snapshots; change **A (before)** and **B (after)**
 if you want others, or swap them with the arrows. On top you see the summary (quests completed,
 level-ups, items, flags, deaths, days passed), below every change grouped by topic. Type in the
-filter to find one quest, item or character.
+filter to find one quest, item or character. **JSON side by side**, at the bottom, shows the raw
+data of both saves with equal lines on the same row; untick **Scroll together** to move each side
+on its own.
 
 ![Compare](img/it-compare.jpg)
 

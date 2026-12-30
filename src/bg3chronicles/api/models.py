@@ -92,6 +92,7 @@ class SetupStatus(BaseModel):
     mcp_enabled: bool = Field(description="An AI client may read the campaigns (M4-13)")
     logger_watch: bool = Field(description="Say when the logger is not recording (M4-04)")
     logger_manual: bool = Field(description="The user copies the logger's files by hand (M4-05)")
+    compare_sync: bool = Field(description="A comparison's two JSON scroll together (M4-14)")
 
 
 class ConfigUpdate(BaseModel):
@@ -104,6 +105,7 @@ class ConfigUpdate(BaseModel):
     mcp_enabled: bool | None = None
     logger_watch: bool | None = None
     logger_manual: bool | None = None
+    compare_sync: bool | None = None
 
 
 class McpSetup(BaseModel):

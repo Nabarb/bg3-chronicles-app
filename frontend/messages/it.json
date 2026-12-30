@@ -426,6 +426,7 @@
   "compare_json_at": "Sezione",
   "compare_json_changes": "{count} righe diverse",
   "compare_json_same": "Uguale nei due snapshot.",
+  "compare_json_sync": "Scorri insieme",
   "compare_json_missing": "Non presente.",
   "compare_show_json": "JSON",
   "snapshot_tab_export": "Esporta",

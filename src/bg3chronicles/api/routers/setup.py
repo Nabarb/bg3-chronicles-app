@@ -43,6 +43,7 @@ def status(ctx: Ctx) -> dict[str, Any]:
         "mcp_enabled": cfg.mcp_enabled,
         "logger_watch": cfg.logger_watch,
         "logger_manual": cfg.logger_manual,
+        "compare_sync": cfg.compare_sync,
     }
     if game is not None:
         out["game"] = {
@@ -91,6 +92,8 @@ def update_config(req: ConfigUpdate, ctx: Ctx) -> dict[str, Any]:
         cfg.logger_watch = req.logger_watch is not False
     if "logger_manual" in sent:
         cfg.logger_manual = req.logger_manual is True
+    if "compare_sync" in sent:
+        cfg.compare_sync = req.compare_sync is not False
     ctx.save_config()
     return status(ctx)
 

@@ -184,6 +184,9 @@ All notable changes to BG3 Chronicles. The format follows
 
 ### Changed
 
+- **Comparing saves, JSON side by side:** equal lines stay on the same row, with a blank where a
+  save lacks the line, and the two sides scroll together. **Scroll together** turns that off; the
+  choice is remembered (`compare_sync` in `config.toml`).
 - **"Chapter" is now "Narrative"** where the app names the kind of note written from the chronicle.
   A single one is still a chapter: file names, properties and links stay, and notes and campaign
   logs exported before are updated in place.

@@ -1758,6 +1758,17 @@
             ],
             "title": "Ai Enabled"
           },
+          "compare_sync": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compare Sync"
+          },
           "game_language": {
             "anyOf": [
               {
@@ -7665,6 +7676,11 @@
             ],
             "title": "Campaign"
           },
+          "compare_sync": {
+            "description": "A comparison's two JSON scroll together (M4-14)",
+            "title": "Compare Sync",
+            "type": "boolean"
+          },
           "detected_game": {
             "anyOf": [
               {
@@ -7782,7 +7798,8 @@
           "ai_enabled",
           "mcp_enabled",
           "logger_watch",
-          "logger_manual"
+          "logger_manual",
+          "compare_sync"
         ],
         "title": "SetupStatus",
         "type": "object"
