@@ -951,7 +951,7 @@ chronicle where every bullet cites its sources, and the **racconto**, the sessio
 prose, written from the chronicle, the facts and the log ("Narrative" in the English interface; one narrative is still a
 chapter, as in its file name `… Chapter IV - …`). The writing instructions are Jinja templates in `write/templates/`
 (`cronaca`, `racconto`, `blocco`, each `.it.md.j2` and `.en.md.j2`, with `common` macros), each
-with a `system` and a `user` block; `TEMPLATE_VERSION` (7) changes whenever their text does, and
+with a `system` and a `user` block; `TEMPLATE_VERSION` (8) changes whenever their text does, and
 every draft records it.
 
 **Material** (`write/material.py`) is what a run writes from:
@@ -1039,8 +1039,8 @@ those counts, `target`, `unknown_refs` and `items` (every claim with `line`, `se
 
 **Styles (M4-11, ADR-021).** `journal/styles.json` of the campaign folder (`STYLES_SCHEMA_VERSION` 1)
 has the campaign's `default` style and the user's `styles` (`id`, `name`, `options`); the built-in
-`ironic`, `sober` and `epic` are in the app and not in the file. Options: `register` (`ironic`,
-`epic`, `dry`), `voice` (`narrator`, `witness`), `length` (`short`, `medium`, `long`), `quotes`,
+`ironic`, `wry`, `sober` and `epic` are in the app and not in the file. Options: `register` (`ironic`,
+`wry`, `epic`, `dry`), `voice` (`narrator`, `witness`), `length` (`short`, `medium`, `long`), `quotes`,
 `swearing`, `callbacks`, `avoid_spoilers` (booleans) and `extra` (at most 2000 characters). They change
 the parts of the prompts about tone (`style.*.md.j2`), never the structure, the citations or the rules
 of fidelity. The app does not write over a file it cannot read. Each entry of `drafts.json` keeps

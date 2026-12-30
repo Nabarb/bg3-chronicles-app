@@ -2,12 +2,13 @@
 // block keeps the line number the sources validator gives its claims. It builds data, never
 // HTML: the page renders it, so nothing in a draft can inject markup.
 
-export type Inline = { kind: 'text' | 'bold' | 'italic' | 'link' | 'ref'; text: string }
-export type BlockKind = 'front' | 'h1' | 'h2' | 'h3' | 'item' | 'quote' | 'rule' | 'blank' | 'row' | 'para'
+export type Inline = { kind: 'text' | 'bold' | 'italic' | 'link' | 'ref' | 'note'; text: string }
+export type BlockKind = 'front' | 'h1' | 'h2' | 'h3' | 'item' | 'quote' | 'rule' | 'blank' | 'row' | 'foot' | 'para'
 export type Block = { line: number; kind: BlockKind; depth: number; inline: Inline[]; raw: string }
 
-// **bold**, *italic*, [[wikilink]] or [[target|label]], and source ids such as L0123 or F07
-const TOKEN = /(\*\*[^*]+\*\*|\*[^*\s][^*]*?\*|\[\[[^\]]+\]\]|\b[LFE]\d{2,}\b)/g
+// **bold**, *italic*, [[wikilink]] or [[target|label]], a footnote's [^1], and source ids
+// such as L0123 or F07
+const TOKEN = /(\*\*[^*]+\*\*|\*[^*\s][^*]*?\*|\[\[[^\]]+\]\]|\[\^[^\]\s]+\]|\b[LFE]\d{2,}\b)/g
 
 export function inline(text: string): Inline[] {
   const out: Inline[] = []
@@ -18,6 +19,7 @@ export function inline(text: string): Inline[] {
     const tok = m[0]
     if (tok.startsWith('**')) out.push({ kind: 'bold', text: tok.slice(2, -2) })
     else if (tok.startsWith('[[')) out.push({ kind: 'link', text: tok.slice(2, -2).split('|').pop() ?? '' })
+    else if (tok.startsWith('[^')) out.push({ kind: 'note', text: tok.slice(2, -1) })
     else if (tok.startsWith('*')) out.push({ kind: 'italic', text: tok.slice(1, -1) })
     else out.push({ kind: 'ref', text: tok })
     last = at + tok.length
@@ -47,6 +49,8 @@ export function blocks(text: string): Block[] {
     if (head) return block(head[1].length === 1 ? 'h1' : head[1].length === 2 ? 'h2' : 'h3', head[2])
     if (s.startsWith('>')) return block('quote', s.replace(/^>\s?/, ''))
     if (s.startsWith('|')) return block('row', s)
+    const foot = s.match(/^(\[\^[^\]\s]+\]):\s*(.*)$/)
+    if (foot) return block('foot', `${foot[1]} ${foot[2]}`)
     const item = raw.match(/^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$/)
     if (item) return block('item', item[2], Math.floor(item[1].replace(/\t/g, '  ').length / 2))
     return block('para', s)

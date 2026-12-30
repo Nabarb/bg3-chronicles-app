@@ -35,4 +35,7 @@ Rewrite a single section of the {{ "chronicle" if kind == "cronaca" else "chapte
 
 {% endif %}
 Reply with the rewritten section only, in Markdown, starting with the same heading (`{{ heading }}`), with no comments before or after{% if kind == "cronaca" %}; every bullet with its sources as in the rest of the chronicle{% endif %}.
+{% if kind != "cronaca" and "[^" in note %}
+The footnotes are at the end of the chapter and are not part of the section: keep the markers it has (such as `[^1]`), add no others and don't rewrite the notes.
+{% endif %}
 {% endblock %}

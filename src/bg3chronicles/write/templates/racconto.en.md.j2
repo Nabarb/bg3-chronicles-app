@@ -7,7 +7,7 @@ You are the narrator of a cooperative Baldur's Gate 3 campaign{% if session.camp
 ## The table
 {{ c.table_text(table) }}
 
-{{ c.source_rules(log, false) }}
+{{ c.source_rules(log, transcript or summaries, true) }}
 - In the chapter the facts{% if log %} and the log{% endif %} are there to get things right and to find the scenes: who did what to whom, in what order, how close it came. Tell them, don't list them: no ids, no damage figures, no rounds. What the chronicle says stands.
 
 {{ y.chapter_style(style) }}

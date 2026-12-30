@@ -28,6 +28,7 @@ from bg3chronicles.write.material import PROMPT_SKIP, Material, _clock
 
 _HEADING = re.compile(r"^(#{2,3})\s+\S")
 _RULE = re.compile(r"^\s*(-{3,}|\*{3,}|_{3,})\s*$")
+_FOOTNOTE = re.compile(r"^\[\^[^\]\s]+\]:")  # the text of one, "[^1]: ..."
 EXCERPT_PAD = 40  # transcript events kept around the lines a chronicle section cites
 MAX_INSTRUCTION = 2_000
 
@@ -64,6 +65,14 @@ class Section:
         }
 
 
+def _trim(lines: list[str], start: int, end: int) -> int:
+    """The end without trailing blank lines and footnote texts: those belong to the whole
+    chapter, so rewriting its last section must not lose them."""
+    while end > start and (not lines[end - 1].strip() or _FOOTNOTE.match(lines[end - 1])):
+        end -= 1
+    return end
+
+
 def sections(text: str) -> list[Section]:
     lines = text.split("\n")
     i = 0
@@ -87,8 +96,7 @@ def sections(text: str) -> list[Section]:
     for k, (start, heading, level) in enumerate(found):
         end = found[k + 1][0] if k + 1 < len(found) else len(lines)
         end = min([end, *(r for r in stops if start < r < end)])
-        while end > start + 1 and not lines[end - 1].strip():
-            end -= 1
+        end = _trim(lines, start + 1, end)
         out.append(Section(k, heading, level, start, end))
     return out
 
@@ -120,7 +128,8 @@ def clean_reply(reply: str, heading: str) -> str:
         text = "\n".join(body).strip()
     if not _HEADING.match(text):
         text = f"{heading}\n\n{text}"
-    return text
+    lines = text.split("\n")  # the note keeps its footnotes: a copy here would double them
+    return "\n".join(lines[: _trim(lines, 1, len(lines))])
 
 
 def entry_of(store: SessionStore, session_id: str, file: str) -> dict[str, Any]:

@@ -60,6 +60,17 @@ def test_discord() -> None:
     assert S.discord("riga uno\nriga due", limit=10) == ["riga uno", "riga due"]
 
 
+def test_html_footnotes() -> None:
+    body = html.body("Text.[^1]\n[^1]: A *small* aside <b>.\n[^2]: Two.\n\n---\nEnd [L0001]")
+    assert body.split("\n") == [
+        "<p>Text.<sup>1</sup></p>",
+        '<p class="foot"><sup>1</sup> A <em>small</em> aside &lt;b&gt;.</p>',
+        '<p class="foot"><sup>2</sup> Two.</p>',
+        "<hr>",
+        '<p>End <span class="ref">[L0001]</span></p>',
+    ]
+
+
 def test_html_body() -> None:
     body = html.body(
         "---\ntags: [x]\n---\n# T <b>\n- a\n  - b\n- c\n\n> q\n\n---\n"

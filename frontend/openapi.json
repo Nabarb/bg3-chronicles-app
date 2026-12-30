@@ -8276,6 +8276,7 @@
           "register": {
             "enum": [
               "ironic",
+              "wry",
               "epic",
               "dry"
             ],

@@ -79,6 +79,16 @@ def test_replace_section_and_clean_reply() -> None:
     assert review.clean_reply("```\nsenza fine", "## X") == "## X\n\nsenza fine"
 
 
+def test_footnotes_stay_with_the_note() -> None:
+    notes = "[^1]: Una digressione.\n\n[^2]: Un'altra."
+    text = f"# T\n\n### Uno\nTesto.[^1]\n\n### Due\nAltro.[^2]\n\n{notes}\n\n---\nfine"
+    last = review.sections(text)[-1]
+    assert review.section_text(text, last) == "### Due\nAltro.[^2]"
+    reply = review.clean_reply(f"### Due\nNuovo.[^2]\n\n{notes}", "### Due")
+    assert reply == "### Due\nNuovo.[^2]"
+    assert review.replace_section(text, 1, reply) == text.replace("Altro.", "Nuovo.")
+
+
 def _with_drafts(tmp_path: Path) -> tuple[Any, str, material.Material]:
     store, sid = session(tmp_path)
     m = material.build(store, sid, campaign(store.root))
@@ -135,7 +145,11 @@ def test_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     en = review.prompt(m, "anthropic", "en", "racconto", CHAPTER, 0, None, CHRONICLE)
     assert "Rewrite a single section of the chapter" in en.user
     assert "## The session's chronicle" in en.user and "What to change" not in en.user
-    assert en.system == journal.render("racconto", "en", m, chronicle=CHRONICLE).system
+    chapter = journal.render("racconto", "en", m, chronicle=CHRONICLE, transcript="T").system
+    assert en.system == chapter and "footnotes" not in en.user
+    noted = CHAPTER + "\n[^1]: A note.\n"
+    en = review.prompt(m, "anthropic", "en", "racconto", noted, 0, None, CHRONICLE)
+    assert "don't rewrite the notes" in en.user
     with pytest.raises(review.ReviewError) as err:
         review.prompt(m, "anthropic", "it", "cronaca", CHRONICLE, 1, "x" * 2_001, None)
     assert err.value.code == "review_instruction_too_long"

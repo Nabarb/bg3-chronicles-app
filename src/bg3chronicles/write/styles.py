@@ -34,7 +34,7 @@ DEFAULT = "ironic"
 MAX_NAME = 60
 MAX_EXTRA = 2_000
 
-Register = Literal["ironic", "epic", "dry"]
+Register = Literal["ironic", "wry", "epic", "dry"]
 Voice = Literal["narrator", "witness"]
 Length = Literal["short", "medium", "long"]
 _CHOICES: dict[str, tuple[str, ...]] = {
@@ -99,6 +99,7 @@ BUILTIN: dict[str, Style] = {
     s.id: s
     for s in (
         Style("ironic", None, Options()),
+        Style("wry", None, Options(register="wry", avoid_spoilers=True)),
         Style("sober", None, Options(register="dry", length="short", swearing=False,
                                      callbacks=False, avoid_spoilers=True)),
         Style("epic", None, Options(register="epic", swearing=False, avoid_spoilers=True)),

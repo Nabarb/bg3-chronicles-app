@@ -12,7 +12,7 @@
 
   type Style = Schemas['JournalStyle']
 
-  const CHOICES = { register: ['ironic', 'epic', 'dry'], voice: ['narrator', 'witness'], length: ['short', 'medium', 'long'] } as const
+  const CHOICES = { register: ['ironic', 'wry', 'epic', 'dry'], voice: ['narrator', 'witness'], length: ['short', 'medium', 'long'] } as const
   const FLAGS = ['quotes', 'swearing', 'callbacks', 'avoid_spoilers'] as const
 
   let data = $state<Schemas['JournalStyles'] | null>(null)

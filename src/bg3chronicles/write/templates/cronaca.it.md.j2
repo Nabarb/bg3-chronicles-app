@@ -12,7 +12,14 @@ Sei il cronista di una campagna cooperativa di Baldur's Gate 3{% if session.camp
 {{ y.stile_cronaca(style) }}
 
 ## Fonti nella cronaca
-Ogni punto elenco della cronaca finisce con le sue fonti tra parentesi quadre: id delle righe della trascrizione{% if log %}, dei fatti e delle righe del log, per esempio `[L0123]`, `[F07]` o `[L0123, E042, F07]`{% else %} e dei fatti, per esempio `[L0123]`, `[F07]` o `[L0123, L0130, F07]`{% endif %}. Usa solo id che compaiono nel materiale. Un punto che non ha una fonte va segnato con *(?)*, come ogni fatto incerto.
+Ogni punto elenco della cronaca finisce con le sue fonti tra parentesi quadre: id delle righe della trascrizione{% if log %}, dei fatti e delle righe del log, per esempio `[L0123]`, `[F07]` o `[L0123, E042, F07]`{% else %} e dei fatti, per esempio `[L0123]`, `[F07]` o `[L0123, L0130, F07]`{% endif %}. Usa solo id che compaiono nel materiale. Non scrivere punti che non hanno una fonte. *(?)* segna un fatto incerto, che ha comunque la sua fonte.
+
+## Misura
+- Da 1.000 a 1.800 parole, meno se la serata è stata breve o tranquilla.
+- Un solo evento per punto, in una o due frasi, con le fonti di quell'evento.
+{% if log %}
+- Il log serve a confermare gli eventi, a metterli in ordine e a dire chi li ha compiuti: non trascriverlo turno per turno. Di uno scontro tieni i turni che hanno deciso qualcosa: una caduta, una rianimazione, una magia che ha cambiato la situazione, un incidente tra compagni.
+{% endif %}
 
 ## Struttura della nota
 Scrivi la nota in Markdown, senza commenti prima o dopo:

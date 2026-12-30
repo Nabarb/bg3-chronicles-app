@@ -34,7 +34,7 @@ def custom(**changes: Any) -> Style:
 
 
 def test_the_default_writes_as_before_the_styles(tmp_path: Path) -> None:
-    """The system prompts of template version 7, to the letter (up to 6 they were those from before
+    """The system prompts of template version 8, to the letter (up to 6 they were those from before
     the styles). A deliberate change to the ironic style changes these."""
     store, sid = TJ.session(tmp_path)
     m = material.build(store, sid, None)
@@ -44,10 +44,10 @@ def test_the_default_writes_as_before_the_styles(tmp_path: Path) -> None:
         for lang in ("en", "it")
     }
     assert got == {
-        ("cronaca", "en"): "2f382495ccd73fa9",
-        ("cronaca", "it"): "c9d1d9ddcee6586f",
-        ("racconto", "en"): "7e44485cf52d7804",
-        ("racconto", "it"): "e68446f72c68be7b",
+        ("cronaca", "en"): "e9d965790c1b6e47",
+        ("cronaca", "it"): "822133763e9bb456",
+        ("racconto", "en"): "f40b91de392b8da7",
+        ("racconto", "it"): "e9da36ff9fb5fde4",
     }
 
 
@@ -71,7 +71,7 @@ def test_no_option_touches_the_structure(tmp_path: Path, lang: str) -> None:
     seen = set()
     flags = ("quotes", "swearing", "callbacks", "avoid_spoilers")
     for reg, voice, *on in itertools.product(
-        ("ironic", "epic", "dry"), ("narrator", "witness"), *[(True, False)] * 4
+        ("ironic", "wry", "epic", "dry"), ("narrator", "witness"), *[(True, False)] * 4
     ):
         style = custom(register=reg, voice=voice, extra="Be {{ kind }}.",
                        **dict(zip(flags, on, strict=True)))  # fmt: skip
@@ -85,7 +85,7 @@ def test_no_option_touches_the_structure(tmp_path: Path, lang: str) -> None:
             )
             assert "\n\n\n" not in text
         seen.add(system("racconto", lang, m, style))
-    assert len(seen) == 96  # every option changes the chapter's prompt
+    assert len(seen) == 128  # every option changes the chapter's prompt
 
 
 @pytest.mark.parametrize("lang", ["it", "en"])
@@ -108,7 +108,38 @@ def test_options(tmp_path: Path, lang: str) -> None:
     # a section written again takes the tone of its note
     s = review.prompt(m, "anthropic", lang, "racconto", TJ.CHAPTER if hasattr(TJ, "CHAPTER")
                       else "# T\n\n### One\n\nText.", 0, None, "C", SOBER)  # type: ignore[arg-type]  # fmt: skip
-    assert s.system == system("racconto", lang, m, SOBER)
+    assert s.system == system("racconto", lang, m, SOBER, transcript="T")
+
+
+@pytest.mark.parametrize("lang", ["it", "en"])
+def test_the_wry_storyteller(tmp_path: Path, lang: str) -> None:
+    store, sid = TJ.session(tmp_path)
+    m = material.build(store, sid, None)
+    text = system("racconto", lang, m, BUILTIN["wry"])
+    ironic = system("racconto", lang, m, IRONIC)
+    own = {"it": ["colto e divagante", "Metà serio, metà ironico", "`[^1]`", "Esempio di tono",
+                  "narratore onnisciente non lo dà a vedere"],
+           "en": ["given to digression", "Half serious, half ironic", "`[^1]`",
+                  "Example of the tone", "omniscient narrator doesn't let on"]}[lang]  # fmt: skip
+    assert all(w in text and w not in ironic for w in own)
+    witness = system("racconto", lang, m, custom(register="wry", voice="witness"))
+    assert {"it": "onnisciente", "en": "omniscient"}[lang] not in witness
+    plain = system("racconto", lang, m, custom(register="wry", quotes=False, swearing=False))
+    assert {"it": "**Citazioni:**", "en": "**Quotes:**"}[lang] not in plain
+    assert {"it": "Nessuna parolaccia", "en": "No swear words"}[lang] in plain
+
+
+@pytest.mark.parametrize("lang", ["it", "en"])
+def test_the_chapter_knows_how_to_read_its_transcript(tmp_path: Path, lang: str) -> None:
+    store, sid = TJ.session(tmp_path)
+    m = material.build(store, sid, None)
+    rule = {"it": "- **Trascrizione**:", "en": "- **Transcript**:"}[lang]
+    rebuild = {"it": "Ricostruisci la sessione", "en": "Rebuild the session"}[lang]
+    assert rule not in system("racconto", lang, m, IRONIC)
+    for given in ({"transcript": "L0001 x"}, {"summaries": ["L0001 x"]}):
+        text = system("racconto", lang, m, IRONIC, **given)
+        assert rule in text and rebuild not in text  # the chronicle's order stands
+    assert rebuild in system("cronaca", lang, m, IRONIC)
 
 
 # --------------------------------------------------------------------------- the file
@@ -123,11 +154,11 @@ def test_file(tmp_path: Path) -> None:
     changed = styles.update(tmp_path, mine.id, "Clean", new)
     assert changed.options.extra == "One.\nTwo." and changed.fingerprint != mine.fingerprint
     assert styles.set_default(tmp_path, mine.id) == changed == styles.get(tmp_path, None)
-    assert [s.id for s in styles.styles(tmp_path)] == ["ironic", "sober", "epic", mine.id]
+    assert [s.id for s in styles.styles(tmp_path)] == ["ironic", "wry", "sober", "epic", mine.id]
     data = json.loads((tmp_path / "journal" / "styles.json").read_text("utf-8"))
     assert data["schema_version"] == 1 and data["default"] == mine.id
     styles.remove(tmp_path, mine.id)
-    assert styles.default(tmp_path) == IRONIC and len(styles.styles(tmp_path)) == 3
+    assert styles.default(tmp_path) == IRONIC and len(styles.styles(tmp_path)) == 4
 
 
 def test_refused(tmp_path: Path) -> None:
@@ -186,7 +217,9 @@ def test_a_draft_keeps_its_style(tmp_path: Path) -> None:
     mine = styles.duplicate(store.root, "sober", "Mine")
     backend, entries = write(store, sid, mine)
     m = material.build(store, sid, None)
-    assert [p.system for p in backend.prompts] == [system(k, "en", m, mine) for k in drafts.KINDS]
+    assert [p.system for p in backend.prompts] == [
+        system(k, "en", m, mine, transcript="T") for k in drafts.KINDS
+    ]
     assert all(e["style"] == mine.record() for e in entries)
     # changed and deleted since: the draft's own options are still there, for its sections too
     styles.update(store.root, mine.id, "Other", Options())
@@ -200,7 +233,7 @@ def test_a_draft_keeps_its_style(tmp_path: Path) -> None:
     again = TJ.FakeBackend()
     done = review.regenerate(store, sid, edited["file"], 0, None, m, p, again)
     assert done["style"] == mine.record()
-    assert again.prompts[0].system == system("racconto", "en", m, mine)
+    assert again.prompts[0].system == system("racconto", "en", m, mine, transcript="T")
     # a draft from before the styles was written by the default
     assert styles.recorded(None) == IRONIC
 
@@ -249,7 +282,7 @@ def test_api(tmp_path: Path, secrets: None, monkeypatch: pytest.MonkeyPatch) -> 
     assert c.get("/c/journal-styles", headers=AUTH).json()["error"]["code"] == "ai_disabled"
     ctx.config.ai_enabled, ctx.config.ui_language = True, "en"
     got = c.get("/c/journal-styles", headers=AUTH).json()
-    assert got["default"] == "ironic" and [s["builtin"] for s in got["styles"]] == [True] * 3
+    assert got["default"] == "ironic" and [s["builtin"] for s in got["styles"]] == [True] * 4
     new = c.post("/c/journal-styles", json={"source": "ironic", "name": "Clean"}, headers=AUTH)
     assert new.status_code == 201
     mine = new.json()

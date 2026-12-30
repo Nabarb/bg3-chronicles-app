@@ -1,5 +1,13 @@
 {# Il tono delle note, dalle opzioni di uno stile (M4-11). Versione: TEMPLATE_VERSION in write/journal.py #}
 {% macro stile_capitolo(s) -%}
+{% if s.register == "wry" %}
+{{ capitolo_divagante(s) }}
+{% else %}
+{{ capitolo(s) }}
+{% endif %}
+{%- endmacro %}
+
+{% macro capitolo(s) -%}
 {% set voci = {
   "ironic": {
     "narrator": "un narratore onnisciente, ironico e un po' pomposo, un cronista che prende sul serio la storia mentre gli eroi no. Passato remoto e imperfetto, terza persona.",
@@ -35,15 +43,7 @@
 {% if s.quotes and s.register != "ironic" %}
 - **Citazioni:** poche, brevi e vere, dal tavolo, in italiano, tra « », fedeli a ciò che è stato detto, dove reggono la scena. Correggi solo gli errori di trascrizione.
 {% endif %}
-{% if s.quotes and s.swearing %}
-- **Linguaggio:** quando riporti le parole dei giocatori, tienile come sono state dette, parolacce comprese, senza asterischi né sostituti educati.{% if s.register == "ironic" %} Il narratore resta letterario, ma ogni tanto può scivolare nella voce del tavolo per effetto comico. Una parolaccia deve arrivare come battuta finale, non riempire ogni riga.{% else %} Il narratore non dice parolacce.{% endif %}{{ "" }}
-{% elif s.quotes %}
-- **Linguaggio:** nessuna parolaccia in tutto il capitolo, anche se la cronaca o la trascrizione ne hanno. Quando riporti le parole dei giocatori scegli frasi che non ne contengono, o togli la parola con «[…]»: niente asterischi né sostituti educati. Per il resto tieni le frasi come sono state dette.
-{% elif s.swearing %}
-- **Linguaggio:** nessuna citazione dei giocatori: racconta ciò che hanno detto con le parole del narratore.{% if s.register == "ironic" %} Il narratore resta letterario, ma ogni tanto può scivolare nella voce del tavolo, parolacce comprese, per effetto comico. Una parolaccia deve arrivare come battuta finale, non riempire ogni riga.{% else %} Il narratore non dice parolacce.{% endif %}{{ "" }}
-{% else %}
-- **Linguaggio:** nessuna citazione dei giocatori: racconta ciò che hanno detto con le parole del narratore. Nessuna parolaccia in tutto il capitolo, anche se la cronaca o la trascrizione ne hanno.
-{% endif %}
+{{ linguaggio(s) }}
 {% if s.register == "ironic" %}
 - **Ritmo:** aperture solenni, battute in fondo ai paragrafi, frasi brevi dopo frasi lunghe. Uno o due momenti di quiete vera (una scena con un compagno) rendono il caos più divertente, ma vanno interrotti presto.
 {% elif s.register == "epic" %}
@@ -56,11 +56,72 @@
 {{ anticipazioni() }}
 {% endif %}
 {% if not s.callbacks %}
-- **Sessioni precedenti:** usale solo per la continuità; non riprenderne battute e tormentoni.
+{{ senza_tormentoni() }}
 {% endif %}
 - **Da evitare:** lunghi passi dei dialoghi del gioco (parafrasa; al massimo poche parole), spiegazioni delle meccaniche, {% if s.quotes and s.swearing %}ripulire il modo in cui parlano i giocatori, {% endif %}battute cattive su un giocatore.{% if s.register == "ironic" %} Si prendono in giro i personaggi e i dadi, non le persone.{% endif %}{{ "" }}
 - **Finale:** un breve epilogo che lascia la compagnia esattamente dove è finita la sessione{% if s.register == "ironic" %}, con un'ultima battuta{% if s.callbacks %} che richiama un tormentone{% endif %}{% endif %}.
 {{ aggiunte(s) }}
+{%- endmacro %}
+
+{# Il narratore divagante: metà serio, metà ironico, con le note a piè di pagina. Testo di Federico. #}
+{% macro capitolo_divagante(s) -%}
+{% set lunghezze = {"short": "Da 700 a 1.000", "medium": "Da 1.500 a 2.500", "long": "Da 3.000 a 4.000"} %}
+## Lo stile
+{% if s.voice == "narrator" %}
+- **Voce:** un narratore onnisciente, colto e divagante, che osserva il mondo con affetto e una certa rassegnazione. Terza persona, passato remoto e imperfetto. Può commentare e rivolgersi a chi legge, ma non partecipa agli eventi. {{ lunghezze[s.length] }} parole, in sezioni brevi con titoli `###`.
+{% else %}
+- **Voce:** un testimone senza nome che viaggia con la compagnia, colto e divagante, che osserva il mondo con affetto e una certa rassegnazione. Passato remoto e imperfetto. Dice «io», può commentare e rivolgersi a chi legge, ma non agisce, non parla agli eroi e non cambia gli eventi. {{ lunghezze[s.length] }} parole, in sezioni brevi con titoli `###`.
+{% endif %}
+- **Metà serio, metà ironico.** La posta in gioco è reale: morti, scelte e lealtà pesano. L'ironia nasce dalla distanza tra come vanno le leggende e come vanno le cose. Non annullare con una battuta un momento che conta: l'ironia può arrivare prima o dopo, mai sopra.
+- **Come si fa ridere:**
+  - prendi sul serio una premessa assurda e seguine la logica fino in fondo;
+  - racconta le catastrofi con calma e precisione, e i dettagli meschini con la cura dovuta alle catastrofi;
+  - parti da un'osservazione generale sul mondo e falla cadere su un caso molto concreto;
+  - tratta il Fato, la Morte, la magia e il buio come istituzioni con abitudini, orari e un pessimo carattere;
+  - metti la battuta in fondo alla frase e non spiegarla.
+- **Il caos del tavolo è materia prima.** Tiri falliti, bug ed equivoci entrano se fanno ridere o cambiano la scena, tradotti in fatti del mondo: un tiro fallito è un dispetto del Fato, un bug è una svista della realtà. Lascia fuori discussioni sulle regole e chiacchiere estranee al gioco.
+- **Note a piè di pagina:** da due a quattro, con la sintassi `[^1]`, ognuna di una o due frasi. Servono a una digressione che nel testo romperebbe il ritmo. Mettile alla fine del capitolo, prima della riga `---` finale.
+- **Umanità:** prendi in giro il destino, le istituzioni e la presunzione, mai chi soffre. Gli eroi sono spesso inadeguati e vanno avanti lo stesso: è questo il loro eroismo. Una o due scene di quiete vera, senza battute, con al massimo una frase lieve in chiusura.
+{% if s.quotes %}
+- **Citazioni:** da quattro a otto, brevi e vere, dal tavolo, in italiano, tra « », fedeli a ciò che è stato detto. Usale come battute di dialogo, nel punto in cui rendono di più. Correggi solo gli errori di trascrizione.
+{% endif %}
+{% if s.quotes and s.swearing %}
+- **Linguaggio:** tieni le parole dei giocatori come sono state dette, parolacce comprese, senza asterischi né sostituti educati. Il narratore non dice parolacce: il contrasto con chi le dice fa parte del comico.
+{% else %}
+{{ linguaggio(s) }}
+{% endif %}
+- **Ritmo:** alterna periodi ampi e frasi secche. Non chiudere ogni paragrafo con una battuta e non usare più di una similitudine per paragrafo. Nei momenti decisivi rallenta e togli gli ornamenti.
+- **Fedeltà:** gli eventi devono corrispondere alla cronaca. Le digressioni possono inventare osservazioni sul mondo, ma non trame, scelte, morti o fatti. Dove la fonte è incerta resta vago in un modo che si legga bene.
+{% if s.avoid_spoilers %}
+- **Anticipazioni:** chi legge sa solo ciò che la compagnia ha scoperto finora. {% if s.voice == "narrator" %}Il narratore onnisciente non lo dà a vedere: non{% else %}Non{% endif %} rivelare e non lasciar intuire ciò che il gioco ancora nasconde, i colpi di scena successivi o dove avrebbero portato altre scelte.
+{% endif %}
+{% if not s.callbacks %}
+{{ senza_tormentoni() }}
+{% endif %}
+- **Da evitare:** frasi, personaggi e tormentoni presi da libri esistenti; lunghi passi dei dialoghi del gioco (parafrasa; al massimo poche parole); spiegazioni delle meccaniche; {% if s.quotes and s.swearing %}ripulire il modo in cui parlano i giocatori; {% endif %}battute cattive su un giocatore.
+- **Finale:** un breve epilogo che lascia la compagnia esattamente dove è finita la sessione. Chiudi riprendendo un dettaglio minore apparso prima nel capitolo.
+
+### Esempio di tono
+Serve solo a mostrare il registro: non riusarne le frasi.
+
+> Le torce hanno un solo compito e lo svolgono bene, a condizione che qualcuno le accenda. Il chierico aveva con sé la torcia. Aveva anche, in linea di principio, l'intenzione. Il buio, che su queste distinzioni non si sofferma, lo uccise a metà della scala.
+{{ aggiunte(s) }}
+{%- endmacro %}
+
+{% macro linguaggio(s) -%}
+{% if s.quotes and s.swearing %}
+- **Linguaggio:** quando riporti le parole dei giocatori, tienile come sono state dette, parolacce comprese, senza asterischi né sostituti educati.{% if s.register == "ironic" %} Il narratore resta letterario, ma ogni tanto può scivolare nella voce del tavolo per effetto comico. Una parolaccia deve arrivare come battuta finale, non riempire ogni riga.{% else %} Il narratore non dice parolacce.{% endif %}{{ "" }}
+{% elif s.quotes %}
+- **Linguaggio:** nessuna parolaccia in tutto il capitolo, anche se la cronaca o la trascrizione ne hanno. Quando riporti le parole dei giocatori scegli frasi che non ne contengono, o togli la parola con «[…]»: niente asterischi né sostituti educati. Per il resto tieni le frasi come sono state dette.
+{% elif s.swearing %}
+- **Linguaggio:** nessuna citazione dei giocatori: racconta ciò che hanno detto con le parole del narratore.{% if s.register == "ironic" %} Il narratore resta letterario, ma ogni tanto può scivolare nella voce del tavolo, parolacce comprese, per effetto comico. Una parolaccia deve arrivare come battuta finale, non riempire ogni riga.{% else %} Il narratore non dice parolacce.{% endif %}{{ "" }}
+{% else %}
+- **Linguaggio:** nessuna citazione dei giocatori: racconta ciò che hanno detto con le parole del narratore. Nessuna parolaccia in tutto il capitolo, anche se la cronaca o la trascrizione ne hanno.
+{% endif %}
+{%- endmacro %}
+
+{% macro senza_tormentoni() -%}
+- **Sessioni precedenti:** usale solo per la continuità; non riprenderne battute e tormentoni.
 {%- endmacro %}
 
 {% macro stile_cronaca(s) -%}

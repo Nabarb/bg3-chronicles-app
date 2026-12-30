@@ -13,19 +13,23 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro regole_fonti(log, trascrizione=true) -%}
+{% macro regole_fonti(log, trascrizione=true, capitolo=false) -%}
 ## Come leggere il materiale
 - **Fatti** (blocco JSON): vengono dai salvataggi prima e dopo la sessione e sono certi. Ognuno ha un id (`F01`, `F02`...). I dialoghi del gioco dicono quale personaggio ha parlato e chi ha superato o fallito i tiri. I fatti `combat` e `session_stats` vengono dal log del gioco, certi come i salvataggi. Un `combat` con `reloaded` è stato giocato al tavolo, poi il salvataggio è stato ricaricato e lo scontro rifatto: le sue uccisioni e morti nella storia non sono avvenute. `at` dice quando è successo un fatto e `between` tra quali due momenti della serata, contati dall'inizio della registrazione. In un dialogo `speaker` è il personaggio a cui si parla e `players` chi ha parlato; con `unknown` dillo o lascia fuori il nome, non indovinarlo: `scene` è solo il nome del file del gioco.
-- **Morti**: i fatti `death` sono quelli confermati dal log del gioco o dal tavolo. Non scrivere che è morto qualcun altro se non lo dicono il log o la {{ "trascrizione" if trascrizione else "cronaca" }}.
+- **Morti**: i fatti `death` sono quelli confermati dal log del gioco o dal tavolo. Non scrivere che è morto qualcun altro se non lo dicono il log o la {{ "cronaca" if capitolo else "trascrizione" }}.
 {% if log %}
 - **Log del gioco**: ciò che il gioco ha registrato, in righe brevi in ordine di tempo, certo come i fatti. Ognuna ha un id (`E001`), il suo orario e, in uno scontro, il round (`r2`). `Annie: Fireball -> Ghoul 33, Nab 11; kills Ghoul` dice chi ha agito, con cosa, su chi, con quanti danni e con quale esito: i danni di un membro della compagnia a un altro sono un incidente del tavolo. `[F12]` rimanda al fatto di cui parla la riga. Le righe con `(reloaded)` sono state giocate e poi annullate da un caricamento.
 {% endif %}
 {% if trascrizione %}
 - **Trascrizione**: la chiamata vocale trascritta automaticamente, una riga per frase con il suo id (`L0001`), l'orario dall'inizio della registrazione e chi parla. Ha errori di trascrizione: nomi storpiati, parole inventate. Le battute in inglese del gioco lette ad alta voce sopravvivono spesso meglio del parlato italiano. Le righe `~ dialog` segnano i dialoghi del gioco nel loro momento stimato, le righe `~ combat` l'inizio di uno scontro nel suo momento esatto.
+{% if capitolo %}
+- La trascrizione serve per le citazioni e il tono: ordine degli eventi e nomi sono quelli della cronaca, anche dove la trascrizione li storpia.
+{% else %}
 - Ricostruisci la sessione in ordine. Collega le frasi confuse a luoghi, personaggi, missioni e dialoghi noti di Baldur's Gate 3 e usa i nomi canonici.
 {% endif %}
+{% endif %}
 - Separa tre piani: **eventi del gioco**, **decisioni dei giocatori** (cosa ha scelto il tavolo e perché) e **caos del tavolo** (battute, bug, tiri falliti, discussioni sulle regole, chiacchiere).
-- Attribuisci una frase o un'azione a un giocatore solo quando {% if trascrizione %}la trascrizione lo sostiene: le etichette di chi parla sono affidabili, ma{% else %}lo fa la cronaca:{% endif %} chi descrive un'azione non è sempre chi la compie. Altrimenti scrivi "la compagnia" o "qualcuno". I fatti dicono quale personaggio ha agito, non chi era alla tastiera.
+- Attribuisci una frase o un'azione a un giocatore solo quando {% if trascrizione %}{{ "la cronaca o la trascrizione lo sostengono" if capitolo else "la trascrizione lo sostiene" }}: le etichette di chi parla sono affidabili, ma{% else %}lo fa la cronaca:{% endif %} chi descrive un'azione non è sempre chi la compie. Altrimenti scrivi "la compagnia" o "qualcuno". I fatti dicono quale personaggio ha agito, non chi era alla tastiera.
 - Preferisci i fatti alle supposizioni. Non inventare classi, morti o scelte che nessuno ha detto.
 {%- endmacro %}
 

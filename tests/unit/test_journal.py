@@ -22,7 +22,7 @@ from tests.synth.transcriber import FakeTranscriber
 from tests.unit import test_timeline as TT
 
 # the template set of TEMPLATE_VERSION: change both when a template changes
-TEMPLATE_HASH = "17a9cfb405d2f7713bd09e839b2db358d569cd3cb9c13cf0354825de37f526f6"
+TEMPLATE_HASH = "3fce480fd10483ce6b3d3f33fa1ff0d3b449af204afa001e4d47970e1c1f08c6"
 
 BEFORE: dict[str, Any] = {
     "game_time_s": 1000,
@@ -208,7 +208,7 @@ def test_previous_chronicle(tmp_path: Path) -> None:
 def test_templates_are_versioned() -> None:
     """Changing a template changes what the drafts were written with: bump TEMPLATE_VERSION
     in write/journal.py and update TEMPLATE_HASH here."""
-    assert journal.TEMPLATE_VERSION == 7  # 7: the log, and the facts for the chapter (M4-16)
+    assert journal.TEMPLATE_VERSION == 8  # 8: the wry style, the chronicle's measure
     assert journal.template_hash() == TEMPLATE_HASH, journal.template_hash()
 
 

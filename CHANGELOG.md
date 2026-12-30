@@ -176,7 +176,8 @@ All notable changes to BG3 Chronicles. The format follows
   or say it is unknown. Models on your PC get a shorter version. A run costs a little more; the
   estimate includes it.
 - **Journal styles:** choose the tone the journal is written in. The ironic chronicler is the one from
-  before; there are also a sober one and a serious epic one. Duplicate any of them to make your own:
+  before; there are also a wry storyteller, half serious and half ironic, with footnotes, a sober one
+  and a serious epic one. Duplicate any of them to make your own:
   tone, narrator, narrative length, quotes, swearing, running gags, spoilers and your own instructions.
   Each campaign has its style, a single draft can use another, and every draft says which one wrote
   it. The whole prompt can be read and copied before sending it.

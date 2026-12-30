@@ -12,7 +12,14 @@ You are the chronicler of a cooperative Baldur's Gate 3 campaign{% if session.ca
 {{ y.chronicle_style(style) }}
 
 ## Sources in the chronicle
-Every bullet of the chronicle ends with its sources in square brackets: ids of transcript lines, facts{% if log %} and rows of the game log, for example `[L0123]`, `[F07]` or `[L0123, E042, F07]`{% else %}, for example `[L0123]`, `[F07]` or `[L0123, L0130, F07]`{% endif %}. Use only ids that appear in the material. A bullet with no source gets *(?)*, like every uncertain fact.
+Every bullet of the chronicle ends with its sources in square brackets: ids of transcript lines, facts{% if log %} and rows of the game log, for example `[L0123]`, `[F07]` or `[L0123, E042, F07]`{% else %}, for example `[L0123]`, `[F07]` or `[L0123, L0130, F07]`{% endif %}. Use only ids that appear in the material. Don't write bullets that have no source. *(?)* marks an uncertain fact, which still has its source.
+
+## Measure
+- 1,000 to 1,800 words, fewer if the evening was short or quiet.
+- One event per bullet, in one or two sentences, with the sources of that event.
+{% if log %}
+- The log is there to confirm events, put them in order and say who did them: don't transcribe it turn by turn. Of a fight keep the turns that decided something: someone going down or getting back up, a spell that changed the situation, an accident between companions.
+{% endif %}
 
 ## Structure of the note
 Write the note in Markdown, with no comments before or after:

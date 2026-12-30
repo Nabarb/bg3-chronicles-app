@@ -132,6 +132,7 @@
     {#if it.kind === 'bold'}<strong>{it.text}</strong>
     {:else if it.kind === 'italic'}<em>{it.text}</em>
     {:else if it.kind === 'link'}<span class="wikilink">{it.text}</span>
+    {:else if it.kind === 'note'}<sup>{it.text}</sup>
     {:else if it.kind === 'ref'}<button
         class="ref num"
         class:on={selected?.kind === kind && selected.line === line && selected.refs.length === 1 && selected.refs[0] === it.text}
@@ -310,6 +311,14 @@
   .line.quote {
     color: var(--muted);
     font-style: italic;
+  }
+  .line.foot {
+    color: var(--muted);
+    font-size: 0.9em;
+  }
+  sup {
+    line-height: 0;
+    color: var(--gold);
   }
   .line.row {
     font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;

@@ -537,6 +537,7 @@
   "cli_error_logger_write_failed": "Impossibile scrivere {path}: {detail}",
   "cli_write_style": "lo stile in cui scrivere: id o nome (predefinito: quello della campagna)",
   "cli_style_ironic": "Cronista ironico",
+  "cli_style_wry": "Narratore divagante",
   "cli_style_sober": "Sobrio",
   "cli_style_epic": "Epico serio",
   "cli_error_style_unknown": "Non c'è nessuno stile \"{style}\". Gli stili sono: {names}.",

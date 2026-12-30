@@ -1,9 +1,10 @@
 """A standalone HTML page from the journal's Markdown (M2-12): no scripts, no external files,
 the style inline, so it opens anywhere and can be sent as one file.
 
-Only what the journal templates produce is understood: headings, lists (nested by indent),
-quotes, rules, pipe tables, paragraphs, ``**bold**``, ``*italic*`` and ``[[wikilinks]]`` (their
-label as text). Everything is escaped first, so a draft cannot inject markup.
+Only what the journal templates produce is understood: headings, lists (nested by indent), quotes,
+rules, pipe tables, paragraphs, ``**bold**``, ``*italic*``, ``[[wikilinks]]`` (their label as text)
+and footnotes (``[^1]``, where the note has them). Everything is escaped first, so a draft cannot
+inject markup.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import re
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 _RULE = re.compile(r"^(-{3,}|\*{3,}|_{3,})$")
+_FOOTNOTE = re.compile(r"^\[\^([^\]\s]+)\]:\s*(.*)$")
 _TABLE_RULE = re.compile(r"^\|?(\s*:?-+:?\s*\|)+\s*(:?-+:?\s*)?$")
 
 STYLE = """
@@ -33,6 +35,8 @@ blockquote { margin: 1em 0; padding-left: 14px; border-left: 3px solid var(--lin
 hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
 table { border-collapse: collapse; margin: 1em 0; font-size: 0.9em; }
 td, th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+.foot { color: var(--muted); font-size: 0.85em; margin: 0.4em 0; }
+sup { line-height: 0; }
 .ref { color: var(--muted); font-size: 0.8em; }
 footer { margin-top: 48px; color: var(--muted); font-size: 0.85em; }
 """.strip()
@@ -43,6 +47,7 @@ def inline(text: str) -> str:
     out = re.sub(r"\[\[([^\]|]*\|)?([^\]]*)\]\]", r"\2", out)
     out = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", out)
     out = re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"<em>\1</em>", out)
+    out = re.sub(r"\[\^([^\]\s]+)\]", r"<sup>\1</sup>", out)
     # the chronicle's citations, quieter than the text
     return re.sub(
         r"\[((?:[LFE]\d+(?:\s*[-–]\s*[LFE]?\d+)?\s*[,;]?\s*)+)\]",  # noqa: RUF001
@@ -120,6 +125,9 @@ def body(markdown: str) -> str:
             close_para()
             level = min(len(m.group(1)), 4)
             out.append(f"<h{level}>{inline(m.group(2))}</h{level}>")
+        elif m := _FOOTNOTE.match(s):
+            close_para()
+            out.append(f'<p class="foot">{inline(f"[^{m.group(1)}] {m.group(2)}")}</p>')
         elif _RULE.match(s):
             close_para()
             out.append("<hr>")

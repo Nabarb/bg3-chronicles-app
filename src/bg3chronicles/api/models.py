@@ -999,7 +999,7 @@ class StyleOptions(BaseModel):
 
     model_config = ConfigDict(protected_namespaces=())
 
-    register_: Literal["ironic", "epic", "dry"] = Field(alias="register")
+    register_: Literal["ironic", "wry", "epic", "dry"] = Field(alias="register")
     voice: Literal["narrator", "witness"]
     length: Literal["short", "medium", "long"] = Field(description="Of the chapter")
     quotes: bool = Field(description="Short real quotes from the table")

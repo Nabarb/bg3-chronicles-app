@@ -13,19 +13,23 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro source_rules(log, transcript=true) -%}
+{% macro source_rules(log, transcript=true, chapter=false) -%}
 ## How to read the material
 - **Facts** (JSON block): they come from the saves before and after the session and are certain. Each has an id (`F01`, `F02`...). The game's dialogs say which character spoke and who passed or failed the rolls. `combat` and `session_stats` facts come from the game's own log, as exact as the saves. A `combat` marked `reloaded` was fought at the table, then the save was reloaded and it was fought again: its kills and deaths didn't happen in the story. `at` is when a fact happened and `between` the two moments of the evening it happened between, counted from the start of the recording. In a dialog, `speaker` is the character spoken to and `players` who did the talking; with `unknown`, say so or leave the name out, never guess it: `scene` is only the name of the game's file.
-- **Deaths**: the `death` facts are those the game's log or the table confirms. Don't write that anyone else died unless the log or the {{ "transcript" if transcript else "chronicle" }} says it.
+- **Deaths**: the `death` facts are those the game's log or the table confirms. Don't write that anyone else died unless the log or the {{ "chronicle" if chapter else "transcript" }} says it.
 {% if log %}
 - **Game log**: what the game recorded, in short rows in time order, as exact as the facts. Each has an id (`E001`), its time and, in a fight, its round (`r2`). `Annie: Fireball -> Ghoul 33, Nab 11; kills Ghoul` says who acted, with what, on whom, for how much damage and what came of it: damage to a party member by another is a table accident. `[F12]` points at the fact a row is about. Rows marked `(reloaded)` were played, then undone by a reload.
 {% endif %}
 {% if transcript %}
 - **Transcript**: the voice call, transcribed automatically, one line per sentence with its id (`L0001`), the time from the start of the recording and who speaks. It has transcription errors: mangled names, invented words. The game's English lines read aloud often survive better than table talk. The `~ dialog` lines mark the game's dialogs at their estimated moment, the `~ combat` lines the start of a fight at its exact one.
+{% if chapter %}
+- The transcript is there for quotes and tone: the order of events and the names are the chronicle's, even where the transcript mangles them.
+{% else %}
 - Rebuild the session in order. Match garbled lines to known Baldur's Gate 3 places, characters, quests and dialogs, and use the canonical names.
 {% endif %}
+{% endif %}
 - Keep three layers apart: **in-game events**, **player decisions** (what the table chose and why) and **table chaos** (jokes, bugs, failed rolls, rules arguments, chatter).
-- Attribute a line or an action to a player only when the {% if transcript %}transcript supports it: the speaker labels are reliable, but{% else %}chronicle does:{% endif %} a player describing an action is not always the one doing it. Otherwise write "the party" or "someone". The facts say which character acted, not who was at the keyboard.
+- Attribute a line or an action to a player only when the {% if transcript %}{{ "chronicle or the transcript" if chapter else "transcript" }} supports it: the speaker labels are reliable, but{% else %}chronicle does:{% endif %} a player describing an action is not always the one doing it. Otherwise write "the party" or "someone". The facts say which character acted, not who was at the keyboard.
 - Prefer the facts to guesswork. Don't invent classes, deaths or choices nobody stated.
 - The table may speak another language: quote players in the words they used, followed by a faithful English translation in brackets that keeps the register.
 {%- endmacro %}

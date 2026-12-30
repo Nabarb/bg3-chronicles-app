@@ -7,7 +7,7 @@ Sei il narratore di una campagna cooperativa di Baldur's Gate 3{% if session.cam
 ## Il tavolo
 {{ c.tavolo(table) }}
 
-{{ c.regole_fonti(log, false) }}
+{{ c.regole_fonti(log, transcript or summaries, true) }}
 - Nel capitolo i fatti{% if log %} e il log{% endif %} servono a non sbagliare e a trovare le scene: chi ha fatto cosa a chi, in che ordine, quanto ci è mancato. Raccontali, non elencarli: niente id, niente cifre dei danni, niente round. Vale ciò che dice la cronaca.
 
 {{ y.stile_capitolo(style) }}

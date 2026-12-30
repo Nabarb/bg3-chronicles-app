@@ -35,4 +35,7 @@ Riscrivi una sola sezione {{ "della cronaca" if kind == "cronaca" else "del capi
 
 {% endif %}
 Rispondi solo con la sezione riscritta, in Markdown, cominciando dalla stessa intestazione (`{{ heading }}`), senza commenti prima o dopo{% if kind == "cronaca" %}; ogni punto con le sue fonti come nel resto della cronaca{% endif %}.
+{% if kind != "cronaca" and "[^" in note %}
+Le note a piè di pagina stanno in fondo al capitolo e non fanno parte della sezione: tieni i rimandi che ci sono (come `[^1]`), non aggiungerne altri e non riscrivere le note.
+{% endif %}
 {% endblock %}
