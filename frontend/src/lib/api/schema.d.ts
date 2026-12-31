@@ -5561,7 +5561,7 @@ export interface components {
              * Register
              * @enum {string}
              */
-            register: "ironic" | "epic" | "dry";
+            register: "ironic" | "wry" | "epic" | "dry";
             /**
              * Swearing
              * @description As spoken; false: none in the notes
