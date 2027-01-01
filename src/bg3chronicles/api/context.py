@@ -21,6 +21,8 @@ from bg3chronicles.lookup import default_root
 from bg3chronicles.sessions.chronicle import default_root as chronicle_root
 from bg3chronicles.snapshots import SnapshotStore
 from bg3chronicles.transcribe.engine import Transcriber, WhisperTranscriber, gpu_count
+from bg3chronicles.write.styles import FILE as STYLES_FILE
+from bg3chronicles.write.styles import Library
 
 Describe = Callable[[Any], dict[str, Any] | None]
 
@@ -117,6 +119,12 @@ class AppContext:
     @transcriber.setter
     def transcriber(self, value: Transcriber) -> None:
         self._transcriber = value
+
+    @property
+    def styles(self) -> Library:
+        """The journal's styles, next to the settings (M4-15)."""
+        home = self.config_path.parent if self.config_path else self.data_root
+        return Library((home or config_mod.default_path().parent) / STYLES_FILE)
 
     def unload(self) -> None:
         """Forget a loaded Whisper model (before removing the engine)."""

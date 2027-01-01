@@ -1037,20 +1037,38 @@ those counts, `target`, `unknown_refs` and `items` (every claim with `line`, `se
 
 ### Review (`bg3chronicles.write.review`, M2-11)
 
-**Styles (M4-11, ADR-021).** `journal/styles.json` of the campaign folder (`STYLES_SCHEMA_VERSION` 1)
-has the campaign's `default` style and the user's `styles` (`id`, `name`, `options`); the built-in
-`ironic`, `wry`, `sober` and `epic` are in the app and not in the file. Options: `register` (`ironic`,
-`wry`, `epic`, `dry`), `voice` (`narrator`, `witness`), `length` (`short`, `medium`, `long`), `quotes`,
-`swearing`, `callbacks`, `avoid_spoilers` (booleans) and `extra` (at most 2000 characters). They change
-the parts of the prompts about tone (`style.*.md.j2`), never the structure, the citations or the rules
-of fidelity. The app does not write over a file it cannot read. Each entry of `drafts.json` keeps
-`style`: `id`, `name` (null when built in), `fingerprint` (of the options) and `options`, the style as
-it was then, used again when one of its sections is rewritten; entries without it were written before
-the styles, in `ironic`. The material file of a prompt package has the same `style`.
+**Styles (M4-11, M4-15; ADR-021, ADR-022).** The user's styles are the same for every campaign:
+`styles.json` next to `config.toml` (`STYLES_SCHEMA_VERSION` 2) has `styles`, each with `id`, `name`,
+`language`, `options` and `texts`. The built-in `ironic`, `wry`, `volo`, `sober` and `epic` are in the app
+and not in the file. Options: `register` (`ironic`, `wry`, `volo`, `epic`, `dry`), `voice` (`narrator`,
+`witness`), `length` (`short`, `medium`, `long`), `quotes`, `swearing`, `callbacks`, `avoid_spoilers`
+(booleans) and `extra` (at most 2000 characters): they choose among the app's ready passages
+(`style.*.md.j2`). `texts` are the passages in the user's words, by note (`cronaca`, `racconto`) and
+passage: `{"text", "base"}`, at most 8000 characters, an empty one leaves the passage out; `base` is the
+fingerprint of the app's passage it replaced, to tell when that changes. In a text `{campaign}` and
+`{chapter}` (`{campagna}`, `{capitolo}`) become the campaign's name and the chapter's number.
 
-API, under `/api/campaigns/{c}`: `GET`/`POST /journal-styles`, `PUT`/`DELETE /journal-styles/{id}`,
-`PUT /journal-style` (the campaign's); `style` in the requests that write, and
-`GET /sessions/{id}/journal/prompt?kind=&style=` for the whole prompt. They need the AI on.
+In the templates `{% call passage("rhythm") %}…{% endcall %}` marks a passage; what no mark surrounds
+cannot be replaced (`style_text_locked`): in the chronicle the sources, the rules for reading the
+material, the structure and the highlights. In the chapter every instruction is a passage, so the app
+writes the frontmatter, the closing rule and the link to the chronicle itself (`journal.frame`),
+taking away any the model wrote.
+
+A campaign keeps its default only: `journal/style.json`, `{"schema_version": 1, "default": "<id>"}`
+(`STYLE_CHOICE_SCHEMA_VERSION`). `journal/styles.json` is from before M4-15 (schema 1, the styles of one
+campaign): they join the library the first time the campaign's style is read, without doubles, and the
+file is left as it is. The app does not write over a file it cannot read.
+
+Each entry of `drafts.json` keeps `style`: `id`, `name` (null when built in), `fingerprint` (of options
+and texts), `language`, `options` and `texts`, the style as it was then, used again when one of its
+sections is rewritten; entries without it were written before the styles, in `ironic`. The material file
+of a prompt package has the same `style`.
+
+API: `GET`/`POST /api/journal-styles`, `PUT`/`DELETE /api/journal-styles/{id}`, `POST
+/api/journal-styles/document` (the prompts of a style, passage by passage, for the editor); under
+`/api/campaigns/{c}`: `GET /journal-styles` (with the campaign's default), `PUT /journal-style` (to choose
+it), `style` in the requests that write, and `GET /sessions/{id}/journal/prompt?kind=&style=` for the
+whole prompt. They need the AI on.
 
 **Highlights (M4-09).** In the same reply, after the note, the model proposes three to five moments as
 JSON between `<highlights>` and `</highlights>`: `title`, `tag` (`funny`, `epic`, `drama`, `fail`),

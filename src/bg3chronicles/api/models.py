@@ -999,7 +999,7 @@ class StyleOptions(BaseModel):
 
     model_config = ConfigDict(protected_namespaces=())
 
-    register_: Literal["ironic", "wry", "epic", "dry"] = Field(alias="register")
+    register_: Literal["ironic", "wry", "volo", "epic", "dry"] = Field(alias="register")
     voice: Literal["narrator", "witness"]
     length: Literal["short", "medium", "long"] = Field(description="Of the chapter")
     quotes: bool = Field(description="Short real quotes from the table")
@@ -1014,11 +1014,18 @@ class DraftStyle(BaseModel):
 
     id: str
     name: str | None = Field(description="null: built in, named by the interface")
-    fingerprint: str = Field(description="Of the options")
+    fingerprint: str = Field(description="Of the options and the texts")
     options: StyleOptions
 
 
+StyleLanguage = Literal["it", "en"]
+# by note, then by passage
+StyleTexts = dict[Literal["cronaca", "racconto"], dict[str, str]]
+
+
 class JournalStyle(DraftStyle):
+    language: StyleLanguage | None = Field(description="Of the texts; null: the app's styles")
+    texts: StyleTexts = Field(description="The passages in the user's words")
     builtin: bool = Field(description="Fixed: duplicate it to change it")
 
 
@@ -1030,14 +1037,43 @@ class JournalStyles(BaseModel):
 StyleName = Field(min_length=1, max_length=60)
 
 
-class StyleCopy(BaseModel):
-    source: str = Field(description="The id of the style to start from")
+class StyleLibrary(BaseModel):
+    styles: list[JournalStyle]
+    unread: list[str] = Field(description="Campaigns whose own styles could not be read")
+
+
+class StyleNew(BaseModel):
     name: str = StyleName
+    source: str | None = Field(None, description="The style to copy; null: the app's default tone")
+    language: StyleLanguage | None = Field(None, description="null: the interface's")
 
 
 class StyleEdit(BaseModel):
     name: str = StyleName
     options: StyleOptions
+    language: StyleLanguage
+    texts: StyleTexts = Field(default_factory=dict)
+
+
+class StyleDraft(BaseModel):
+    """A style as it is in the editor, maybe not saved."""
+
+    options: StyleOptions
+    language: StyleLanguage
+    style: str | None = None
+
+
+class StylePassage(BaseModel):
+    key: str | None = Field(description="null: locked")
+    text: str = Field(description="The app's")
+    options: list[str] = Field(description="The options that choose it")
+    outdated: bool = Field(description="The app's has changed since the user replaced it")
+
+
+class StyleDocument(BaseModel):
+    cronaca: list[StylePassage]
+    racconto: list[StylePassage]
+    unused: list[str] = Field(description="Options that change nothing with this tone")
 
 
 class StyleChoice(BaseModel):

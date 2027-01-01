@@ -22,7 +22,7 @@ from tests.synth.transcriber import FakeTranscriber
 from tests.unit import test_timeline as TT
 
 # the template set of TEMPLATE_VERSION: change both when a template changes
-TEMPLATE_HASH = "3fce480fd10483ce6b3d3f33fa1ff0d3b449af204afa001e4d47970e1c1f08c6"
+TEMPLATE_HASH = "7884c0ef8a749b1dcd0c6c4896c64332769844e48606132c5bd2b78a5fd74d48"
 
 BEFORE: dict[str, Any] = {
     "game_time_s": 1000,
@@ -208,7 +208,7 @@ def test_previous_chronicle(tmp_path: Path) -> None:
 def test_templates_are_versioned() -> None:
     """Changing a template changes what the drafts were written with: bump TEMPLATE_VERSION
     in write/journal.py and update TEMPLATE_HASH here."""
-    assert journal.TEMPLATE_VERSION == 8  # 8: the wry style, the chronicle's measure
+    assert journal.TEMPLATE_VERSION == 9  # 9: passages, Volo, the chapter's frame is the app's
     assert journal.template_hash() == TEMPLATE_HASH, journal.template_hash()
 
 
@@ -232,7 +232,7 @@ def test_render(tmp_path: Path, lang: journal.Language) -> None:
     bare = journal.render("cronaca", lang, m)
     assert "L0001" not in bare.user
     r = journal.render("racconto", lang, m, chronicle="THE CHRONICLE", transcript="T")
-    assert "THE CHRONICLE" in r.user and f"[[{names['cronaca']}]]" in r.system
+    assert "THE CHRONICLE" in r.user and "[[" not in r.system  # the app adds it
     assert ("Capitolo IV" if lang == "it" else "Chapter IV") in r.system
     rs = journal.render("racconto", lang, m, chronicle="C", summaries=["SUM"])
     assert "SUM" in rs.user
@@ -503,3 +503,24 @@ def test_sources_report(tmp_path: Path) -> None:
     with pytest.raises(journal.JournalError, match="sources_no_material"):
         journal.report(store, sid, "cronaca.v001.md")
     assert drafts.read_material(store, sid, "../session.json") is None
+
+
+@pytest.mark.parametrize("lang", ["it", "en"])
+def test_the_app_frames_the_chapter(lang: Any) -> None:
+    """Whatever a style asks for, the chapter has what the exports read (M4-15)."""
+    data = {"session": {"number": 4, "label": None, "played_on": "2026-12-03", "campaign": "C"},
+            "state": {"place": "Rosy: morn"}}  # fmt: skip
+    place, link, title = {
+        "it": ("luogo", "*Cronaca della sessione:*", "Capitolo"),
+        "en": ("place", "*Session chronicle:*", "Chapter"),
+    }[lang]
+    plain = journal.frame("Once.[^1]\n\n[^1]: A note.", data, lang)
+    assert plain.startswith("---\ntags: [bg3, ") and f'\n{place}: "Rosy: morn"\n' in plain
+    assert f"\n---\n# {title} IV\n\nOnce.[^1]\n\n[^1]: A note.\n\n---\n{link} [[" in plain
+    # written by the model all the same, before or after its notes, or in a fence: only once
+    assert journal.frame(plain, data, lang) == plain
+    assert journal.frame(f"```markdown\n{plain}```", data, lang) == plain
+    other = f"---\nx: 1\n---\n# {title} IV\n\nOnce.[^1]\n\n---\n{link} [[x]]\n\n[^1]: A note."
+    assert journal.frame(other, data, lang) == plain
+    bare = journal.frame("# T\n\nA.\n\n---\n\nB.", {**data, "state": None}, lang)
+    assert f"{place}:" not in bare and "A.\n\n---\n\nB." in bare

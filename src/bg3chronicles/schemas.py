@@ -29,5 +29,6 @@ TIMELINE_SCHEMA_VERSION = 1  # sessions/<id>/timeline.json (M2-07)
 EVENTS_SCHEMA_VERSION = 2
 CORRECTIONS_SCHEMA_VERSION = 1  # sessions/<id>/transcript/corrections.json (M2-06)
 HIGHLIGHTS_SCHEMA_VERSION = 1  # sessions/<id>/highlights.json, what the user kept (M4-09)
-STYLES_SCHEMA_VERSION = 1  # journal/styles.json of the campaign (M4-11)
+STYLES_SCHEMA_VERSION = 2  # styles.json next to config.toml (M4-15); 1 was the campaign's
+STYLE_CHOICE_SCHEMA_VERSION = 1  # journal/style.json of the campaign (M4-15)
 DRAFTS_SCHEMA_VERSION = 1  # sessions/<id>/drafts/drafts.json and material files (M2-09)

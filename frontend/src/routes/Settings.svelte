@@ -2,9 +2,10 @@
   import { api, ApiError, call, type JobView, type Schemas } from '../lib/api/client'
   import JobCard from '../lib/components/JobCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
+  import JournalStyles from '../lib/components/JournalStyles.svelte'
   import LlmSettings from '../lib/components/LlmSettings.svelte'
   import TranscriptionSettings from '../lib/components/TranscriptionSettings.svelte'
-  import { setLanguage, setTheme, setup, updateConfig } from '../lib/config.svelte'
+  import { ai, setLanguage, setTheme, setup, updateConfig } from '../lib/config.svelte'
   import { report } from '../lib/errors.svelte'
   import { i18n, t, type Locale } from '../lib/i18n.svelte'
   import { jobs, track } from '../lib/jobs.svelte'
@@ -123,6 +124,7 @@
 <TranscriptionSettings />
 
 <LlmSettings />
+{#if ai.on}<JournalStyles />{/if}
 
 <section class="card">
   <h2>{t('settings_diagnostics')}</h2>

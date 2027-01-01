@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import json
 import os
 import re
 import threading
@@ -33,14 +34,14 @@ from bg3chronicles.campaign.config import CampaignConfig
 from bg3chronicles.jobs import CancelToken, Job, ProgressFn, no_progress
 from bg3chronicles.sessions import transcript as tr_mod
 from bg3chronicles.sessions.store import SessionStore
-from bg3chronicles.write import drafts, moments, package, pricing, sources, styles
+from bg3chronicles.write import drafts, moments, package, passages, pricing, sources, styles
 from bg3chronicles.write.drafts import Kind
 from bg3chronicles.write.llm import LLMBackend, Prompt, Reply
 from bg3chronicles.write.material import Material
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 # bump when a template changes; the test of the hash below fails until it is bumped
-TEMPLATE_VERSION = 8
+TEMPLATE_VERSION = 9
 Language = Literal["it", "en"]
 LANGUAGES: tuple[Language, ...] = ("it", "en")
 Step = Literal["blocco", "cronaca", "racconto", "sezione"]
@@ -90,7 +91,7 @@ def template_hash() -> str:
 @functools.cache
 def _env() -> jinja2.Environment:
     """One for the app: it keeps the compiled templates."""
-    return jinja2.Environment(
+    env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(TEMPLATES),
         autoescape=False,  # Markdown, not HTML
         trim_blocks=True,
@@ -98,6 +99,8 @@ def _env() -> jinja2.Environment:
         keep_trailing_newline=False,
         undefined=jinja2.StrictUndefined,
     )
+    env.globals["passage"] = passages.mark
+    return env
 
 
 def roman(n: int) -> str:
@@ -151,11 +154,13 @@ def render(
     block: tuple[int, int] | None = None,
     style: styles.Style = styles.BUILTIN[styles.DEFAULT],
     provider: pricing.Provider = "anthropic",
+    marked: bool = False,
     **extra: Any,
 ) -> Prompt:
     """The prompt of one step. ``sezione`` (one section of a note, M2-11) has no system block of
     its own: it takes the one of its note, ``extra["kind"]``. ``style`` sets the tone (M4-11),
-    ``provider`` how much of the log and, for the chapter, of the facts there is room for."""
+    with the passages the user wrote (M4-15); ``provider`` how much of the log and, for the
+    chapter, of the facts there is room for. ``marked`` keeps the marks of the passages."""
     env = _env()
     kind: Kind = "racconto" if "racconto" in (step, extra.get("kind")) else "cronaca"
     local = provider == "ollama"
@@ -180,14 +185,59 @@ def render(
         **extra,
     }
 
+    own = style.texts.get(kind, {}) if step != "blocco" else {}
+
     def part(t: jinja2.Template, name: str) -> str:
         text = "".join(t.blocks[name](t.new_context(values)))
+        if marked:
+            return text.strip()
+        text = passages.splice(text, {k: p.text for k, p in own.items()},
+                               material.session["campaign"], values["chapter"])  # fmt: skip
         return re.sub(r"\n{3,}", "\n\n", text).strip()
 
     system = (
         tpl if "system" in tpl.blocks else env.get_template(f"{extra['kind']}.{language}.md.j2")
     )
     return Prompt(part(system, "system"), part(tpl, "user"), max_output=MAX_REPLY[step])
+
+
+# ----------------------------------------------------------------------------- the chapter's frame
+
+# what the app writes around a chapter (M4-15): a style can change every word of its prompt, and
+# the exports and the links between the notes still find what they read
+FRAME = {
+    "it": ("tags: [bg3, campagna, racconto]", "sessione", "capitolo", "data", "luogo",
+           "*Cronaca della sessione:*"),
+    "en": ("tags: [bg3, campaign, chapter]", "session", "chapter", "date", "place",
+           "*Session chronicle:*"),
+}  # fmt: skip
+_FENCE = re.compile(r"\A```\w*\n(.*)\n```\Z", re.DOTALL)
+_FRONTMATTER = re.compile(r"\A---\n.*?\n---[ \t]*(?:\n|\Z)", re.DOTALL)
+_LINK = re.compile(
+    r"\n\s*(?:-{3,}[ \t]*\n\s*)?"
+    r"\*(?:Cronaca della sessione|Session chronicle):?\*:?[ \t]*\[\[[^\]\n]*\]\][ \t]*(?:\n\s*|\Z)"
+)
+
+
+def frame(text: str, material: dict[str, Any], language: Language) -> str:
+    """A chapter as the model wrote it, with the session's data before and the link to the
+    chronicle after. Its own, from a model that wrote them all the same, go."""
+    body = text.replace("\r\n", "\n").strip()
+    if m := _FENCE.match(body):
+        body = m[1].strip()
+    body = _LINK.sub("\n\n", _FRONTMATTER.sub("", body)).strip()
+    body = re.sub(r"\n\s*-{3,}\Z", "", body)
+    s, place = material["session"], (material.get("state") or {}).get("place")
+    tags, session, chapter, date, where, link = FRAME[language]
+    number = roman(s["number"])
+    if not body.startswith("# "):
+        body = f"# {NAME_WORDS[language][1]} {number}\n\n{body}"
+    head = [tags, f"{session}: {s['number']}", f"{chapter}: {number}", f"{date}: {s['played_on']}"]
+    if place:
+        plain = re.fullmatch(r"\w[\w '.,()-]*", place)
+        head.append(f"{where}: {place if plain else json.dumps(place, ensure_ascii=False)}")
+    chronicle = names(s, place, language)["cronaca"]
+    return "\n".join(["---", *head, "---", body, "", "---", f"{link} [[{chronicle}]]"]) + "\n"
 
 
 # ----------------------------------------------------------------------------- plan
@@ -479,6 +529,8 @@ def run(
             proposed: dict[str, Any] = {}
             if kind == "cronaca":
                 note, proposed = moments.extract(store, session_id, note, material.to_json())
+            else:
+                note = frame(note, material.to_json(), lang)
             checked = _checked(kind, note, material.to_json())
             return drafts.add(
                 store,
@@ -607,6 +659,8 @@ def save_reply(
     proposed: dict[str, Any] = {}
     if kind == "cronaca":
         text, proposed = moments.extract(store, session_id, text, data)
+    elif data is not None:
+        text = frame(text, data, language)
     return drafts.add(
         store,
         session_id,

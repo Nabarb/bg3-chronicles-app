@@ -286,7 +286,7 @@ def test_read_journal(played: tuple[Desk, SessionStore, str]) -> None:
 
 def test_unreadable_files(played: tuple[Desk, SessionStore, str], tmp_path: Path) -> None:
     desk, store, _ = played
-    styles_file = store.root / styles.FILE
+    styles_file = store.root / styles.OLD
     styles_file.parent.mkdir(exist_ok=True)
     styles_file.write_text("{", "utf-8")
     assert desk.refused("journal_material", session=4) == "styles_unreadable"

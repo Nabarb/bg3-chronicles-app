@@ -277,34 +277,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listing */
+        /**
+         * Listing
+         * @description Every style, and the one this campaign's journal is written in.
+         */
         get: operations["listing_api_campaigns__campaign__journal_styles_get"];
         put?: never;
-        /** Duplicate */
-        post: operations["duplicate_api_campaigns__campaign__journal_styles_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/campaigns/{campaign}/journal-styles/{style_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Edit
-         * @description Change a style of the user's (409 ``style_builtin`` for the app's). Drafts already
-         *     written keep the options they were written with.
-         */
-        put: operations["edit_api_campaigns__campaign__journal_styles__style_id__put"];
         post?: never;
-        /** Remove */
-        delete: operations["remove_api_campaigns__campaign__journal_styles__style_id__delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1532,6 +1512,75 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/journal-styles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Library
+         * @description Every style. Those the campaigns of the library had of their own (before M4-15) join it the
+         *     first time; ``unread`` are the campaigns whose file could not be read.
+         */
+        get: operations["library_api_journal_styles_get"];
+        put?: never;
+        /**
+         * Create
+         * @description A new style: with the app's default tone and options, or a copy of ``source``.
+         */
+        post: operations["create_api_journal_styles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/journal-styles/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Document
+         * @description The instructions of the two notes with these options, passage by passage, for the editor.
+         *     Nothing is saved; ``style`` is the one being edited, to mark what is out of date.
+         */
+        post: operations["document_api_journal_styles_document_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/journal-styles/{style_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit
+         * @description Change a style of the user's (409 ``style_builtin`` for the app's, 422
+         *     ``style_text_locked`` for a part of the chronicle's prompt that is not theirs to change).
+         *     Drafts already written keep the style as it was.
+         */
+        put: operations["edit_api_journal_styles__style_id__put"];
+        post?: never;
+        /** Remove */
+        delete: operations["remove_api_journal_styles__style_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3081,7 +3130,7 @@ export interface components {
         DraftStyle: {
             /**
              * Fingerprint
-             * @description Of the options
+             * @description Of the options and the texts
              */
             fingerprint: string;
             /** Id */
@@ -3903,17 +3952,31 @@ export interface components {
             builtin: boolean;
             /**
              * Fingerprint
-             * @description Of the options
+             * @description Of the options and the texts
              */
             fingerprint: string;
             /** Id */
             id: string;
+            /**
+             * Language
+             * @description Of the texts; null: the app's styles
+             */
+            language: ("en" | "it") | null;
             /**
              * Name
              * @description null: built in, named by the interface
              */
             name: string | null;
             options: components["schemas"]["StyleOptions"];
+            /**
+             * Texts
+             * @description The passages in the user's words
+             */
+            texts: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
         };
         /** JournalStyles */
         JournalStyles: {
@@ -5513,21 +5576,73 @@ export interface components {
             /** Style */
             style: string;
         };
-        /** StyleCopy */
-        StyleCopy: {
+        /** StyleDocument */
+        StyleDocument: {
+            /** Cronaca */
+            cronaca: components["schemas"]["StylePassage"][];
+            /** Racconto */
+            racconto: components["schemas"]["StylePassage"][];
+            /**
+             * Unused
+             * @description Options that change nothing with this tone
+             */
+            unused: string[];
+        };
+        /**
+         * StyleDraft
+         * @description A style as it is in the editor, maybe not saved.
+         */
+        StyleDraft: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "it" | "en";
+            options: components["schemas"]["StyleOptions"];
+            /** Style */
+            style?: string | null;
+        };
+        /** StyleEdit */
+        StyleEdit: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "it" | "en";
+            /** Name */
+            name: string;
+            options: components["schemas"]["StyleOptions"];
+            /** Texts */
+            texts?: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+        };
+        /** StyleLibrary */
+        StyleLibrary: {
+            /** Styles */
+            styles: components["schemas"]["JournalStyle"][];
+            /**
+             * Unread
+             * @description Campaigns whose own styles could not be read
+             */
+            unread: string[];
+        };
+        /** StyleNew */
+        StyleNew: {
+            /**
+             * Language
+             * @description null: the interface's
+             */
+            language?: ("en" | "it") | null;
             /** Name */
             name: string;
             /**
              * Source
-             * @description The id of the style to start from
+             * @description The style to copy; null: the app's default tone
              */
-            source: string;
-        };
-        /** StyleEdit */
-        StyleEdit: {
-            /** Name */
-            name: string;
-            options: components["schemas"]["StyleOptions"];
+            source?: string | null;
         };
         /**
          * StyleOptions
@@ -5561,7 +5676,7 @@ export interface components {
              * Register
              * @enum {string}
              */
-            register: "ironic" | "wry" | "epic" | "dry";
+            register: "ironic" | "wry" | "volo" | "epic" | "dry";
             /**
              * Swearing
              * @description As spoken; false: none in the notes
@@ -5572,6 +5687,29 @@ export interface components {
              * @enum {string}
              */
             voice: "narrator" | "witness";
+        };
+        /** StylePassage */
+        StylePassage: {
+            /**
+             * Key
+             * @description null: locked
+             */
+            key: string | null;
+            /**
+             * Options
+             * @description The options that choose it
+             */
+            options: string[];
+            /**
+             * Outdated
+             * @description The app's has changed since the user replaced it
+             */
+            outdated: boolean;
+            /**
+             * Text
+             * @description The app's
+             */
+            text: string;
         };
         /**
          * Timeline
@@ -6434,134 +6572,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JournalStyles"];
                 };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    duplicate_api_campaigns__campaign__journal_styles_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                campaign: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StyleCopy"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalStyle"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    edit_api_campaigns__campaign__journal_styles__style_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                style_id: string;
-                campaign: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StyleEdit"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalStyle"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    remove_api_campaigns__campaign__journal_styles__style_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                style_id: string;
-                campaign: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -9576,6 +9586,210 @@ export interface operations {
                 content: {
                     "text/event-stream": unknown;
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    library_api_journal_styles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleLibrary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_api_journal_styles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StyleNew"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalStyle"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    document_api_journal_styles_document_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StyleDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleDocument"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    edit_api_journal_styles__style_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                style_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StyleEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalStyle"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_api_journal_styles__style_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                style_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

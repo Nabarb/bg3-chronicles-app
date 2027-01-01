@@ -64,6 +64,7 @@ class Context:
 
     config: Config
     root: Path | None = None  # the campaign the server was started for, if only one
+    styles_file: Path = Path(styles.FILE)  # the journal's styles (M4-15)
 
     def store(self, wanted: str | None) -> SessionStore:
         if self.root is not None:
@@ -282,9 +283,9 @@ def _language(ctx: Context, store: SessionStore) -> journal.Language:
     return journal.language_for(_campaign(store.root), ui)
 
 
-def _style(store: SessionStore) -> styles.Style:
+def _style(ctx: Context, store: SessionStore) -> styles.Style:
     try:
-        return styles.default(store.root)
+        return styles.Library(ctx.styles_file).default(store.root)
     except styles.StyleError as err:
         raise FactsError(err.code, **err.params) from err
 
@@ -300,7 +301,7 @@ def journal_material(
     lines = sum(1 for e in m.events if e["kind"] == "line")
     where = f"(Read it with the transcript tool, session {sid}: {lines} lines, every page.)"
     prompt = journal.render(kind, _language(ctx, store), m, transcript=where if lines else None,
-                            chronicle=chronicle, style=_style(store))  # fmt: skip
+                            chronicle=chronicle, style=_style(ctx, store))  # fmt: skip
     return {
         "session_id": sid,
         "kind": kind,
@@ -328,7 +329,7 @@ def deliver(
         raise FactsError("mcp_material_changed")
     if kind == "racconto" and drafts.latest(store, sid, "cronaca") is None:
         raise FactsError("journal_no_chronicle")
-    style = _style(store)
+    style = _style(ctx, store)
     number, file = drafts.start_run(store, sid, {**m.to_json(), "style": style.record()})
     entry = journal.save_reply(store, sid, kind, note, run=number, material=file, provider="mcp",
                                language=_language(ctx, store))  # fmt: skip
@@ -437,7 +438,7 @@ def _locale(cfg: Config) -> Any:
 
 def call(config_path: Path, root: Path | None, name: str, args: Json | None = None) -> Json:
     """Run a tool with the arguments a model gave, if the settings allow it at this moment."""
-    ctx = Context(config_mod.load(config_path), root)
+    ctx = Context(config_mod.load(config_path), root, config_path.with_name(styles.FILE))
     allowed(ctx.config)
     found = TOOLS.get(name)
     if found is None:

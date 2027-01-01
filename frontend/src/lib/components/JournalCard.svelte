@@ -49,6 +49,18 @@
     void load(session.session_id)
   })
 
+  const chosen = $derived(styles?.styles.find((s) => s.id === (style ?? styles?.default)))
+
+  async function makeDefault(id: string): Promise<void> {
+    try {
+      await call(api.PUT('/api/campaigns/{campaign}/journal-style', { params: { path: { campaign: cid() } }, body: { style: id } }))
+      if (styles) styles.default = id
+      style = null
+    } catch (err) {
+      report(err)
+    }
+  }
+
   const running = $derived(!!job && ['pending', 'running'].includes(jobs.get(job)?.state ?? ''))
   const plan = $derived(status?.plan ?? null)
   const exporting = $derived(plan?.provider === 'export')
@@ -192,8 +204,15 @@
             {#each styles.styles as s (s.id)}<option value={s.id}>{styleName(s)}</option>{/each}
           </select>
           <button onclick={() => (preview = true)}>{t('prompt_open')}</button>
-          <span class="muted small">{t('journal_style_draft')} <a href={href('campaign')}>{t('journal_style_edit')}</a></span>
         </div>
+        <div class="row">
+          <span class="label"></span>
+          <span class="muted small">{#if style && style !== styles.default}{t('journal_style_draft')}{:else}{t('journal_style_campaign')}{/if} <a href={href('settings', 'styles')}>{t('journal_style_edit')}</a></span>
+          {#if style && style !== styles.default}<button onclick={() => makeDefault(style!)}>{t('style_use')}</button>{/if}
+        </div>
+        {#if chosen?.language && chosen.language !== status.language && Object.keys(chosen.texts).length}
+          <p class="small" role="note">{t('journal_style_language', { language: t(`journal_language_${chosen.language}`) })}</p>
+        {/if}
       {/if}
       <p class="muted">
         {exporting ? t('journal_with_package') : t('journal_with', { provider: t(`llm_provider_${plan.provider}`), model: plan.model ?? '—' })}

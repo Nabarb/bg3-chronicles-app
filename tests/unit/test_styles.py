@@ -15,8 +15,18 @@ import pytest
 
 from bg3chronicles import cli
 from bg3chronicles.sessions import SessionStore
-from bg3chronicles.write import drafts, journal, keys, llm, material, package, review, styles
-from bg3chronicles.write.styles import BUILTIN, Options, Style, StyleError
+from bg3chronicles.write import (
+    drafts,
+    editor,
+    journal,
+    keys,
+    llm,
+    material,
+    package,
+    review,
+    styles,
+)
+from bg3chronicles.write.styles import BUILTIN, Library, Options, Passage, Style, StyleError
 from tests.unit import test_journal as TJ
 from tests.unit.test_api import AUTH, make, wait
 from tests.unit.test_llm import FakeStore
@@ -34,7 +44,7 @@ def custom(**changes: Any) -> Style:
 
 
 def test_the_default_writes_as_before_the_styles(tmp_path: Path) -> None:
-    """The system prompts of template version 8, to the letter (up to 6 they were those from before
+    """The system prompts of template version 9, to the letter (up to 6 they were those from before
     the styles). A deliberate change to the ironic style changes these."""
     store, sid = TJ.session(tmp_path)
     m = material.build(store, sid, None)
@@ -46,8 +56,8 @@ def test_the_default_writes_as_before_the_styles(tmp_path: Path) -> None:
     assert got == {
         ("cronaca", "en"): "e9d965790c1b6e47",
         ("cronaca", "it"): "822133763e9bb456",
-        ("racconto", "en"): "f40b91de392b8da7",
-        ("racconto", "it"): "e9da36ff9fb5fde4",
+        ("racconto", "en"): "cc8099cd7f338ae0",
+        ("racconto", "it"): "51fa4aeeb7a38a6f",
     }
 
 
@@ -64,14 +74,14 @@ def test_no_option_touches_the_structure(tmp_path: Path, lang: str) -> None:
                    "<highlights>", "Don't invent classes"],
         },
         "racconto": {
-            "it": ["- **Fedeltà:**", "## Struttura della nota", "*Cronaca della sessione:* [["],
-            "en": ["- **Fidelity:**", "## Structure of the note", "*Session chronicle:* [["],
+            "it": ["- **Fedeltà:**", "## Struttura della nota", "cominciando dal titolo"],
+            "en": ["- **Fidelity:**", "## Structure of the note", "starting from its title"],
         },
     }  # fmt: skip
     seen = set()
     flags = ("quotes", "swearing", "callbacks", "avoid_spoilers")
     for reg, voice, *on in itertools.product(
-        ("ironic", "wry", "epic", "dry"), ("narrator", "witness"), *[(True, False)] * 4
+        ("ironic", "wry", "volo", "epic", "dry"), ("narrator", "witness"), *[(True, False)] * 4
     ):
         style = custom(register=reg, voice=voice, extra="Be {{ kind }}.",
                        **dict(zip(flags, on, strict=True)))  # fmt: skip
@@ -85,7 +95,8 @@ def test_no_option_touches_the_structure(tmp_path: Path, lang: str) -> None:
             )
             assert "\n\n\n" not in text
         seen.add(system("racconto", lang, m, style))
-    assert len(seen) == 128  # every option changes the chapter's prompt
+    # every option changes the chapter's prompt, but Volo always speaks for himself
+    assert len(seen) == 4 * 32 + 16
 
 
 @pytest.mark.parametrize("lang", ["it", "en"])
@@ -142,63 +153,172 @@ def test_the_chapter_knows_how_to_read_its_transcript(tmp_path: Path, lang: str)
     assert rebuild in system("cronaca", lang, m, IRONIC)
 
 
-# --------------------------------------------------------------------------- the file
+# --------------------------------------------------------------------------- the library
 
 
-def test_file(tmp_path: Path) -> None:
-    assert styles.default(tmp_path) == IRONIC and not (tmp_path / "journal").exists()
-    mine = styles.duplicate(tmp_path, "ironic", "  Clean   ironic ")
+def library(tmp_path: Path) -> Library:
+    return Library(tmp_path / "app" / styles.FILE)
+
+
+def test_library(tmp_path: Path) -> None:
+    lib, one, two = library(tmp_path), tmp_path / "one", tmp_path / "two"
+    assert lib.default(one) == IRONIC and not one.exists() and not lib.file.exists()
+    mine = lib.create("  Clean   ironic ", "en", "ironic")
     assert (mine.name, mine.options, mine.builtin) == ("Clean ironic", Options(), False)
     assert mine.fingerprint == IRONIC.fingerprint  # they write alike
     new = dataclasses.replace(mine.options, swearing=False, extra=" One.\r\nTwo. ")
-    changed = styles.update(tmp_path, mine.id, "Clean", new)
+    changed = lib.update(mine.id, "Clean", new, "en", {})
     assert changed.options.extra == "One.\nTwo." and changed.fingerprint != mine.fingerprint
-    assert styles.set_default(tmp_path, mine.id) == changed == styles.get(tmp_path, None)
-    assert [s.id for s in styles.styles(tmp_path)] == ["ironic", "wry", "sober", "epic", mine.id]
-    data = json.loads((tmp_path / "journal" / "styles.json").read_text("utf-8"))
-    assert data["schema_version"] == 1 and data["default"] == mine.id
-    styles.remove(tmp_path, mine.id)
-    assert styles.default(tmp_path) == IRONIC and len(styles.styles(tmp_path)) == 4
+    assert [s.id for s in lib.all()] == ["ironic", "wry", "volo", "sober", "epic", mine.id]
+    # the same for every campaign; each has its own default
+    assert lib.set_default(one, mine.id) == changed == lib.resolve(one, None)
+    assert lib.default(two) == IRONIC and lib.resolve(two, mine.id) == changed
+    assert json.loads((one / styles.CHOICE).read_text("utf-8")) == {
+        "schema_version": 1, "default": mine.id}  # fmt: skip
+    blank = lib.create("New", "it")
+    assert (blank.options, blank.texts, blank.language) == (Options(), {}, "it")
+    lib.remove(mine.id)
+    assert lib.default(one) == IRONIC and lib.own() == [blank]
 
 
 def test_refused(tmp_path: Path) -> None:
-    mine = styles.duplicate(tmp_path, "epic", "Mine")
+    lib = library(tmp_path)
+    mine = lib.create("Mine", "en", "epic")
     for code, call in (
-        ("style_builtin", lambda: styles.update(tmp_path, "ironic", "x", Options())),
-        ("style_builtin", lambda: styles.remove(tmp_path, "sober")),
-        ("style_not_found", lambda: styles.remove(tmp_path, "nope")),
-        ("style_not_found", lambda: styles.set_default(tmp_path, "nope")),
-        ("style_no_name", lambda: styles.duplicate(tmp_path, "epic", "  ")),
+        ("style_builtin", lambda: lib.update("ironic", "x", Options(), "en", {})),
+        ("style_builtin", lambda: lib.remove("volo")),
+        ("style_not_found", lambda: lib.remove("nope")),
+        ("style_not_found", lambda: lib.create("x", "en", "nope")),
+        ("style_not_found", lambda: lib.set_default(tmp_path, "nope")),
+        ("style_no_name", lambda: lib.create("  ", "en")),
         ("style_extra_too_long",
-         lambda: styles.update(tmp_path, mine.id, "x", Options(extra="x" * 2_001))),
+         lambda: lib.update(mine.id, "x", Options(extra="x" * 2_001), "en", {})),
     ):  # fmt: skip
         with pytest.raises(StyleError, match=code):
             call()
-    assert styles.get(tmp_path, mine.id) == mine
+    assert lib.get(mine.id) == mine
 
 
-@pytest.mark.parametrize("text", [
+def old(root: Path, default: str, *own: dict[str, Any]) -> Path:
+    file = root / styles.OLD
+    file.parent.mkdir(parents=True)
+    data = {"schema_version": 1, "default": default, "styles": list(own)}
+    file.write_text(json.dumps(data), "utf-8")
+    return file
+
+
+def test_the_campaigns_styles_join_the_library_once(tmp_path: Path) -> None:
+    lib, one, two, three = library(tmp_path), *(tmp_path / n for n in ("one", "two", "three"))
+    a = {"id": "a", "name": "Clean", "options": {"swearing": False}}
+    file = old(one, "a", a)
+    before = file.read_bytes()
+    old(two, "b", {**a, "id": "b"}, {"id": "c", "name": "Clean", "options": {}})
+    old(three, "a", a)  # the campaign's folder was copied
+    assert lib.default(one).id == "a" and file.read_bytes() == before
+    assert lib.default(two).id == "a"  # made alike in both
+    assert lib.default(three).id == "a"
+    assert [s.id for s in lib.own()] == ["a", "c"]
+    lib.remove("a")
+    assert lib.default(one) == IRONIC and [s.id for s in lib.own()] == ["c"]  # not again
+
+
+BROKEN = [
     "not json", "[]", '{"schema_version": 9}',
-    '{"schema_version": 1, "default": "a", "styles": [{"id": "a", "name": "A", '
-    '"options": {"register": "rude"}}]}',
-    '{"schema_version": 1, "default": "a", "styles": [{"id": "a", "name": "A", '
-    '"options": {"quotes": "yes"}}]}',
-])  # fmt: skip
+    *('{"schema_version": %d, "default": "a", "styles": [{"id": "a", "name": "A", "options": '
+      + o + "}]}" for o in ('{"register": "rude"}', '{"quotes": "yes"}')),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("text", BROKEN)
 def test_a_file_it_cannot_read_is_never_written_over(tmp_path: Path, text: str) -> None:
-    file = tmp_path / "journal" / "styles.json"
-    file.parent.mkdir()
-    file.write_text(text, "utf-8")
-    for call in (lambda: styles.default(tmp_path), lambda: styles.duplicate(tmp_path, "epic", "x")):
+    lib, root = library(tmp_path), tmp_path / "one"
+    lib.file.parent.mkdir()
+    lib.file.write_text(text.replace("%d", "2"), "utf-8")
+    for call in (lambda: lib.default(root), lambda: lib.create("x", "en")):
         with pytest.raises(StyleError, match="styles_unreadable"):
             call()
-    assert file.read_text("utf-8") == text
+    assert lib.file.read_text("utf-8") == text.replace("%d", "2")
+    lib.file.unlink()
+    file = old(root, "a")
+    file.write_text(text.replace("%d", "1"), "utf-8")
+    with pytest.raises(StyleError, match="styles_unreadable"):
+        lib.default(root)
+    assert not lib.file.exists() and not (root / styles.CHOICE).exists()
 
 
-def test_a_default_that_is_gone(tmp_path: Path) -> None:
-    file = tmp_path / "journal" / "styles.json"
-    file.parent.mkdir()
-    file.write_text('{"schema_version": 1, "default": "gone", "styles": []}', "utf-8")
-    assert styles.default(tmp_path) == IRONIC
+# --------------------------------------------------------------------------- the texts
+
+
+@pytest.mark.parametrize("lang", ["it", "en"])
+def test_volo(tmp_path: Path, lang: Any) -> None:
+    store, sid = TJ.session(tmp_path)
+    m = material.build(store, sid, None)
+    text = system("racconto", lang, m, BUILTIN["volo"])
+    assert all(w in text for w in ("Volothamp Geddarm", "Elminster", "`[^1]`"))
+    assert {"it": "guida di viaggio>", "en": "travel guide>"}[lang] in text
+    assert text == system("racconto", lang, m, custom(register="volo", voice="witness",
+                                                      avoid_spoilers=True))  # fmt: skip
+    assert editor.describe(BUILTIN["volo"].options, lang)["unused"] == ["voice"]
+    assert all(editor.describe(s.options, lang)["unused"] == []
+               for i, s in BUILTIN.items() if i != "volo")  # fmt: skip
+
+
+@pytest.mark.parametrize("lang", ["it", "en"])
+def test_own_texts_reach_the_prompt(tmp_path: Path, lang: Any) -> None:
+    store, sid = TJ.session(tmp_path)
+    m = material.build(store, sid, None)
+    o = Options()
+    given = {"racconto": {"rhythm": "- Verses {campaign} {capitolo}.\n", "ending": "",
+                          "voice": editor.originals("racconto", lang, o)["voice"]}}  # fmt: skip
+    texts = editor.prepare(o, lang, given)
+    assert set(texts["racconto"]) == {"rhythm", "ending"}  # the same as the app's is not one
+    mine = Style("m", "M", o, lang, texts)
+    got, was = system("racconto", lang, m, mine), system("racconto", lang, m, IRONIC)
+    chapter = journal.roman(m.session["number"])
+    assert f"\n- Verses {m.session['campaign'] or ''} {chapter}.\n" in got
+    rhythm, ending = ({"it": "- **Ritmo:**", "en": "- **Rhythm:**"}[lang],
+                      {"it": "- **Finale:**", "en": "- **Ending:**"}[lang])  # fmt: skip
+    assert rhythm in was and ending in was and rhythm not in got and ending not in got
+    assert len(was.splitlines()) - 1 == len(got.splitlines())
+    assert not any(c in got + was for c in "\x02\x03\x04")
+    assert system("cronaca", lang, m, mine) == system("cronaca", lang, m, IRONIC)
+    assert mine.fingerprint != IRONIC.fingerprint and styles.recorded(mine.record()) == mine
+    # every passage shown can be replaced, and the app's texts are those of the prompts
+    for kind in drafts.KINDS:
+        for key, text in editor.originals(kind, lang, o).items():
+            one = Style("m", "M", o, lang, editor.prepare(o, lang, {kind: {key: "XYZ"}}))
+            assert system(kind, lang, m, one).count("XYZ") == 1, (kind, key)
+            assert text.strip()
+
+
+def test_what_can_be_replaced(tmp_path: Path) -> None:
+    o = Options()
+    chronicle = editor.describe(o, "en")["cronaca"]
+    locked = "\n".join(p["text"] for p in chronicle if p["key"] is None)
+    assert all(w in locked for w in ("## Sources in the chronicle", "## How to read",
+                                     "## Structure of the note", "<highlights>"))  # fmt: skip
+    for kind, key in (("cronaca", "structure"), ("cronaca", "reading"), ("racconto", "nope"),
+                      ("blocco", "role")):  # fmt: skip
+        with pytest.raises(StyleError, match="style_text_locked"):
+            editor.prepare(o, "en", {kind: {key: "x"}})
+    with pytest.raises(StyleError, match="style_text_too_long"):
+        editor.prepare(o, "en", {"racconto": {"role": "x" * (styles.MAX_TEXT + 1)}})
+    # a passage the options leave out is not kept
+    assert editor.prepare(o, "en", {"racconto": {"callbacks": "x"}}) == {}
+    assert editor.prepare(o, "en", {"racconto": {"role": "a\x02b\r\nc"}})["racconto"][
+        "role"].text == "ab\nc"  # fmt: skip
+
+
+def test_the_editor_says_what_each_option_writes() -> None:
+    d = editor.describe(Options(), "en")
+    by = {p["key"]: p["options"] for p in d["racconto"] if p["key"]}
+    assert by["length"] == ["length"] and by["voice"] == ["register", "voice"]
+    assert by["role"] == by["reading"] == [] and "swearing" in by["language"]
+    texts = {"racconto": {"rhythm": Passage("x", "an old one")}}
+    got = editor.describe(Options(), "en", texts)["racconto"]
+    assert [p["key"] for p in got if p["outdated"]] == ["rhythm"]
+    fresh = editor.prepare(Options(), "en", {"racconto": {"rhythm": "x"}})
+    assert not any(p["outdated"] for p in editor.describe(Options(), "en", fresh)["racconto"])
 
 
 # --------------------------------------------------------------------------- the drafts
@@ -214,7 +334,11 @@ def write(store: SessionStore, sid: str, style: Style) -> tuple[Any, list[dict[s
 
 def test_a_draft_keeps_its_style(tmp_path: Path) -> None:
     store, sid = TJ.session(tmp_path)
-    mine = styles.duplicate(store.root, "sober", "Mine")
+    lib = library(tmp_path)
+    lib.create("Mine", "en", "sober")
+    o = SOBER.options
+    texts = editor.prepare(o, "en", {"racconto": {"rhythm": "- In rhyme."}})
+    mine = lib.update(lib.own()[0].id, "Mine", o, "en", texts)
     backend, entries = write(store, sid, mine)
     m = material.build(store, sid, None)
     assert [p.system for p in backend.prompts] == [
@@ -222,8 +346,8 @@ def test_a_draft_keeps_its_style(tmp_path: Path) -> None:
     ]
     assert all(e["style"] == mine.record() for e in entries)
     # changed and deleted since: the draft's own options are still there, for its sections too
-    styles.update(store.root, mine.id, "Other", Options())
-    styles.remove(store.root, mine.id)
+    lib.update(mine.id, "Other", Options(), "en", {})
+    lib.remove(mine.id)
     kept = styles.recorded(review.entry_of(store, sid, "racconto.v001.md")["style"])
     assert kept == mine
     edited = review.save_edit(store, sid, "racconto.v001.md", "# T\n\n### One\n\nText.")
@@ -244,7 +368,9 @@ def test_a_package_remembers_its_style(tmp_path: Path) -> None:
     pkg = journal.write_package(store, sid, m, "cronaca", "it", "it", SOBER)
     folder = Path(pkg["folder"])
     assert SWEARS["it"] in (folder / package.INSTRUCTIONS).read_text("utf-8")
-    styles.set_default(store.root, "epic")  # the campaign's changed before the reply came back
+    library(tmp_path).set_default(
+        store.root, "epic"
+    )  # the campaign's changed before the reply came back
     (folder / package.REPLY).write_text("# Nota", "utf-8")
     assert journal.import_reply(store, sid, "cronaca", "it")["style"] == SOBER.record()
 
@@ -282,18 +408,37 @@ def test_api(tmp_path: Path, secrets: None, monkeypatch: pytest.MonkeyPatch) -> 
     assert c.get("/c/journal-styles", headers=AUTH).json()["error"]["code"] == "ai_disabled"
     ctx.config.ai_enabled, ctx.config.ui_language = True, "en"
     got = c.get("/c/journal-styles", headers=AUTH).json()
-    assert got["default"] == "ironic" and [s["builtin"] for s in got["styles"]] == [True] * 4
-    new = c.post("/c/journal-styles", json={"source": "ironic", "name": "Clean"}, headers=AUTH)
+    assert got["default"] == "ironic" and [s["builtin"] for s in got["styles"]] == [True] * 5
+    new = c.post("/api/journal-styles", json={"source": "ironic", "name": "Clean"}, headers=AUTH)
     assert new.status_code == 201
     mine = new.json()
-    url = f"/c/journal-styles/{mine['id']}"
-    body = {"name": "Clean", "options": {**mine["options"], "swearing": False}}
+    url = f"/api/journal-styles/{mine['id']}"
+    body = {"name": "Clean", "language": "en", "options": {**mine["options"], "swearing": False}}
     assert c.put(url, json=body, headers=AUTH).json()["options"]["swearing"] is False
     body["options"]["register"] = "rude"
     assert c.put(url, json=body, headers=AUTH).status_code == 422
-    fixed = c.put("/c/journal-styles/epic", json={"name": "x", "options": mine["options"]},
+    fixed = c.put("/api/journal-styles/epic",
+                  json={"name": "x", "language": "en", "options": mine["options"]},
                   headers=AUTH)  # fmt: skip
     assert fixed.status_code == 409 and fixed.json()["error"]["code"] == "style_builtin"
+
+    body = {"name": "Clean", "language": "en", "options": {**mine["options"], "swearing": False}}
+    locked = c.put(url, json={**body, "texts": {"cronaca": {"sources": "x"}}}, headers=AUTH)
+    assert locked.status_code == 422
+    assert locked.json()["error"]["code"] == "style_text_locked"
+    saved = c.put(url, json={**body, "texts": {"racconto": {"rhythm": "- In rhyme."}}},
+                  headers=AUTH).json()  # fmt: skip
+    assert saved["texts"] == {"racconto": {"rhythm": "- In rhyme."}}
+    draft = {"options": body["options"], "language": "en", "style": mine["id"]}
+    doc = c.post("/api/journal-styles/document", json=draft, headers=AUTH).json()
+    assert any(p["key"] == "rhythm" and not p["outdated"] for p in doc["racconto"])
+    draft["style"] = "nope"
+    assert c.post("/api/journal-styles/document", json=draft, headers=AUTH).status_code == 404
+    blank = c.post("/api/journal-styles", json={"name": "New"}, headers=AUTH).json()
+    assert blank["language"] == "en" and blank["options"] == got["styles"][0]["options"]
+    assert c.delete(f"/api/journal-styles/{blank['id']}", headers=AUTH).status_code == 204
+    shared = c.get("/api/journal-styles", headers=AUTH).json()
+    assert shared["unread"] == [] and shared["styles"][-1]["id"] == mine["id"]
 
     # one session in another style, without changing the campaign's
     base = f"/c/sessions/{sid}/journal"
@@ -324,19 +469,28 @@ def test_api(tmp_path: Path, secrets: None, monkeypatch: pytest.MonkeyPatch) -> 
     assert c.delete(url, headers=AUTH).status_code == 204
     assert c.delete(url, headers=AUTH).status_code == 404
     assert c.get("/c/journal-styles", headers=AUTH).json()["default"] == "ironic"
-    blank = c.post("/c/journal-styles", json={"source": "ironic", "name": " "}, headers=AUTH)
+    blank = c.post("/api/journal-styles", json={"source": "ironic", "name": " "}, headers=AUTH)
     assert blank.json()["error"]["code"] == "style_no_name"
-    (store.root / "journal" / "styles.json").write_text("broken", "utf-8")
+    (store.root / styles.CHOICE).unlink()
+    (store.root / styles.OLD).write_text("broken", "utf-8")  # the campaign's, not the library
+    shared = c.get("/api/journal-styles", headers=AUTH).json()
+    assert len(shared["unread"]) == 1 and len(shared["styles"]) == 5
     broken = c.get("/c/journal-styles", headers=AUTH)
     assert broken.status_code == 409 and broken.json()["error"]["code"] == "styles_unreadable"
     assert c.get(base, headers=AUTH).json()["plan_error"]["code"] == "styles_unreadable"
+    ctx.styles.file.write_text("broken", "utf-8")
+    assert c.get("/api/journal-styles", headers=AUTH).status_code == 409
+    for call in (c.post("/api/journal-styles", json={"name": "x"}, headers=AUTH),
+                 c.delete("/api/journal-styles/x", headers=AUTH)):  # fmt: skip
+        assert call.json()["error"]["code"] == "styles_unreadable"
 
 
 def test_cli_finds_a_style_by_name(tmp_path: Path) -> None:
     store, _ = TJ.session(tmp_path)
-    mine = styles.duplicate(store.root, "ironic", "Pulito")
+    mine = Library(tmp_path / styles.FILE).create("Pulito", "it", "ironic")
     env = cli.Env.__new__(cli.Env)
     env.locale, env.out = "it", io.StringIO()
+    env.config_path = tmp_path / "config.toml"
     assert cli._style(env, store, None) == IRONIC
     assert cli._style(env, store, "sobrio") == SOBER == cli._style(env, store, "sober")
     assert cli._style(env, store, "pulito") == mine

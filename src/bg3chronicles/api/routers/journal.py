@@ -69,9 +69,9 @@ def _journal_error(err: journal.JournalError | review.ReviewError) -> ApiError:
     return ApiError(_STATUS.get(err.code, 409), err.code, **err.params)
 
 
-def _style(store: SessionStore, style_id: str | None) -> styles.Style:
+def _style(ctx: Ctx, store: SessionStore, style_id: str | None) -> styles.Style:
     try:
-        return styles.get(store.root, style_id)
+        return ctx.styles.resolve(store.root, style_id)
     except styles.StyleError as err:
         raise style_error(err) from err
 
@@ -130,7 +130,7 @@ def _status(ctx: Ctx, scope: Scope, session_id: str, style_id: str | None) -> di
     if not ai.enabled(ctx.config):  # only the drafts already written (M4-10)
         return out
     try:
-        style = styles.get(store.root, style_id)
+        style = ctx.styles.resolve(store.root, style_id)
         m = material.build(store, session_id, cfg)
     except (journal.JournalError, styles.StyleError) as err:
         out["plan_error"] = {"code": err.code, "params": err.params}
@@ -161,7 +161,7 @@ async def prompt(
     cfg = _campaign(store)
 
     def run() -> dict[str, Any]:
-        chosen = _style(store, style)
+        chosen = _style(ctx, store, style)
         m = _material(store, session_id, cfg)
         provider, model, _ = llm.chosen(ctx.config)
         chronicle = drafts.latest_text(store, session_id, "cronaca") if kind == "racconto" else None
@@ -185,7 +185,7 @@ async def write(
     cfg = _campaign(store)
 
     def prepare() -> tuple[material.Material, journal.Plan, llm.LLMBackend]:
-        style = _style(store, req.style)
+        style = _style(ctx, store, req.style)
         m = _material(store, session_id, cfg)
         provider, model, _ = llm.chosen(ctx.config)
         kinds = tuple(k for k in drafts.KINDS if k in req.kinds)
@@ -252,7 +252,7 @@ async def write_package(
     cfg = _campaign(store)
 
     def run() -> dict[str, Any]:
-        style = _style(store, req.style)
+        style = _style(ctx, store, req.style)
         m = _material(store, session_id, cfg)
         ui = journal.language_for(None, normalize(ctx.config.ui_language))
         try:

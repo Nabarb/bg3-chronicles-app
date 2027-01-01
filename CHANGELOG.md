@@ -176,11 +176,16 @@ All notable changes to BG3 Chronicles. The format follows
   or say it is unknown. Models on your PC get a shorter version. A run costs a little more; the
   estimate includes it.
 - **Journal styles:** choose the tone the journal is written in. The ironic chronicler is the one from
-  before; there are also a wry storyteller, half serious and half ironic, with footnotes, a sober one
-  and a serious epic one. Duplicate any of them to make your own:
+  before; there are also a wry storyteller, half serious and half ironic, with footnotes, Volo, who
+  turns the evening into one of his travel guides with Elminster's notes, a sober one and a serious epic
+  one. Under Settings → Journal styles, duplicate any of them or make a new one, for every campaign:
   tone, narrator, narrative length, quotes, swearing, running gags, spoilers and your own instructions.
   Each campaign has its style, a single draft can use another, and every draft says which one wrote
   it. The whole prompt can be read and copied before sending it.
+- **Editable prompts:** in a style of yours you can rewrite the instructions the model gets, passage by
+  passage: all of them for the narrative; for the chronicle all but those that keep its sources
+  checkable. A passage you changed is marked, can be restored, and tells you when the app's original
+  changes. The app itself now writes the narrative's properties and its link to the chronicle.
 - **Facts on demand:** `bg3c facts` answers from the saves and the logs, without AI: approval and since
   when, romances, party, quests, outcomes, deaths and fights at any moment of the campaign, each with
   its sources.

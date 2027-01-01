@@ -2261,7 +2261,7 @@
         "description": "The style that wrote a draft, as it was then.",
         "properties": {
           "fingerprint": {
-            "description": "Of the options",
+            "description": "Of the options and the texts",
             "title": "Fingerprint",
             "type": "string"
           },
@@ -4172,13 +4172,29 @@
             "type": "boolean"
           },
           "fingerprint": {
-            "description": "Of the options",
+            "description": "Of the options and the texts",
             "title": "Fingerprint",
             "type": "string"
           },
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "it"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the texts; null: the app's styles",
+            "title": "Language"
           },
           "name": {
             "anyOf": [
@@ -4194,6 +4210,23 @@
           },
           "options": {
             "$ref": "#/components/schemas/StyleOptions"
+          },
+          "texts": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "description": "The passages in the user's words",
+            "propertyNames": {
+              "enum": [
+                "cronaca",
+                "racconto"
+              ]
+            },
+            "title": "Texts",
+            "type": "object"
           }
         },
         "required": [
@@ -4201,6 +4234,8 @@
           "name",
           "fingerprint",
           "options",
+          "language",
+          "texts",
           "builtin"
         ],
         "title": "JournalStyle",
@@ -8200,29 +8235,82 @@
         "title": "StyleChoice",
         "type": "object"
       },
-      "StyleCopy": {
+      "StyleDocument": {
         "properties": {
-          "name": {
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
+          "cronaca": {
+            "items": {
+              "$ref": "#/components/schemas/StylePassage"
+            },
+            "title": "Cronaca",
+            "type": "array"
           },
-          "source": {
-            "description": "The id of the style to start from",
-            "title": "Source",
-            "type": "string"
+          "racconto": {
+            "items": {
+              "$ref": "#/components/schemas/StylePassage"
+            },
+            "title": "Racconto",
+            "type": "array"
+          },
+          "unused": {
+            "description": "Options that change nothing with this tone",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unused",
+            "type": "array"
           }
         },
         "required": [
-          "source",
-          "name"
+          "cronaca",
+          "racconto",
+          "unused"
         ],
-        "title": "StyleCopy",
+        "title": "StyleDocument",
+        "type": "object"
+      },
+      "StyleDraft": {
+        "description": "A style as it is in the editor, maybe not saved.",
+        "properties": {
+          "language": {
+            "enum": [
+              "it",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/StyleOptions"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          }
+        },
+        "required": [
+          "options",
+          "language"
+        ],
+        "title": "StyleDraft",
         "type": "object"
       },
       "StyleEdit": {
         "properties": {
+          "language": {
+            "enum": [
+              "it",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
           "name": {
             "maxLength": 60,
             "minLength": 1,
@@ -8231,13 +8319,98 @@
           },
           "options": {
             "$ref": "#/components/schemas/StyleOptions"
+          },
+          "texts": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "propertyNames": {
+              "enum": [
+                "cronaca",
+                "racconto"
+              ]
+            },
+            "title": "Texts",
+            "type": "object"
           }
         },
         "required": [
           "name",
-          "options"
+          "options",
+          "language"
         ],
         "title": "StyleEdit",
+        "type": "object"
+      },
+      "StyleLibrary": {
+        "properties": {
+          "styles": {
+            "items": {
+              "$ref": "#/components/schemas/JournalStyle"
+            },
+            "title": "Styles",
+            "type": "array"
+          },
+          "unread": {
+            "description": "Campaigns whose own styles could not be read",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unread",
+            "type": "array"
+          }
+        },
+        "required": [
+          "styles",
+          "unread"
+        ],
+        "title": "StyleLibrary",
+        "type": "object"
+      },
+      "StyleNew": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "it"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the interface's",
+            "title": "Language"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The style to copy; null: the app's default tone",
+            "title": "Source"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "StyleNew",
         "type": "object"
       },
       "StyleOptions": {
@@ -8277,6 +8450,7 @@
             "enum": [
               "ironic",
               "wry",
+              "volo",
               "epic",
               "dry"
             ],
@@ -8308,6 +8482,48 @@
           "extra"
         ],
         "title": "StyleOptions",
+        "type": "object"
+      },
+      "StylePassage": {
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: locked",
+            "title": "Key"
+          },
+          "options": {
+            "description": "The options that choose it",
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "outdated": {
+            "description": "The app's has changed since the user replaced it",
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "The app's",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "options",
+          "outdated"
+        ],
+        "title": "StylePassage",
         "type": "object"
       },
       "Timeline": {
@@ -10009,6 +10225,7 @@
     },
     "/api/campaigns/{campaign}/journal-styles": {
       "get": {
+        "description": "Every style, and the one this campaign's journal is written in.",
         "operationId": "listing_api_campaigns__campaign__journal_styles_get",
         "parameters": [
           {
@@ -10059,205 +10276,6 @@
           }
         ],
         "summary": "Listing",
-        "tags": [
-          "journal"
-        ]
-      },
-      "post": {
-        "operationId": "duplicate_api_campaigns__campaign__journal_styles_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "campaign",
-            "required": true,
-            "schema": {
-              "title": "Campaign",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StyleCopy"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JournalStyle"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Duplicate",
-        "tags": [
-          "journal"
-        ]
-      }
-    },
-    "/api/campaigns/{campaign}/journal-styles/{style_id}": {
-      "delete": {
-        "operationId": "remove_api_campaigns__campaign__journal_styles__style_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "style_id",
-            "required": true,
-            "schema": {
-              "title": "Style Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "campaign",
-            "required": true,
-            "schema": {
-              "title": "Campaign",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Remove",
-        "tags": [
-          "journal"
-        ]
-      },
-      "put": {
-        "description": "Change a style of the user's (409 ``style_builtin`` for the app's). Drafts already\nwritten keep the options they were written with.",
-        "operationId": "edit_api_campaigns__campaign__journal_styles__style_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "style_id",
-            "required": true,
-            "schema": {
-              "title": "Style Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "campaign",
-            "required": true,
-            "schema": {
-              "title": "Campaign",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StyleEdit"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JournalStyle"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Edit",
         "tags": [
           "journal"
         ]
@@ -15327,6 +15345,281 @@
         "summary": "Follow Job",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/journal-styles": {
+      "get": {
+        "description": "Every style. Those the campaigns of the library had of their own (before M4-15) join it the\nfirst time; ``unread`` are the campaigns whose file could not be read.",
+        "operationId": "library_api_journal_styles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleLibrary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Library",
+        "tags": [
+          "journal"
+        ]
+      },
+      "post": {
+        "description": "A new style: with the app's default tone and options, or a copy of ``source``.",
+        "operationId": "create_api_journal_styles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StyleNew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalStyle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/journal-styles/document": {
+      "post": {
+        "description": "The instructions of the two notes with these options, passage by passage, for the editor.\nNothing is saved; ``style`` is the one being edited, to mark what is out of date.",
+        "operationId": "document_api_journal_styles_document_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StyleDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleDocument"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Document",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/journal-styles/{style_id}": {
+      "delete": {
+        "operationId": "remove_api_journal_styles__style_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "style_id",
+            "required": true,
+            "schema": {
+              "title": "Style Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove",
+        "tags": [
+          "journal"
+        ]
+      },
+      "put": {
+        "description": "Change a style of the user's (409 ``style_builtin`` for the app's, 422\n``style_text_locked`` for a part of the chronicle's prompt that is not theirs to change).\nDrafts already written keep the style as it was.",
+        "operationId": "edit_api_journal_styles__style_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "style_id",
+            "required": true,
+            "schema": {
+              "title": "Style Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StyleEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalStyle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit",
+        "tags": [
+          "journal"
         ]
       }
     },

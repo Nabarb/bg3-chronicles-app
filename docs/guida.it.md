@@ -216,11 +216,13 @@ qui**. Quelli che tieni sono stelle sulla linea del tempo e tornano nel riepilog
 sessione successiva.
 
 **Posso cambiare il modo in cui è scritto il diario?**
-Sì. In **Stili del diario**, nella pagina della campagna, scegli uno degli stili dell'app, oppure
-duplicane uno e cambialo: tono, narratore, lunghezza, citazioni, parolacce, tormentoni, anticipazioni
-e istruzioni con parole tue. Nella pagina di una sessione puoi scegliere un altro stile per la
-prossima bozza e leggere tutto il prompt in anteprima. Uno stile cambia solo il tono: le fonti e la
-struttura delle note restano le stesse.
+Sì. In **Impostazioni → Stili del diario** trovi gli stili dell'app, tra cui Volo con le note di
+Elminster, e i tuoi, uguali per tutte le campagne. Duplicane uno o creane uno nuovo: puoi cambiare tono,
+narratore, lunghezza, citazioni, parolacce, tormentoni e anticipazioni, e riscrivere le istruzioni date
+al modello. Quelle del racconto si possono cambiare tutte; nella cronaca restano bloccate le parti che
+servono a controllare le fonti. Se riscrivi un passaggio, la sua opzione dice **Personalizzato**:
+sceglierla di nuovo rimette il testo dell'app. Nella pagina di una sessione scegli lo stile della
+prossima bozza, o di tutta la campagna, e leggi il prompt in anteprima.
 
 **Il gioco è stato aggiornato: il logger funziona ancora?**
 Aggiorna lo Script Extender, carica la campagna e salva una volta, poi lancia

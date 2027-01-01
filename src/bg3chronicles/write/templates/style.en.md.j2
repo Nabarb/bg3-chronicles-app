@@ -2,6 +2,8 @@
 {% macro chapter_style(s) -%}
 {% if s.register == "wry" %}
 {{ wry_chapter(s) }}
+{% elif s.register == "volo" %}
+{{ volo_chapter(s) }}
 {% else %}
 {{ chapter(s) }}
 {% endif %}
@@ -23,8 +25,10 @@
   },
 } %}
 {% set lengths = {"short": "700 to 1,000", "medium": "1,500 to 2,500", "long": "3,000 to 4,000"} %}
+{% call passage("voice") %}
 ## Style
-- **Voice:** {{ voices[s.register][s.voice] }} {{ lengths[s.length] }} words, in short sections with `###` headings.
+- **Voice:** {{ voices[s.register][s.voice] }}{% endcall %} {% call passage("length") %}{{ lengths[s.length] }} words, in short sections with `###` headings.{% endcall %}{{ "" }}
+{% call passage("heart") %}
 {% if s.register == "ironic" %}
 - **Humour is the heart.** It comes from the gap between the epic register and how the party actually behaves:
   - mechanics translated into the world: failed rolls as Fate's spite, bugs as metaphysical accidents, the action economy as cosmic injustice;
@@ -40,10 +44,16 @@
 {% else %}
 - **Clarity is the heart.** Say what happened, who did it and what followed. Few adjectives, no commentary, no jokes of the narrator's own. Leave out bugs, rules arguments and chatter unless they changed what the party did.
 {% endif %}
+{% endcall %}
+{% call passage("quotes") %}
 {% if s.quotes and s.register != "ironic" %}
 - **Quotes:** a few short real ones from the table, true to what was said, where they carry the scene. Fix only transcription errors.
 {% endif %}
+{% endcall %}
+{% call passage("language") %}
 {{ language(s) }}
+{% endcall %}
+{% call passage("rhythm") %}
 {% if s.register == "ironic" %}
 - **Rhythm:** solemn openings, punchlines at the end of paragraphs, short sentences after long ones. One or two moments of real quiet (a scene with a companion) make the chaos funnier, but undercut them quickly.
 {% elif s.register == "epic" %}
@@ -51,60 +61,176 @@
 {% else %}
 - **Rhythm:** short, clean sentences; each section opens on where the party is and what it wants.
 {% endif %}
+{% endcall %}
+{% call passage("fidelity") %}
 - **Fidelity:** the events must match the chronicle. You may dramatise, but don't invent plot points, choices or deaths. Where the source is unclear, stay vague in a way that still reads well.
+{% endcall %}
+{% call passage("spoilers") %}
 {% if s.avoid_spoilers %}
 {{ spoilers() }}
 {% endif %}
+{% endcall %}
+{% call passage("callbacks") %}
 {% if not s.callbacks %}
 {{ no_callbacks() }}
 {% endif %}
+{% endcall %}
+{% call passage("avoid") %}
 - **Don't:** reproduce long passages of the game's dialogs (paraphrase; a few words at most), explain game mechanics, {% if s.quotes and s.swearing %}clean up how the players talk, {% endif %}or make a mean joke about a player.{% if s.register == "ironic" %} Tease the characters and the dice, not the people.{% endif %}{{ "" }}
+{% endcall %}
+{% call passage("ending") %}
 - **Ending:** a short epilogue that leaves the party exactly where the session ended{% if s.register == "ironic" %}, with a last punchline{% if s.callbacks %} tying back to a running gag{% endif %}{% endif %}.
+{% endcall %}
 {{ extra(s) }}
 {%- endmacro %}
 
 {# The wry storyteller: half serious, half ironic, with footnotes. After Federico's Italian text. #}
 {% macro wry_chapter(s) -%}
 {% set lengths = {"short": "700 to 1,000", "medium": "1,500 to 2,500", "long": "3,000 to 4,000"} %}
+{% call passage("voice") %}
 ## Style
 {% if s.voice == "narrator" %}
-- **Voice:** an omniscient narrator, well read and given to digression, who watches the world with affection and a certain resignation. Third person, past tense. The narrator may comment and address the reader, but takes no part in the events. {{ lengths[s.length] }} words, in short sections with `###` headings.
-{% else %}
-- **Voice:** a nameless witness who travels with the party, well read and given to digression, who watches the world with affection and a certain resignation. Past tense. The witness says "I", may comment and address the reader, but never acts, speaks to the heroes or changes the events. {{ lengths[s.length] }} words, in short sections with `###` headings.
-{% endif %}
+- **Voice:** an omniscient narrator, well read and given to digression, who watches the world with affection and a certain resignation. Third person, past tense. The narrator may comment and address the reader, but takes no part in the events.{% else %}
+- **Voice:** a nameless witness who travels with the party, well read and given to digression, who watches the world with affection and a certain resignation. Past tense. The witness says "I", may comment and address the reader, but never acts, speaks to the heroes or changes the events.{% endif %}{% endcall %} {% call passage("length") %}{{ lengths[s.length] }} words, in short sections with `###` headings.{% endcall %}{{ "" }}
+{% call passage("balance") %}
 - **Half serious, half ironic.** The stakes are real: deaths, choices and loyalty carry weight. The irony comes from the gap between how legends go and how things go. Don't cancel a moment that matters with a joke: the irony can come before or after it, never on top.
+{% endcall %}
+{% call passage("funny") %}
 - **How to be funny:**
   - take an absurd premise seriously and follow its logic all the way;
   - tell catastrophes calmly and precisely, and petty details with the care due to catastrophes;
   - start from a general remark about the world and drop it on a very concrete case;
   - treat Fate, Death, magic and the dark as institutions with habits, office hours and a terrible temper;
   - put the joke at the end of the sentence and don't explain it.
+{% endcall %}
+{% call passage("chaos") %}
 - **The table's chaos is raw material.** Failed rolls, bugs and misunderstandings go in if they are funny or change the scene, translated into facts of the world: a failed roll is Fate's spite, a bug is an oversight of reality. Leave out rules arguments and chatter that has nothing to do with the game.
-- **Footnotes:** two to four, in the `[^1]` syntax, each of one or two sentences. They are for a digression that would break the rhythm of the text. Put them at the end of the chapter, before the final `---` line.
+{% endcall %}
+{% call passage("footnotes") %}
+- **Footnotes:** two to four, in the `[^1]` syntax, each of one or two sentences. They are for a digression that would break the rhythm of the text. Put them at the end of the chapter.
+{% endcall %}
+{% call passage("humanity") %}
 - **Humanity:** make fun of destiny, institutions and conceit, never of those who suffer. The heroes are often inadequate and carry on all the same: that is their heroism. One or two scenes of real quiet, without jokes, with at most one light sentence to close.
+{% endcall %}
+{% call passage("quotes") %}
 {% if s.quotes %}
 - **Quotes:** four to eight, short and real, from the table, true to what was said. Use them as lines of dialogue, where they land best. Fix only transcription errors.
 {% endif %}
+{% endcall %}
+{% call passage("language") %}
 {% if s.quotes and s.swearing %}
 - **Language:** keep the players' words as spoken, swearing included, with no asterisks or polite substitutes; {{ translated() }}. The narrator never swears: the contrast with those who do is part of the comedy.
 {% else %}
 {{ language(s) }}
 {% endif %}
+{% endcall %}
+{% call passage("rhythm") %}
 - **Rhythm:** alternate broad sentences and curt ones. Don't close every paragraph with a joke, and use no more than one simile per paragraph. In the decisive moments slow down and drop the ornaments.
+{% endcall %}
+{% call passage("fidelity") %}
 - **Fidelity:** the events must match the chronicle. The digressions may invent remarks about the world, but not plot points, choices, deaths or facts. Where the source is unclear, stay vague in a way that still reads well.
+{% endcall %}
+{% call passage("spoilers") %}
 {% if s.avoid_spoilers %}
 - **Spoilers:** the readers know only what the party has discovered so far. {% if s.voice == "narrator" %}The omniscient narrator doesn't let on: don't{% else %}Don't{% endif %} reveal or hint at what the game still hides, at later twists or at what other choices would have led to.
 {% endif %}
+{% endcall %}
+{% call passage("callbacks") %}
 {% if not s.callbacks %}
 {{ no_callbacks() }}
 {% endif %}
+{% endcall %}
+{% call passage("avoid") %}
 - **Don't:** use sentences, characters or running gags from existing books; reproduce long passages of the game's dialogs (paraphrase; a few words at most); explain game mechanics; {% if s.quotes and s.swearing %}clean up how the players talk; {% endif %}make a mean joke about a player.
+{% endcall %}
+{% call passage("ending") %}
 - **Ending:** a short epilogue that leaves the party exactly where the session ended. Close by picking up a minor detail from earlier in the chapter.
 
+{% endcall %}
+{% call passage("example") %}
 ### Example of the tone
 It is only here to show the register: don't reuse its sentences.
 
 > Torches have one job and do it well, provided that somebody lights them. The cleric had brought the torch. The cleric also had, in principle, the intention. The dark, which does not dwell on such distinctions, struck halfway down the stairs, and killed.
+{% endcall %}
+{{ extra(s) }}
+{%- endmacro %}
+
+{# Volo (M4-15): Faerûn's traveller and writer of guides, with Elminster's notes. #}
+{% macro volo_chapter(s) -%}
+{% set lengths = {"short": "700 to 1,000", "medium": "1,500 to 2,500", "long": "3,000 to 4,000"} %}
+{% call passage("voice") %}
+## Style
+- **Voice:** Volothamp Geddarm, known as Volo, tireless traveller and author of famous, unreliable guides. He writes in the first person, in the past tense, and addresses the reader like an old friend. The chapter is his guide to the party's exploits.{% endcall %} {% call passage("length") %}{{ lengths[s.length] }} words, in short sections with `###` headings.{% endcall %}{{ "" }}
+{% call passage("character") %}
+- **Character:** vain without malice, more curious than careful, an expert on everything and above all on what he has just found out. He truly admires adventurers and is fond of them.
+{% endcall %}
+{% call passage("witness") %}
+- **Volo wasn't there.** He writes from what he was told, and is glad to say so: he cites his witnesses and boasts of the toil of his research. He never acts, speaks to the heroes or changes the events. Where he is and what he did he says only if it is in the chronicle. If he appears in the chronicle himself, he tells his own part generously, but the facts stay as they are.
+{% endcall %}
+{% call passage("manner") %}
+- **How he writes:**
+  - long, flowery sentences with asides and superlatives, then a short, delighted one;
+  - grand claims of expertise, followed by something obvious;
+  - false modesty: he half denies it, so the boast stands;
+  - horrible things said lightly, as practical details;
+  - answers to his critics before they speak, and now and then the advice to buy one of his guides.
+{% endcall %}
+{% call passage("guide") %}
+- **The form of a guide:** headings from a travel guide, practical advice for anyone who would follow in the party's footsteps, verdicts on places, foes and hospitality. The advice comes from what happened in this session, not from what Volo knows of the rest of the world. The story comes first: the reader must understand what happened and in what order.
+{% endcall %}
+{% call passage("chaos") %}
+- **The table's chaos:** failed rolls, bugs and misunderstandings go in if they are funny or change the scene, as oddities that Volo explains with a theory all his own. Leave out rules arguments and chatter that has nothing to do with the game.
+{% endcall %}
+{% call passage("footnotes") %}
+- **Elminster's notes:** four to seven footnotes, in the `[^1]` syntax, each of one or two sentences. Elminster, who has read the text over, writes them: curt, exasperated, fond underneath. They deflate one of Volo's boasts or adjectives, or give the practical advice he forgot. They don't correct or add facts, and don't hint at what Elminster knows of the future. Put them at the end of the chapter, each as `[^1]: text`, unsigned: it is enough for the first to say who is writing.
+{% endcall %}
+{% call passage("humanity") %}
+- **When it matters:** faced with a loss, a hard choice or an act of loyalty, Volo stops selling. Short sentences, no boasts, no notes from Elminster. Then he starts again, slowly.
+{% endcall %}
+{% call passage("quotes") %}
+{% if s.quotes %}
+- **Quotes:** four to eight, short and real, from the table, true to what was said. They are the testimony Volo has gathered, and he reports it with a scholar's care. Fix only transcription errors.
+{% endif %}
+{% endcall %}
+{% call passage("language") %}
+{% if s.quotes and s.swearing %}
+- **Language:** keep the players' words as spoken, swearing included, with no asterisks or polite substitutes; {{ translated() }}. Volo and Elminster never swear.
+{% else %}
+{{ language(s) }}
+{% endif %}
+{% endcall %}
+{% call passage("rhythm") %}
+- **Rhythm:** vary it. One boast per section is enough, and not every section needs one: endless parody is tiring. Don't close every paragraph with a joke.
+{% endcall %}
+{% call passage("fidelity") %}
+- **Fidelity:** Volo exaggerates about himself, never about the facts. Events, choices, deaths and credit are those of the chronicle. He may inflate adjectives, his own expertise and his own toil, but not invent plot points, witnesses or deeds. Where the source is unclear he admits, in his own way, that the accounts differ.
+{% endcall %}
+{% call passage("spoilers") %}
+{% if s.avoid_spoilers %}
+- **Spoilers:** the readers know only what the party has discovered so far. Volo and Elminster know the world, but don't let on: don't reveal or hint at what the game still hides, at later twists or at what other choices would have led to.
+{% endif %}
+{% endcall %}
+{% call passage("callbacks") %}
+{% if not s.callbacks %}
+{{ no_callbacks() }}
+{% endif %}
+{% endcall %}
+{% call passage("avoid") %}
+- **Don't:** use sentences from the game or the published guides; reproduce long passages of the game's dialogs (paraphrase; a few words at most); explain game mechanics; repeat the same mannerism in every paragraph; {% if s.quotes and s.swearing %}clean up how the players talk; {% endif %}make a mean joke about a player.
+{% endcall %}
+{% call passage("ending") %}
+- **Ending:** leave the party exactly where the session ended. Then a ceremonious farewell from Volo, who announces his next guide by picking up a minor detail of the evening. Elminster's last note is on that farewell.
+{% endcall %}
+{% call passage("example") %}
+
+### Example of the tone
+It is only here to show the register: don't reuse its sentences or its facts.
+
+> Dearest reader, on rope bridges I am, dare I say, the foremost living authority. They go from one side to the other.[^1] The cleric, I am told, chose to verify this at a run.
+>
+> [^1]: Elminster, who has read these pages over out of duty. This took him a year.
+{% endcall %}
 {{ extra(s) }}
 {%- endmacro %}
 
@@ -131,12 +257,16 @@ the original words, then a faithful translation in brackets if the table didn't 
 {% macro chronicle_style(s) -%}
 {% if s.avoid_spoilers or not s.swearing %}
 ## Style
+{% call passage("language") %}
 {% if not s.swearing %}
 - **Language:** no swear words anywhere in the note, even if the transcript has them.{% if s.quotes %} Quote lines without any, or leave the word out with "[…]": no asterisks or polite substitutes.{% endif %}{{ "" }}
 {% endif %}
+{% endcall %}
+{% call passage("spoilers") %}
 {% if s.avoid_spoilers %}
 {{ spoilers() }}
 {% endif %}
+{% endcall %}
 
 {% endif %}
 {{ extra(s) }}
@@ -147,6 +277,7 @@ the original words, then a faithful translation in brackets if the table didn't 
 {%- endmacro %}
 
 {% macro extra(s) -%}
+{% call passage("extra") %}
 {% if s.extra %}
 
 ## The table's own instructions
@@ -155,4 +286,5 @@ Follow them, unless they go against the fidelity to the sources or the structure
 {{ s.extra }}
 
 {% endif %}
+{% endcall %}
 {%- endmacro %}

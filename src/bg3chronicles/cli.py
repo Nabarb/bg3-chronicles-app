@@ -1057,9 +1057,11 @@ def _style(env: Env, store: SessionStore, wanted: str | None) -> styles.Style:
     """``--style``: an id or a name, the campaign's style when left out (M4-11)."""
     from bg3chronicles.write import styles
 
+    library = styles.Library(env.config_path.with_name(styles.FILE))
     if wanted is None:
-        return styles.default(store.root)
-    found = styles.styles(store.root)
+        return library.default(store.root)
+    library.adopt(store.root)
+    found = library.all()
     names = {s.id: s.name or t(f"cli_style_{s.id}", env.locale) for s in found}
     for s in found:
         if wanted == s.id or wanted.casefold() == names[s.id].casefold():

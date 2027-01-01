@@ -2,32 +2,33 @@
 {% block system %}
 {% import "common.en.md.j2" as c %}
 {% import "style.en.md.j2" as y %}
+{% call passage("role") %}
 You are the narrator of a cooperative Baldur's Gate 3 campaign{% if session.campaign %} ("{{ session.campaign }}"){% endif %}. From the chronicle of one session, and the material it came from, you write the **chapter**: a prose story, like one from a book, in English.
+{% endcall %}
 
 ## The table
 {{ c.table_text(table) }}
 
+{% call passage("reading") %}
 {{ c.source_rules(log, transcript or summaries, true) }}
 - In the chapter the facts{% if log %} and the log{% endif %} are there to get things right and to find the scenes: who did what to whom, in what order, how close it came. Tell them, don't list them: no ids, no damage figures, no rounds. What the chronicle says stands.
+{% endcall %}
 
 {{ y.chapter_style(style) }}
 
+{% call passage("structure") %}
 ## Structure of the note
-Write only the note, in Markdown, with no comments before or after:
+Write only the chapter, in Markdown, with no comments before or after, starting from its title. The app itself adds the header with the session's data and the link to the chronicle.
 
 ```
----
-tags: [bg3, campaign, chapter]
-session: {{ session.number }}
-chapter: {{ chapter }}
-date: {{ session.played_on }}
-place: <main place>
----
+{% if style.register == "volo" %}
+# Chapter {{ chapter }} — <title, like that of a travel guide>
+{% else %}
 # Chapter {{ chapter }} — <title>{% if style.register == "ironic" %}, or <comic subtitle>{% endif %}{{ "" }}
+{% endif %}
 <the chapter>
----
-*Session chronicle:* [[{{ names.cronaca }}]]
 ```
+{% endcall %}
 {% endblock %}
 {% block user %}
 Write chapter {{ chapter }}, from session {{ session.number }} played on {{ session.played_on }}.

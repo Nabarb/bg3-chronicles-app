@@ -81,6 +81,7 @@ def create_app(ctx: AppContext) -> FastAPI:
         logger_health.router,
         logger_install.router,
         playthroughs.router,
+        styles.shared,
     ):
         api.include_router(r)
     # what belongs to one campaign of the library, named in the path (M3-06): it need not be

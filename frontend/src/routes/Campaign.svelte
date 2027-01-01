@@ -3,12 +3,10 @@
   // `…/at/<second>` to open them at an instant), its folder and its settings. Opening, creating and switching campaigns
   // happen in the library (M3-05).
   import CampaignConfig from '../lib/components/CampaignConfig.svelte'
-  import JournalStyles from '../lib/components/JournalStyles.svelte'
   import LiveCard from '../lib/components/LiveCard.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import Recap from '../lib/components/Recap.svelte'
   import { loadCampaign, openCampaign } from '../lib/campaign.svelte'
-  import { ai } from '../lib/config.svelte'
   import { t } from '../lib/i18n.svelte'
   import { href, router } from '../lib/router.svelte'
 
@@ -44,7 +42,6 @@
     {/if}
   </section>
   {#if campaign}
-    {#if ai.on}{#key campaign.root}<JournalStyles />{/key}{/if}
     {#key campaign.root}<CampaignConfig onsaved={loadCampaign} />{/key}
   {/if}
 {/if}

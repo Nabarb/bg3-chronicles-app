@@ -204,10 +204,12 @@ the session timeline, then **Add a highlight here**. Those you keep are stars on
 come back in the recap and in the next session's journal.
 
 **Can I change how the journal is written?**
-Yes. Under **Journal styles** on the campaign page, pick one of the app's styles or duplicate one and
-change it: tone, narrator, length, quotes, swearing, running gags, spoilers, and instructions in your
-own words. On a session's page you can choose another style for the next draft and preview the whole
-prompt. A style changes the tone only: the citations and the structure of the notes stay the same.
+Yes. **Settings → Journal styles** has the app's styles, including Volo with Elminster's notes, and your
+own, the same for every campaign. Duplicate one or make a new one: you can change tone, narrator, length,
+quotes, swearing, running gags and spoilers, and rewrite the instructions given to the model. All of the
+narrative's can be changed; in the chronicle the parts needed to check the sources stay locked. When you
+rewrite a passage its option says **Customised**: choosing it again brings back the app's text. On a
+session's page you choose the style of the next draft, or of the whole campaign, and preview the prompt.
 
 **The game was updated: does the logger still work?**
 Update the Script Extender, load the campaign and save once, then run
