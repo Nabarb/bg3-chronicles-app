@@ -44,7 +44,7 @@ def custom(**changes: Any) -> Style:
 
 
 def test_the_default_writes_as_before_the_styles(tmp_path: Path) -> None:
-    """The system prompts of template version 9, to the letter (up to 6 they were those from before
+    """The system prompts of template version 10, to the letter (up to 6 they were those from before
     the styles). A deliberate change to the ironic style changes these."""
     store, sid = TJ.session(tmp_path)
     m = material.build(store, sid, None)
@@ -255,6 +255,12 @@ def test_volo(tmp_path: Path, lang: Any) -> None:
     m = material.build(store, sid, None)
     text = system("racconto", lang, m, BUILTIN["volo"])
     assert all(w in text for w in ("Volothamp Geddarm", "Elminster", "`[^1]`"))
+    # a world and not a game, no punchline at the end, a manuscript with notes in the margin
+    for words in {
+        "it": ("È un mondo, non una partita", "Niente battuta in fondo", "manoscritto"),
+        "en": ("It is a world, not a game", "No punchline at the end", "manuscript"),
+    }[lang]:
+        assert words in text
     assert {"it": "guida di viaggio>", "en": "travel guide>"}[lang] in text
     assert text == system("racconto", lang, m, custom(register="volo", voice="witness",
                                                       avoid_spoilers=True))  # fmt: skip

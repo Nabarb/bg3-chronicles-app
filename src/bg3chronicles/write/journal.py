@@ -41,7 +41,7 @@ from bg3chronicles.write.material import Material
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 # bump when a template changes; the test of the hash below fails until it is bumped
-TEMPLATE_VERSION = 9
+TEMPLATE_VERSION = 10
 Language = Literal["it", "en"]
 LANGUAGES: tuple[Language, ...] = ("it", "en")
 Step = Literal["blocco", "cronaca", "racconto", "sezione"]

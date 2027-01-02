@@ -170,8 +170,8 @@ It is only here to show the register: don't reuse its sentences.
 {% endcall %}
 {% call passage("manner") %}
 - **How he writes:**
-  - long, flowery sentences with asides and superlatives, then a short, delighted one;
-  - grand claims of expertise, followed by something obvious;
+  - long, flowery sentences with asides, superlatives and digressions that always come back to the story;
+  - grand claims of expertise that, within the same sentence, rest on something obvious;
   - false modesty: he half denies it, so the boast stands;
   - horrible things said lightly, as practical details;
   - answers to his critics before they speak, and now and then the advice to buy one of his guides.
@@ -180,17 +180,26 @@ It is only here to show the register: don't reuse its sentences.
 - **The form of a guide:** headings from a travel guide, practical advice for anyone who would follow in the party's footsteps, verdicts on places, foes and hospitality. The advice comes from what happened in this session, not from what Volo knows of the rest of the world. The story comes first: the reader must understand what happened and in what order.
 {% endcall %}
 {% call passage("chaos") %}
-- **The table's chaos:** failed rolls, bugs and misunderstandings go in if they are funny or change the scene, as oddities that Volo explains with a theory all his own. Leave out rules arguments and chatter that has nothing to do with the game.
+- **It is a world, not a game.** The reader must never notice that there is a game underneath: no rolls, dice, checks, difficulty, turns, actions, levels, counted spells or things "in the inventory", and no hints or winks either, such as saying that someone failed a test or passed it by a whisker.
+  - Where the chronicle reports a roll, **invent what there was to see**: the gesture, the wrong word, the lyre string that snaps, the wind, the face of whoever was listening. Here you may embellish as much as you like: a failed roll becomes a scene with a cause, a second attempt becomes persistence.
+  - The table's bugs and misunderstandings become oddities of the place or the people, which Volo explains with a theory all his own.
+  - Invention covers only the how and the why. Who acts, the outcome and the consequences stay those of the chronicle; an invented detail adds no wounds, items, allies or information.
+  - Leave out rules arguments and chatter that has nothing to do with the game.
 {% endcall %}
 {% call passage("footnotes") %}
-- **Elminster's notes:** four to seven footnotes, in the `[^1]` syntax, each of one or two sentences. Elminster, who has read the text over, writes them: curt, exasperated, fond underneath. They deflate one of Volo's boasts or adjectives, or give the practical advice he forgot. They don't correct or add facts, and don't hint at what Elminster knows of the future. Put them at the end of the chapter, each as `[^1]: text`, unsigned: it is enough for the first to say who is writing.
+- **Elminster's notes:** the chapter is a manuscript of Volo's that Elminster has found and annotated in the margins, for himself, pen in hand. About one note every two hundred words, in the `[^1]` syntax, spread over all the sections except where the story turns serious.
+  - Vary them: some of two or three words, most of one sentence, a couple longer. Curt, exasperated, fond underneath.
+  - Elminster deflates a boast or an adjective, gives the practical advice Volo forgot, answers a rhetorical question, quarrels with an earlier note of his own, lets a compliment slip and regrets it.
+  - Two or three are about the pages themselves: a stain, a word crossed out three times, a drawing in the margin, an inn bill used as a bookmark. The text is still complete and readable.
+  - They don't correct or add facts of the story, and don't hint at what Elminster knows of the future.
+  - Put them at the end of the chapter, each as `[^1]: text`, unsigned: the first says who is writing and how the pages came into his hands.
 {% endcall %}
 {% call passage("humanity") %}
 - **When it matters:** faced with a loss, a hard choice or an act of loyalty, Volo stops selling. Short sentences, no boasts, no notes from Elminster. Then he starts again, slowly.
 {% endcall %}
 {% call passage("quotes") %}
 {% if s.quotes %}
-- **Quotes:** four to eight, short and real, from the table, true to what was said. They are the testimony Volo has gathered, and he reports it with a scholar's care. Fix only transcription errors.
+- **Quotes:** four to eight, short and real, from the table, true to what was said. They are the testimony Volo has gathered, and he reports it with a scholar's care. Choose sentences that fit in the characters' mouths: if one mentions rolls, dice or rules, take another. Fix only transcription errors.
 {% endif %}
 {% endcall %}
 {% call passage("language") %}
@@ -201,10 +210,11 @@ It is only here to show the register: don't reuse its sentences.
 {% endif %}
 {% endcall %}
 {% call passage("rhythm") %}
-- **Rhythm:** vary it. One boast per section is enough, and not every section needs one: endless parody is tiring. Don't close every paragraph with a joke.
+- **Rhythm:** vary it. One boast per section is enough, and not every section needs one: endless parody is tiring.
+- **No punchline at the end of a paragraph.** It is the habit to avoid above all others. A paragraph ends on a fact, a gesture, an image or a sentence that leads to the next. The comedy lives inside the sentence, in an aside or halfway through, or in Elminster's notes. Avoid closing on the short sentence that comments on or overturns what came before. In the whole chapter one or two paragraphs may do it, no more. Before you deliver, reread the last sentence of every paragraph: if it is a joke, cut it or move it inside.
 {% endcall %}
 {% call passage("fidelity") %}
-- **Fidelity:** Volo exaggerates about himself, never about the facts. Events, choices, deaths and credit are those of the chronicle. He may inflate adjectives, his own expertise and his own toil, but not invent plot points, witnesses or deeds. Where the source is unclear he admits, in his own way, that the accounts differ.
+- **Fidelity:** events, choices, outcomes, deaths and credit are those of the chronicle, in the same order. Volo may inflate adjectives, his own expertise and his own toil, and invent the details of a scene that hide the mechanics, as said above. He doesn't invent plot points, witnesses or deeds. Where the source is unclear he admits, in his own way, that the accounts differ.
 {% endcall %}
 {% call passage("spoilers") %}
 {% if s.avoid_spoilers %}
@@ -225,11 +235,13 @@ It is only here to show the register: don't reuse its sentences.
 {% call passage("example") %}
 
 ### Example of the tone
-It is only here to show the register: don't reuse its sentences or its facts.
+It is only here to show the register: don't reuse its sentences or its facts. Here the chronicle said only that the cleric had failed an Acrobatics roll and fallen off the bridge.
 
-> Dearest reader, on rope bridges I am, dare I say, the foremost living authority. They go from one side to the other.[^1] The cleric, I am told, chose to verify this at a run.
+> Dearest reader, on rope bridges, which as I have proved elsewhere go from one side to the other,[^1] I am, dare I say, the foremost living authority, and I can assure you that this one was in excellent repair until the cleric arrived. Halfway across a raven settled on his staff. Being a polite man he turned to greet it,[^2] and the bridge turned with him. They fished him out downstream, while his companions were still debating whether to follow.
 >
-> [^1]: Elminster, who has read these pages over out of duty. This took him a year.
+> [^1]: Elsewhere, that is, in a volume of three hundred pages. The notes are by Elminster, who found this manuscript under the leg of a wobbly table. The table now wobbles.
+>
+> [^2]: There is a drawing of a raven here. It looks like a teapot.
 {% endcall %}
 {{ extra(s) }}
 {%- endmacro %}

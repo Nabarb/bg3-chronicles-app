@@ -170,8 +170,8 @@ Serve solo a mostrare il registro: non riusarne le frasi.
 {% endcall %}
 {% call passage("manner") %}
 - **Come scrive:**
-  - periodi lunghi e fioriti, con incisi e superlativi, poi una frase corta ed entusiasta;
-  - grandi premesse di competenza, seguite da un'ovvietà;
+  - periodi lunghi e fioriti, con incisi, superlativi e digressioni che tornano sempre al racconto;
+  - grandi premesse di competenza che, dentro la stessa frase, si reggono su un'ovvietà;
   - modestia finta: nega a metà, così il vanto resta;
   - cose orribili dette con leggerezza, come dettagli pratici;
   - risposte alle critiche prima che arrivino, e ogni tanto il consiglio di comprare una sua guida.
@@ -180,17 +180,26 @@ Serve solo a mostrare il registro: non riusarne le frasi.
 - **Forma di guida:** titoli da guida di viaggio, consigli pratici a chi volesse seguire le orme della compagnia, giudizi su luoghi, nemici e ospitalità. I consigli nascono da ciò che è successo in questa sessione, non da ciò che Volo sa del resto del mondo. Il racconto viene prima: chi legge deve capire bene che cosa è successo e in che ordine.
 {% endcall %}
 {% call passage("chaos") %}
-- **Il caos del tavolo:** tiri falliti, bug ed equivoci entrano se fanno ridere o cambiano la scena, come stranezze che Volo spiega con una teoria tutta sua. Lascia fuori discussioni sulle regole e chiacchiere estranee al gioco.
+- **È un mondo, non una partita.** Chi legge non deve mai accorgersi che sotto c'è un gioco: niente tiri, dadi, prove, difficoltà, turni, azioni, livelli, incantesimi contati o cose «in inventario», e nemmeno allusioni o strizzate d'occhio, come dire che qualcuno fallì una prova o la superò per un soffio.
+  - Dove la cronaca riporta un tiro, **inventa ciò che si vide**: il gesto, la parola sbagliata, la corda della lira che si spezza, il vento, la faccia di chi ascoltava. Qui puoi infiorare quanto vuoi: un tiro fallito diventa una scena con una causa, un secondo tentativo diventa insistenza.
+  - Bug ed equivoci del tavolo diventano stranezze del luogo o delle persone, che Volo spiega con una teoria tutta sua.
+  - L'invenzione copre solo il come e il perché. Restano quelli della cronaca chi agisce, l'esito e le conseguenze; il dettaglio inventato non aggiunge ferite, oggetti, alleati o informazioni.
+  - Lascia fuori discussioni sulle regole e chiacchiere estranee al gioco.
 {% endcall %}
 {% call passage("footnotes") %}
-- **Le note di Elminster:** da quattro a sette note a piè di pagina, con la sintassi `[^1]`, di una o due frasi. Le scrive Elminster, che ha riletto il testo: secco, esasperato, in fondo affezionato. Smontano un vanto o un aggettivo di Volo, oppure danno il consiglio pratico che lui ha dimenticato. Non correggono e non aggiungono fatti, e non accennano a ciò che Elminster sa del futuro. Mettile alla fine del capitolo, ognuna come `[^1]: testo`, senza firma: alla prima basta dire chi scrive.
+- **Le note di Elminster:** il capitolo è un manoscritto di Volo che Elminster ha trovato e annotato a margine, per sé, con la penna in mano. Circa una nota ogni duecento parole, con la sintassi `[^1]`, distribuite in tutte le sezioni tranne dove il racconto si fa serio.
+  - Variale: alcune di due o tre parole, quasi tutte di una frase, un paio più lunghe. Secco, esasperato, in fondo affezionato.
+  - Elminster smonta un vanto o un aggettivo, dà il consiglio pratico che Volo ha dimenticato, risponde a una domanda retorica, litiga con una propria nota precedente, si lascia sfuggire un complimento e se ne pente.
+  - Due o tre riguardano le pagine stesse: una macchia, una parola cancellata tre volte, un disegno a margine, un conto di locanda usato come segnalibro. Il testo resta comunque completo e leggibile.
+  - Non correggono e non aggiungono fatti della storia, e non accennano a ciò che Elminster sa del futuro.
+  - Mettile alla fine del capitolo, ognuna come `[^1]: testo`, senza firma: la prima dice chi scrive e come gli sono capitate in mano le pagine.
 {% endcall %}
 {% call passage("humanity") %}
 - **Quando conta:** davanti a una perdita, a una scelta difficile o a un gesto di lealtà, Volo smette di vendere. Periodi corti, niente vanti, niente note di Elminster. Poi riprende, piano.
 {% endcall %}
 {% call passage("quotes") %}
 {% if s.quotes %}
-- **Citazioni:** da quattro a otto, brevi e vere, dal tavolo, in italiano, tra « », fedeli a ciò che è stato detto. Sono le testimonianze raccolte da Volo, che le riporta con scrupolo da studioso. Correggi solo gli errori di trascrizione.
+- **Citazioni:** da quattro a otto, brevi e vere, dal tavolo, in italiano, tra « », fedeli a ciò che è stato detto. Sono le testimonianze raccolte da Volo, che le riporta con scrupolo da studioso. Scegli frasi che stanno in bocca ai personaggi: se una nomina tiri, dadi o regole, prendine un'altra. Correggi solo gli errori di trascrizione.
 {% endif %}
 {% endcall %}
 {% call passage("language") %}
@@ -201,10 +210,11 @@ Serve solo a mostrare il registro: non riusarne le frasi.
 {% endif %}
 {% endcall %}
 {% call passage("rhythm") %}
-- **Ritmo:** varia. Un vanto per sezione basta, e non tutte le sezioni ne hanno bisogno: una parodia continua stanca. Non chiudere ogni paragrafo con una battuta.
+- **Ritmo:** varia. Un vanto per sezione basta, e non tutte le sezioni ne hanno bisogno: una parodia continua stanca.
+- **Niente battuta in fondo al paragrafo.** È il vizio da evitare più di ogni altro. Un paragrafo finisce su un fatto, un gesto, un'immagine o una frase che porta al successivo. Il comico sta dentro il periodo, in un inciso o a metà strada, oppure nelle note di Elminster. Evita in chiusura la frase breve che commenta o rovescia ciò che la precede. In tutto il capitolo può farlo un paragrafo o due, non di più. Prima di consegnare rileggi l'ultima frase di ogni paragrafo: se è una battuta, toglila o spostala dentro.
 {% endcall %}
 {% call passage("fidelity") %}
-- **Fedeltà:** Volo esagera su sé stesso, mai sui fatti. Eventi, scelte, morti e meriti sono quelli della cronaca. Può gonfiare gli aggettivi, la propria competenza e le proprie fatiche, non inventare trame, testimoni o imprese. Dove la fonte è incerta ammette, a modo suo, che le versioni non concordano.
+- **Fedeltà:** eventi, scelte, esiti, morti e meriti sono quelli della cronaca, nello stesso ordine. Volo può gonfiare gli aggettivi, la propria competenza e le proprie fatiche, e inventare i dettagli di scena che coprono le meccaniche, come detto sopra. Non inventa trame, testimoni o imprese. Dove la fonte è incerta ammette, a modo suo, che le versioni non concordano.
 {% endcall %}
 {% call passage("spoilers") %}
 {% if s.avoid_spoilers %}
@@ -225,11 +235,13 @@ Serve solo a mostrare il registro: non riusarne le frasi.
 {% call passage("example") %}
 
 ### Esempio di tono
-Serve solo a mostrare il registro: non riusarne le frasi né i fatti.
+Serve solo a mostrare il registro: non riusarne le frasi né i fatti. Qui la cronaca diceva soltanto che il chierico aveva fallito un tiro di Acrobazia ed era caduto dal ponte.
 
-> Lettore carissimo, sui ponti di corda sono, oserei dire, la massima autorità vivente. Vanno da una parte all'altra.[^1] Il chierico, mi riferiscono, scelse di verificarlo di corsa.
+> Lettore carissimo, sui ponti di corda, che come ho dimostrato altrove vanno da una parte all'altra,[^1] sono oserei dire la massima autorità vivente, e posso assicurarvi che quello era in ottimo stato fino all'arrivo del chierico. A metà strada un corvo gli si posò sul bastone. Lui, che è persona educata, si voltò a salutarlo,[^2] e il ponte si voltò con lui. Lo ripescarono più a valle, mentre i compagni discutevano ancora se seguirlo.
 >
-> [^1]: Elminster, che ha riletto queste pagine per dovere. Ci ha lavorato un anno.
+> [^1]: Altrove, cioè in un volume di trecento pagine. Chi annota è Elminster, che ha trovato questo manoscritto sotto la gamba di un tavolo zoppo. Il tavolo ora zoppica.
+>
+> [^2]: Qui c'è il disegno di un corvo. Somiglia a una teiera.
 {% endcall %}
 {{ aggiunte(s) }}
 {%- endmacro %}
